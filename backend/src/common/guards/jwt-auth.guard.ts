@@ -3,6 +3,7 @@ import {
   ExecutionContext,
   Injectable,
   UnauthorizedException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 
@@ -38,29 +39,17 @@ export class JwtAuthGuard implements CanActivate {
       // to request.user.id, so a forged/expired token must never reach a
       // handler (§85 — authorization is enforced server-side, not by the UI).
       const payload = await this.jwtService.verifyAsync(token);
-      let userId = payload.sub;
-      let userRole = payload.role;
-
-      if (payload.employeeCode) {
-        try {
-          const userInActiveBook = await this.prisma.user.findUnique({
-            where: { employeeCode: payload.employeeCode },
-            select: { id: true, role: true, active: true },
-          });
-          if (userInActiveBook && userInActiveBook.active) {
-            userId = userInActiveBook.id;
-            userRole = userInActiveBook.role;
-          }
-        } catch {}
+      const owner = await this.prisma.user.findUnique({
+        where: { employeeCode: payload.employeeCode },
+        select: { id: true, active: true, role: true },
+      });
+      if (!owner?.active || owner.role !== 'OWNER' || payload.role !== 'OWNER') {
+        throw new UnauthorizedException('Owner access required');
       }
-
-      request.user = {
-        id: userId,
-        employeeCode: payload.employeeCode,
-        role: userRole,
-      };
+      request.user = { id: owner.id, employeeCode: payload.employeeCode, role: owner.role };
       return true;
-    } catch {
+    } catch (error) {
+      if (error instanceof ServiceUnavailableException) throw error;
       throw new UnauthorizedException('Invalid or expired session');
     }
   }

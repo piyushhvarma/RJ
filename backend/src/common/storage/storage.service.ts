@@ -1,47 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import { Injectable } from '@nestjs/common';
 import sharp from 'sharp';
-import crypto from 'crypto';
-import path from 'path';
-import fs from 'fs/promises';
 
 export type StorageCategory = 'customers' | 'jewellery' | 'documents' | 'signatures' | 'kyc';
 
 @Injectable()
 export class StorageService {
-  private readonly logger = new Logger(StorageService.name);
-  private readonly s3Client: S3Client | null = null;
-  private readonly bucketName: string;
-  private readonly publicUrl: string;
-  private readonly localUploadDir: string;
-  private readonly isR2Configured: boolean;
-
-  constructor(private readonly config: ConfigService) {
-    const accountId = this.config.get<string>('R2_ACCOUNT_ID');
-    const accessKeyId = this.config.get<string>('R2_ACCESS_KEY_ID');
-    const secretAccessKey = this.config.get<string>('R2_SECRET_ACCESS_KEY');
-    this.bucketName = this.config.get<string>('R2_BUCKET_NAME', 'gold-loan-erp-photos');
-    this.publicUrl = this.config.get<string>('R2_PUBLIC_URL', '').replace(/\/$/, '');
-    this.localUploadDir = path.resolve(process.cwd(), 'uploads');
-
-    if (accountId && accessKeyId && secretAccessKey) {
-      this.s3Client = new S3Client({
-        region: 'auto',
-        endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
-        credentials: {
-          accessKeyId,
-          secretAccessKey,
-        },
-      });
-      this.isR2Configured = true;
-      this.logger.log(`Cloudflare R2 Object Storage active (Bucket: ${this.bucketName})`);
-    } else {
-      this.isR2Configured = false;
-      this.logger.warn('Cloudflare R2 credentials not configured. Falling back to local disk storage (/uploads).');
-    }
-  }
-
   /**
    * Optimizes images (converts to WebP, resizes to max 1920px, removes metadata)
    * or passes through PDFs/signatures.
@@ -60,9 +23,9 @@ export class StorageService {
     }
 
     if (category === 'documents') {
-      const ext = originalFilename ? path.extname(originalFilename).replace('.', '').toLowerCase() : 'pdf';
-      const contentType = ext === 'pdf' ? 'application/pdf' : 'application/octet-stream';
-      return { data: buffer, contentType, extension: ext };
+
+      const pdf = buffer.subarray(0, 5).toString() === '%PDF-';
+      return { data: buffer, contentType: pdf ? 'application/pdf' : 'application/octet-stream', extension: pdf ? 'pdf' : 'bin' };
     }
 
     // Default for customer & jewellery photos: High quality WebP (~80KB - 120KB)
@@ -76,8 +39,7 @@ export class StorageService {
   }
 
   /**
-   * Uploads a file (Buffer or Base64 string) to Cloudflare R2 or local disk.
-   * Returns the permanent CDN URL.
+   * Embeds optimized media in the account record for offline use.
    */
   async saveFile(
     input: Buffer | string,
@@ -98,45 +60,14 @@ export class StorageService {
       rawBuffer = input;
     }
 
-    const { data, contentType, extension } = await this.optimizeBuffer(rawBuffer, category, originalFilename);
+    const { data, contentType } = await this.optimizeBuffer(rawBuffer, category, originalFilename);
+    return `data:${contentType};base64,${data.toString('base64')}`;
 
-    const now = new Date();
-    const subFolder = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const fileHash = crypto.randomBytes(12).toString('hex');
-    const fileName = `${fileHash}.${extension}`;
-    const objectKey = `${category}/${subFolder}/${fileName}`;
-
-    if (this.isR2Configured && this.s3Client) {
-      // Upload directly to Cloudflare R2
-      await this.s3Client.send(
-        new PutObjectCommand({
-          Bucket: this.bucketName,
-          Key: objectKey,
-          Body: data,
-          ContentType: contentType,
-          CacheControl: 'public, max-age=31536000, immutable',
-        }),
-      );
-
-      // Return public URL or R2 dev URL
-      if (this.publicUrl) {
-        return `${this.publicUrl}/${objectKey}`;
-      }
-      return `https://${this.bucketName}.${this.config.get<string>('R2_ACCOUNT_ID')}.r2.cloudflarestorage.com/${objectKey}`;
-    }
-
-    // Local Disk Fallback
-    const targetDir = path.join(this.localUploadDir, category, subFolder);
-    await fs.mkdir(targetDir, { recursive: true });
-    await fs.writeFile(path.join(targetDir, fileName), data);
-
-    const localBaseUrl = this.config.get<string>('LOCAL_STORAGE_BASE_URL', 'http://localhost:3000/uploads');
-    return `${localBaseUrl}/${objectKey}`;
   }
 
   /**
    * Helper that checks if a string is a base64 data URL.
-   * If yes, optimizes it, uploads to R2, and returns the CDN URL.
+   * Optimizes new captures while preserving legacy media links.
    * If already an HTTP/HTTPS URL, returns it unchanged.
    */
   async normalizeAndStore(

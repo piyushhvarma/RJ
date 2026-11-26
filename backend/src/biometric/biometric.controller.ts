@@ -35,7 +35,7 @@ export class BiometricController {
   }
 
   @Post('fallback')
-  // Fallback is a privileged override — owner/manager only, and always audited.
+  // Fallback is an owner override and is always audited.
   @Roles(UserRole.OWNER, UserRole.MANAGER)
   fallback(
     @Param('customerId') customerId: string,

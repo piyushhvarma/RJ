@@ -1,4 +1,4 @@
-import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
+import { ServiceUnavailableException, Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -8,11 +8,11 @@ import { getActiveBook, BookType } from './book-context.js';
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PrismaService.name);
   private book1Client: PrismaClient;
-  private book2Client: PrismaClient;
+  private book2Client?: PrismaClient;
 
   private book1Path!: string;
   private book2Path!: string;
-  private isPendriveBook2 = false;
+
 
   constructor() {
     super();
@@ -20,7 +20,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     this.book1Client = new PrismaClient({
       datasources: { db: { url: `file:${this.book1Path}` } },
     });
-    this.book2Client = new PrismaClient({
+    if (this.book2Path) this.book2Client = new PrismaClient({
       datasources: { db: { url: `file:${this.book2Path}` } },
     });
 
@@ -33,13 +33,13 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       'getBook1Client',
       'getBook2Client',
       'getStorageInfo',
+      'usbConnected',
       'initPaths',
       'logger',
       'book1Client',
       'book2Client',
       'book1Path',
       'book2Path',
-      'isPendriveBook2',
     ]);
 
     return new Proxy(this, {
@@ -72,18 +72,9 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
 
     // Book 2 (Kaccha / Pen Drive) Path
     const pendriveDir = process.env.PENDRIVE_MOUNT_DIR?.trim();
-    if (pendriveDir && fs.existsSync(pendriveDir)) {
-      this.book2Path = path.resolve(pendriveDir, 'book2_kaccha.db');
-      this.isPendriveBook2 = true;
-      this.logger.log(`[Storage] Pen Drive detected at: ${pendriveDir}. Routing Book 2 to USB.`);
-    } else {
-      const rawBook2 = process.env.BOOK2_DATABASE_URL || 'file:./data/book2_kaccha.db';
-      this.book2Path = rawBook2.replace(/^file:/, '');
-      if (!path.isAbsolute(this.book2Path)) {
-        this.book2Path = path.resolve(process.cwd(), this.book2Path);
-      }
-      this.logger.log(`[Storage] Routing Book 2 to local data folder: ${this.book2Path}`);
-    }
+    this.book2Path = pendriveDir && path.isAbsolute(pendriveDir)
+      ? path.join(pendriveDir, 'book2_kaccha.db') : '';
+
   }
 
   async onModuleInit() {
@@ -91,6 +82,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     await this.enableWal(this.book1Client, 'Gopal Nathmal Varma (Book 1)');
 
     try {
+      if (!this.book2Client || !this.usbConnected()) return;
       await this.book2Client.$connect();
       await this.enableWal(this.book2Client, 'XYZ (Book 2)');
     } catch (err) {
@@ -100,7 +92,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
 
   async onModuleDestroy() {
     await this.book1Client.$disconnect();
-    await this.book2Client.$disconnect();
+    await this.book2Client?.$disconnect();
   }
 
   private async enableWal(client: PrismaClient, label: string) {
@@ -115,18 +107,29 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
 
   getActiveClient(): PrismaClient {
     const book = getActiveBook();
-    return book === 'book2' ? this.book2Client : this.book1Client;
+    return book === 'book2' ? this.getBook2Client() : this.book1Client;
   }
 
   forBook(book: BookType): PrismaClient {
-    return book === 'book2' ? this.book2Client : this.book1Client;
+    return book === 'book2' ? this.getBook2Client() : this.book1Client;
   }
 
   getBook1Client(): PrismaClient {
     return this.book1Client;
   }
 
+  private usbConnected(): boolean {
+    if (!this.book2Path || !process.env.XYZ_VOLUME_ID) return false;
+    try {
+      return fs.existsSync(this.book2Path) &&
+        fs.readFileSync(path.join(path.dirname(this.book2Path), '.xyz-volume'), 'utf8') === process.env.XYZ_VOLUME_ID;
+    } catch { return false; }
+  }
+
   getBook2Client(): PrismaClient {
+    if (!this.book2Client || !this.usbConnected()) {
+      throw new ServiceUnavailableException('Connect the configured xyz pendrive to open this account.');
+    }
     return this.book2Client;
   }
 
@@ -143,16 +146,16 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     return {
       activeBook: getActiveBook(),
       book1: {
-        label: 'Gopal Nathmal Varma',
+        label: 'VARMA',
         path: this.book1Path,
         sizeBytes: getFileSize(this.book1Path),
         isRemovable: false,
       },
       book2: {
-        label: 'XYZ',
+        label: 'xyz',
         path: this.book2Path,
         sizeBytes: getFileSize(this.book2Path),
-        isRemovable: this.isPendriveBook2,
+        isRemovable: this.usbConnected(),
       },
     };
   }

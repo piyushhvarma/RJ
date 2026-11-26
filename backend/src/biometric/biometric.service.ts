@@ -111,7 +111,7 @@ export class BiometricService {
     };
   }
 
-  /** Recorded when a manager authorizes proceeding without a biometric match. */
+  /** Recorded when the owner confirms proceeding without a biometric match. */
   async recordFallback(
     customerId: string,
     actor: AuthenticatedUser,

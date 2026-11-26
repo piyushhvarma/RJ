@@ -6,23 +6,9 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
-export interface BackupStatus {
-  lastBackupAt: string | null;
-  book1: {
-    path: string;
-    sizeBytes: number;
-    lastEncryptedVault: string | null;
-    cloudSynced: boolean;
-  };
-  book2: {
-    path: string;
-    sizeBytes: number;
-    isOnPendrive: boolean;
-    lastEncryptedVault: string | null;
-    cloudSynced: boolean;
-  };
-  nextBackupInSeconds: number;
-}
+type Book = 'book1' | 'book2';
+type Progress = { signature: string; day: string; uploadedAt: string | null; error: string | null };
+const initial = (): Progress => ({ signature: '', day: '', uploadedAt: null, error: null });
 
 @Injectable()
 export class BackupService implements OnModuleInit, OnModuleDestroy {
@@ -31,7 +17,9 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
   private s3Client: S3Client | null = null;
   private bucketName: string;
   private encryptionKey: string;
-  private lastBackupAt: Date | null = null;
+  private progress = { book1: initial(), book2: initial() };
+  private readonly statusPath = path.resolve(process.cwd(), 'data', 'backup-status.json');
+  private startup?: NodeJS.Timeout;
   private isBackingUp = false;
 
   constructor(
@@ -39,20 +27,47 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
   ) {
     this.encryptionKey =
-      this.config.get<string>('BACKUP_ENCRYPTION_PASSWORD') || 'RadhikaVault@2026!ChangeMe';
-    this.bucketName = this.config.get<string>('R2_BUCKET_NAME', 'gold-loan-erp-photos');
+      this.config.get<string>('BACKUP_VAULT_KEY') || this.config.get<string>('BACKUP_ENCRYPTION_PASSWORD') || '';
+    this.bucketName = this.config.get<string>('BACKUP_R2_BUCKET', '');
 
     const accountId = this.config.get<string>('R2_ACCOUNT_ID');
     const accessKeyId = this.config.get<string>('R2_ACCESS_KEY_ID');
     const secretAccessKey = this.config.get<string>('R2_SECRET_ACCESS_KEY');
 
-    if (accountId && accessKeyId && secretAccessKey) {
+    if (this.bucketName && accountId && accessKeyId && secretAccessKey) {
       this.s3Client = new S3Client({
         region: 'auto',
         endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
         credentials: { accessKeyId, secretAccessKey },
       });
     }
+    this.loadProgress();
+  }
+
+  private loadProgress() {
+    try {
+      const saved = JSON.parse(fs.readFileSync(this.statusPath, 'utf8'));
+      for (const book of ['book1', 'book2'] as const) {
+        if (saved[book]?.uploadedAt) this.progress[book] = { ...initial(), ...saved[book] };
+      }
+      return;
+    } catch {}
+
+    // Upgrade path for backups made before the consolidated status file existed.
+    for (const book of ['book1', 'book2'] as const) {
+      try {
+        const receipt = path.resolve(process.cwd(), 'data', 'backups', book, book + '_latest.vault.uploaded.json');
+        const saved = JSON.parse(fs.readFileSync(receipt, 'utf8'));
+        if (saved.bucket === this.bucketName && saved.uploadedAt) this.progress[book].uploadedAt = saved.uploadedAt;
+      } catch {}
+    }
+  }
+
+  private async persistProgress() {
+    await fs.promises.mkdir(path.dirname(this.statusPath), { recursive: true });
+    const staged = this.statusPath + '.tmp';
+    await fs.promises.writeFile(staged, JSON.stringify(this.progress, null, 2));
+    await fs.promises.rename(staged, this.statusPath);
   }
 
   onModuleInit() {
@@ -65,7 +80,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     }, intervalMs);
 
     // Initial backup on startup (non-blocking)
-    setTimeout(() => {
+    this.startup = setTimeout(() => {
       this.runAutomatedBackup().catch(() => {});
     }, 5000);
 
@@ -73,6 +88,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleDestroy() {
+    clearTimeout(this.startup);
     if (this.timer) {
       clearInterval(this.timer);
     }
@@ -113,103 +129,89 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
   }
 
-  /**
-   * Checkpoint WAL to SQLite main file and return DB buffer safely.
-   */
-  private async safeGetDbBuffer(book: 'book1' | 'book2', filePath: string): Promise<Buffer | null> {
-    if (!fs.existsSync(filePath)) {
-      return null;
+  private async backupBook(book: Book, source: string) {
+    const state = this.progress[book];
+    if (!source || !fs.existsSync(source)) throw new Error('Storage disconnected');
+    if (!this.encryptionKey) throw new Error('Set the backup encryption password');
+    const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    const signature = [source, source + '-wal'].map(file => {
+      const stat = fs.statSync(file, { throwIfNoEntry: false, bigint: true });
+      return stat ? [stat.ino, stat.size, stat.mtimeNs].join('-') : '';
+    }).join('/');
+    const vaultDir = path.join(path.dirname(source), 'backups', book);
+    await fs.promises.mkdir(vaultDir, { recursive: true });
+    const latest = path.join(vaultDir, book + '_latest.vault');
+    const latestReceipt = latest + '.uploaded.json';
+    if (signature !== state.signature || !fs.existsSync(latest)) {
+      const snapshot = path.join(vaultDir, crypto.randomUUID() + '.tmp');
+      try {
+        await this.prisma.forBook(book).$executeRawUnsafe('VACUUM INTO ?', snapshot);
+        const encrypted = this.encryptBuffer(await fs.promises.readFile(snapshot), this.encryptionKey);
+        await fs.promises.writeFile(latest + '.tmp', encrypted);
+        await fs.promises.rename(latest + '.tmp', latest);
+        await fs.promises.rm(latestReceipt, { force: true });
+        state.signature = signature;
+        state.uploadedAt = null;
+      } finally {
+        await fs.promises.rm(snapshot, { force: true });
+      }
     }
-    const client = this.prisma.forBook(book);
-    try {
-      await client.$queryRawUnsafe('PRAGMA wal_checkpoint(PASSIVE);');
-    } catch {}
-
-    return fs.promises.readFile(filePath);
+    // Persist a dated recovery point even when the network is down.
+    if (state.day !== day) {
+      const daily = path.join(vaultDir, day + '.vault');
+      if (!fs.existsSync(daily)) {
+        await fs.promises.copyFile(latest, daily + '.tmp');
+        await fs.promises.rename(daily + '.tmp', daily);
+      }
+      state.day = day;
+    }
+    if (!this.s3Client) throw new Error('Private cloud backup is not configured');
+    const upload = async (file: string, key: string) => {
+      await this.s3Client!.send(new PutObjectCommand({ Bucket: this.bucketName, Key: key,
+        Body: await fs.promises.readFile(file), ContentType: 'application/octet-stream' }));
+    };
+    if (!state.uploadedAt) {
+      await upload(latest, 'vault/' + book + '_latest.vault');
+      state.uploadedAt = new Date().toISOString();
+      await fs.promises.writeFile(latestReceipt, JSON.stringify({ bucket: this.bucketName, uploadedAt: state.uploadedAt }));
+    }
+    for (const file of await fs.promises.readdir(vaultDir)) {
+      if (!/^\d{4}-\d{2}-\d{2}\.vault$/.test(file)) continue;
+      const daily = path.join(vaultDir, file);
+      const receipt = daily + '.uploaded';
+      if (fs.existsSync(receipt) && await fs.promises.readFile(receipt, 'utf8') === this.bucketName) continue;
+      await upload(daily, 'vault/' + book + '/daily/' + file);
+      await fs.promises.writeFile(receipt, this.bucketName);
+    }
+    state.error = null;
+    return true;
   }
 
-  /**
-   * Runs the automated encrypted backup for both Book 1 and Book 2.
-   */
-  async runAutomatedBackup(): Promise<{ book1Uploaded: boolean; book2Uploaded: boolean }> {
+  async runAutomatedBackup() {
     if (this.isBackingUp) return { book1Uploaded: false, book2Uploaded: false };
     this.isBackingUp = true;
-
-    const storageInfo = this.prisma.getStorageInfo();
-    const backupDir = path.resolve(process.cwd(), 'data', 'backups');
-    await fs.promises.mkdir(path.join(backupDir, 'book1'), { recursive: true });
-    await fs.promises.mkdir(path.join(backupDir, 'book2'), { recursive: true });
-
-    let b1Uploaded = false;
-    let b2Uploaded = false;
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-
     try {
-      // 1. Process Book 1 (Pakka)
-      const b1Buffer = await this.safeGetDbBuffer('book1', storageInfo.book1.path);
-      if (b1Buffer) {
-        const encrypted = this.encryptBuffer(b1Buffer, this.encryptionKey);
-        const localVaultPath = path.join(backupDir, 'book1', `book1_latest.vault`);
-        await fs.promises.writeFile(localVaultPath, encrypted);
-
-        // Upload to Cloud R2
-        if (this.s3Client) {
-          await this.s3Client.send(
-            new PutObjectCommand({
-              Bucket: this.bucketName,
-              Key: `vault/book1_latest.vault`,
-              Body: encrypted,
-              ContentType: 'application/octet-stream',
-              Metadata: { timestamp: new Date().toISOString(), book: 'book1' },
-            }),
-          );
-          b1Uploaded = true;
+      const info = this.prisma.getStorageInfo();
+      const attempt = async (book: Book) => {
+        try { return await this.backupBook(book, book === 'book2' && !info.book2.isRemovable ? '' : info[book].path); }
+        catch (error) {
+          this.progress[book].error = (error as Error).message;
+          this.logger.warn(book + ' backup: ' + this.progress[book].error);
+          return false;
         }
-      }
-
-      // 2. Process Book 2 (Kaccha / USB)
-      const b2Buffer = await this.safeGetDbBuffer('book2', storageInfo.book2.path);
-      if (b2Buffer) {
-        const encrypted = this.encryptBuffer(b2Buffer, this.encryptionKey);
-        const localVaultPath = path.join(backupDir, 'book2', `book2_latest.vault`);
-        await fs.promises.writeFile(localVaultPath, encrypted);
-
-        // If Book 2 is on Pen Drive, also store an encrypted local emergency mirror on PC!
-        if (storageInfo.book2.isRemovable) {
-          const emergencyMirror = path.resolve(process.cwd(), 'data', 'pendrive_emergency_mirror.vault');
-          await fs.promises.writeFile(emergencyMirror, encrypted);
-        }
-
-        // Upload to Cloud R2
-        if (this.s3Client) {
-          await this.s3Client.send(
-            new PutObjectCommand({
-              Bucket: this.bucketName,
-              Key: `vault/book2_latest.vault`,
-              Body: encrypted,
-              ContentType: 'application/octet-stream',
-              Metadata: { timestamp: new Date().toISOString(), book: 'book2' },
-            }),
-          );
-          b2Uploaded = true;
-        }
-      }
-
-      this.lastBackupAt = new Date();
-      this.logger.log(
-        `[Automated Backup Complete] Gopal Nathmal Varma (Cloud: ${b1Uploaded ? 'Synced' : 'Local'}), XYZ (Cloud: ${b2Uploaded ? 'Synced' : 'Local'})`,
-      );
+      };
+      const [book1Uploaded, book2Uploaded] = await Promise.all([attempt('book1'), attempt('book2')]);
+      return { book1Uploaded, book2Uploaded };
     } finally {
+      await this.persistProgress();
       this.isBackingUp = false;
     }
-
-    return { book1Uploaded: b1Uploaded, book2Uploaded: b2Uploaded };
   }
 
   /**
    * One-click restore from encrypted cloud backup or local backup.
    */
-  async restoreFromCloud(book: 'book1' | 'book2', password: string): Promise<{ success: boolean; bytesRestored: number }> {
+  async restoreFromCloud(book: 'book1' | 'book2', password: string): Promise<{ success: boolean; bytesRestored: number; recoveredPath: string }> {
     if (!this.s3Client) {
       throw new Error('Cloud storage (R2) is not configured.');
     }
@@ -234,31 +236,20 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     const storageInfo = this.prisma.getStorageInfo();
     const targetPath = book === 'book1' ? storageInfo.book1.path : storageInfo.book2.path;
 
-    // Disconnect temporarily, write restored file, then reconnect
-    await fs.promises.writeFile(targetPath, decryptedDb);
-    this.logger.log(`[Disaster Recovery] Successfully restored ${book} from Cloud Vault to: ${targetPath}`);
-
-    return { success: true, bytesRestored: decryptedDb.length };
+    // Stage recovery beside the database. Replacing an open SQLite file can lose committed WAL data.
+    if ((book === 'book2' && !storageInfo.book2.isRemovable) || !targetPath || !fs.existsSync(targetPath)) throw new Error('Connect the account storage first');
+    const recoveredPath = targetPath + '.' + crypto.randomUUID() + '.recovered';
+    await fs.promises.writeFile(recoveredPath, decryptedDb, { flag: 'wx' });
+    return { success: true, bytesRestored: decryptedDb.length, recoveredPath };
   }
 
-  getStatus(): BackupStatus {
-    const storageInfo = this.prisma.getStorageInfo();
-    return {
-      lastBackupAt: this.lastBackupAt ? this.lastBackupAt.toISOString() : null,
-      book1: {
-        path: storageInfo.book1.path,
-        sizeBytes: storageInfo.book1.sizeBytes,
-        lastEncryptedVault: path.resolve(process.cwd(), 'data', 'backups', 'book1', 'book1_latest.vault'),
-        cloudSynced: !!this.s3Client,
-      },
-      book2: {
-        path: storageInfo.book2.path,
-        sizeBytes: storageInfo.book2.sizeBytes,
-        isOnPendrive: storageInfo.book2.isRemovable,
-        lastEncryptedVault: path.resolve(process.cwd(), 'data', 'backups', 'book2', 'book2_latest.vault'),
-        cloudSynced: !!this.s3Client,
-      },
-      nextBackupInSeconds: 60,
-    };
+  getStatus() {
+    const info = this.prisma.getStorageInfo();
+    const status = (book: Book) => ({
+      connected: book === 'book2' ? info.book2.isRemovable : fs.existsSync(info.book1.path),
+      uploadedAt: this.progress[book].uploadedAt,
+      error: this.progress[book].error,
+    });
+    return { cloudConfigured: !!this.s3Client, book1: status('book1'), book2: status('book2') };
   }
 }

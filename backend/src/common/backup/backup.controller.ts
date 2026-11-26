@@ -6,7 +6,7 @@ import { Roles } from '../decorators/roles.decorator.js';
 
 @Controller('backup')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('OWNER', 'MANAGER')
+@Roles('OWNER')
 export class BackupController {
   constructor(private readonly backupService: BackupService) {}
 
@@ -24,7 +24,7 @@ export class BackupController {
   async restoreFromCloud(
     @Body() body: { book: 'book1' | 'book2'; password: string },
   ) {
-    if (!body.book || !body.password) {
+    if (!['book1', 'book2'].includes(body.book) || !body.password) {
       return { success: false, message: 'Book and master password are required.' };
     }
     return this.backupService.restoreFromCloud(body.book, body.password);

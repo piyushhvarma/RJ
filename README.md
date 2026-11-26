@@ -1,6 +1,16 @@
 # Gold Loan ERP — Monorepo
 
-Enterprise Resource Planning system tailored for jewellery gold loans, customer valuation, loan disbursements, ledger accounting, safe packet management, and settlement tracking.
+## Owner accounts on the shop PC
+
+The Windows counter uses two SQLite ledgers. Choose **VARMA · PC** or **xyz · Pendrive** at sign-in. Each ledger has its own customers, pledges, receipts and reports. The firm and the owner's recorded gold and silver rates appear above the counter. Set rates in **Settings**. Open **Shop reports → Detailed registers** for searchable transaction-level records and filtered CSV exports.
+
+For the first xyz setup, close the ERP and connect the intended pendrive. Run `Prepare-xyz-pendrive.ps1` from this directory with Python available. It copies the existing xyz ledger with SQLite's backup API, checks its integrity, and pairs the drive. Its folder is `RadhikaERP\xyz`. Restart the ERP after setup. If Windows assigns the same pendrive a different letter later, rerun setup with that drive connected. The original PC copy is preserved for migration recovery.
+
+While the backend is running, it checks both available ledgers every minute. It encrypts changed SQLite snapshots, keeps a dated snapshot for each working day in India, and retries outstanding uploads when connected. Settings shows the last confirmed upload and errors for each firm. Days when the PC is off or the corresponding ledger is disconnected have no new recovery point.
+
+Cloudflare R2 must allow the configured credential to read and write the private bucket named in `BACKUP_R2_BUCKET` in `backend/.env`. New backups use `BACKUP_VAULT_KEY`. Keep a private recovery copy of that key independently of the PC and pendrive. Daily objects are under `vault/book1/daily/` and `vault/book2/daily/`. The recovery endpoint stages a decrypted file beside the ledger. Stop the ERP and preserve the existing database and its journal files before switching to a recovered database. New captured media is embedded in the account records. Older records with external media links still depend on their original files.
+
+Owner-operated software for jewellery gold loans, customer valuation, loan disbursements, ledger accounting, safe packet management, and settlement tracking.
 
 ---
 

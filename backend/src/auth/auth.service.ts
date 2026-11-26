@@ -15,7 +15,7 @@ export class AuthService {
 
     // Deliberately generic error message on both "no such user" and "wrong
     // password" so login doesn't leak which emails are registered.
-    if (!user || !user.active) {
+    if (!user || !user.active || user.role !== 'OWNER') {
       throw new UnauthorizedException('Invalid credentials');
     }
 
