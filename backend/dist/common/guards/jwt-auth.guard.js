@@ -7,7 +7,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
-import { Injectable, UnauthorizedException, } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ServiceUnavailableException, } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../prisma/prisma.service.js';
 let JwtAuthGuard = class JwtAuthGuard {
@@ -35,29 +35,19 @@ let JwtAuthGuard = class JwtAuthGuard {
         }
         try {
             const payload = await this.jwtService.verifyAsync(token);
-            let userId = payload.sub;
-            let userRole = payload.role;
-            if (payload.employeeCode) {
-                try {
-                    const userInActiveBook = await this.prisma.user.findUnique({
-                        where: { employeeCode: payload.employeeCode },
-                        select: { id: true, role: true, active: true },
-                    });
-                    if (userInActiveBook && userInActiveBook.active) {
-                        userId = userInActiveBook.id;
-                        userRole = userInActiveBook.role;
-                    }
-                }
-                catch { }
+            const owner = await this.prisma.user.findUnique({
+                where: { employeeCode: payload.employeeCode },
+                select: { id: true, active: true, role: true },
+            });
+            if (!owner?.active || owner.role !== 'OWNER' || payload.role !== 'OWNER') {
+                throw new UnauthorizedException('Owner access required');
             }
-            request.user = {
-                id: userId,
-                employeeCode: payload.employeeCode,
-                role: userRole,
-            };
+            request.user = { id: owner.id, employeeCode: payload.employeeCode, role: owner.role };
             return true;
         }
-        catch {
+        catch (error) {
+            if (error instanceof ServiceUnavailableException)
+                throw error;
             throw new UnauthorizedException('Invalid or expired session');
         }
     }

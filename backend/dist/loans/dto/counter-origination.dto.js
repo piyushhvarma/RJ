@@ -84,6 +84,11 @@ __decorate([
 ], CounterJewelleryItemDto.prototype, "photos", void 0);
 export class CounterOriginationDto {
     customerId;
+    customerFullName;
+    customerMobile;
+    customerGuardianName;
+    customerCity;
+    legacyPledgeNo;
     customerPhotoUrl;
     customerSignatureUrl;
     principalAmount;
@@ -99,9 +104,35 @@ export class CounterOriginationDto {
     jewelleryItems;
 }
 __decorate([
+    IsOptional(),
     IsString(),
     __metadata("design:type", String)
 ], CounterOriginationDto.prototype, "customerId", void 0);
+__decorate([
+    IsOptional(),
+    IsString(),
+    __metadata("design:type", String)
+], CounterOriginationDto.prototype, "customerFullName", void 0);
+__decorate([
+    IsOptional(),
+    IsString(),
+    __metadata("design:type", String)
+], CounterOriginationDto.prototype, "customerMobile", void 0);
+__decorate([
+    IsOptional(),
+    IsString(),
+    __metadata("design:type", String)
+], CounterOriginationDto.prototype, "customerGuardianName", void 0);
+__decorate([
+    IsOptional(),
+    IsString(),
+    __metadata("design:type", String)
+], CounterOriginationDto.prototype, "customerCity", void 0);
+__decorate([
+    IsOptional(),
+    IsString(),
+    __metadata("design:type", String)
+], CounterOriginationDto.prototype, "legacyPledgeNo", void 0);
 __decorate([
     IsOptional(),
     IsString(),
@@ -169,4 +200,47 @@ __decorate([
     Type(() => CounterJewelleryItemDto),
     __metadata("design:type", Array)
 ], CounterOriginationDto.prototype, "jewelleryItems", void 0);
+export class Form9SodReturnDto {
+    loanId;
+    principalRefund;
+    interestRefund;
+    paymentMode;
+    receiptNo;
+    notes;
+    returnDate;
+}
+__decorate([
+    IsString(),
+    __metadata("design:type", String)
+], Form9SodReturnDto.prototype, "loanId", void 0);
+__decorate([
+    IsNumber(),
+    Min(0),
+    __metadata("design:type", Number)
+], Form9SodReturnDto.prototype, "principalRefund", void 0);
+__decorate([
+    IsNumber(),
+    Min(0),
+    __metadata("design:type", Number)
+], Form9SodReturnDto.prototype, "interestRefund", void 0);
+__decorate([
+    IsOptional(),
+    IsEnum(PaymentMode),
+    __metadata("design:type", String)
+], Form9SodReturnDto.prototype, "paymentMode", void 0);
+__decorate([
+    IsOptional(),
+    IsString(),
+    __metadata("design:type", String)
+], Form9SodReturnDto.prototype, "receiptNo", void 0);
+__decorate([
+    IsOptional(),
+    IsString(),
+    __metadata("design:type", String)
+], Form9SodReturnDto.prototype, "notes", void 0);
+__decorate([
+    IsOptional(),
+    IsString(),
+    __metadata("design:type", String)
+], Form9SodReturnDto.prototype, "returnDate", void 0);
 //# sourceMappingURL=counter-origination.dto.js.map

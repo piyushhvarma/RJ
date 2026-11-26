@@ -436,73 +436,293 @@ let ReportsService = class ReportsService {
             monthlyTrends: [...monthlyTrends].reverse(),
         };
     }
+    async getCashBook(params) {
+        let start;
+        let end;
+        if (params?.startDate && params?.endDate) {
+            start = new Date(params.startDate);
+            start.setHours(0, 0, 0, 0);
+            end = new Date(params.endDate);
+            end.setHours(23, 59, 59, 999);
+        }
+        else if (params?.date) {
+            const d = new Date(params.date);
+            start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
+            end = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
+        }
+        else {
+            const now = new Date();
+            start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+            end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+        }
+        const [disbursements, payments] = await Promise.all([
+            this.prisma.loan.findMany({
+                where: {
+                    status: { not: 'DRAFT' },
+                    sanctionedDate: { gte: start, lte: end },
+                },
+                include: {
+                    customer: { select: { fullName: true, mobile: true } },
+                    jewelleryItems: { select: { description: true, grossWeight: true } },
+                },
+                orderBy: { sanctionedDate: 'asc' },
+            }),
+            this.prisma.payment.findMany({
+                where: {
+                    lifecycle: 'ACTIVE',
+                    paymentDate: { gte: start, lte: end },
+                },
+                include: {
+                    loan: {
+                        include: {
+                            customer: { select: { fullName: true, mobile: true } },
+                        },
+                    },
+                },
+                orderBy: { paymentDate: 'asc' },
+            }),
+        ]);
+        const rows = [];
+        for (const d of disbursements) {
+            const dt = d.sanctionedDate || d.createdAt;
+            const dateStr = dt.toISOString().split('T')[0];
+            const dParts = dateStr.split('-');
+            const dateFormatted = `${dParts[2]}/${dParts[1]}/${dParts[0].slice(-2)}`;
+            rows.push({
+                id: `disb-${d.id}`,
+                date: dateStr,
+                dateFormatted,
+                account: d.customer.fullName,
+                refPNo: d.legacyPledgeNo || d.loanCode,
+                description: 'Pledge',
+                loanDate: dateFormatted,
+                interest: 0,
+                debit: round2(d.principalAmount || 0),
+                credit: 0,
+                rawTimestamp: dt.getTime(),
+            });
+        }
+        for (const p of payments) {
+            const dt = p.paymentDate;
+            const dateStr = dt.toISOString().split('T')[0];
+            const dParts = dateStr.split('-');
+            const dateFormatted = `${dParts[2]}/${dParts[1]}/${dParts[0].slice(-2)}`;
+            const loanDt = p.loan?.sanctionedDate;
+            let loanDtFormatted = null;
+            if (loanDt) {
+                const lp = loanDt.toISOString().split('T')[0].split('-');
+                loanDtFormatted = `${lp[2]}/${lp[1]}/${lp[0].slice(-2)}`;
+            }
+            if (p.interestComponent > 0) {
+                rows.push({
+                    id: `pay-int-${p.id}`,
+                    date: dateStr,
+                    dateFormatted,
+                    account: p.loan?.customer?.fullName || 'Pledge Interest',
+                    refPNo: p.loan?.legacyPledgeNo || p.loan?.loanCode || '—',
+                    description: 'Int.',
+                    loanDate: loanDtFormatted,
+                    interest: round2(p.interestComponent),
+                    debit: 0,
+                    credit: round2(p.interestComponent),
+                    rawTimestamp: dt.getTime(),
+                });
+            }
+            if (p.principalComponent > 0) {
+                rows.push({
+                    id: `pay-prc-${p.id}`,
+                    date: dateStr,
+                    dateFormatted,
+                    account: p.loan?.customer?.fullName || 'Customer Principal',
+                    refPNo: p.loan?.legacyPledgeNo || p.loan?.loanCode || '—',
+                    description: 'Prc.',
+                    loanDate: loanDtFormatted,
+                    interest: 0,
+                    debit: 0,
+                    credit: round2(p.principalComponent),
+                    rawTimestamp: dt.getTime() + 1,
+                });
+            }
+        }
+        rows.sort((a, b) => a.rawTimestamp - b.rawTimestamp);
+        const dateMap = new Map();
+        for (const r of rows) {
+            let group = dateMap.get(r.date);
+            if (!group) {
+                group = {
+                    date: r.date,
+                    dateFormatted: r.dateFormatted,
+                    rows: [],
+                    totalInterest: 0,
+                    totalDebit: 0,
+                    totalCredit: 0,
+                    netCapitalTransfer: 0,
+                };
+                dateMap.set(r.date, group);
+            }
+            group.rows.push(r);
+            group.totalInterest = round2(group.totalInterest + r.interest);
+            group.totalDebit = round2(group.totalDebit + r.debit);
+            group.totalCredit = round2(group.totalCredit + r.credit);
+            group.netCapitalTransfer = round2(group.totalCredit - group.totalDebit);
+        }
+        const dailyGroups = Array.from(dateMap.values());
+        const availableDates = dailyGroups.map((g) => ({
+            date: g.date,
+            dateFormatted: g.dateFormatted,
+            entriesCount: g.rows.length,
+            totalDebit: g.totalDebit,
+            totalCredit: g.totalCredit,
+        }));
+        const grandTotalDebit = rows.reduce((s, r) => s + r.debit, 0);
+        const grandTotalCredit = rows.reduce((s, r) => s + r.credit, 0);
+        const grandTotalInterest = rows.reduce((s, r) => s + r.interest, 0);
+        return {
+            title: 'FORM NO 7 (RULE 18) - CASH BOOK / PLEDGE ROKAD',
+            startDate: start.toISOString().split('T')[0],
+            endDate: end.toISOString().split('T')[0],
+            availableDates,
+            dailyGroups,
+            rows,
+            grandTotals: {
+                debit: round2(grandTotalDebit),
+                credit: round2(grandTotalCredit),
+                interest: round2(grandTotalInterest),
+                netBalance: round2(grandTotalCredit - grandTotalDebit),
+            },
+        };
+    }
+    async getCapitalRegister(params) {
+        const opening = Number(params?.openingBalance) || 20050700;
+        let start;
+        let end;
+        if (params?.startDate && params?.endDate) {
+            start = new Date(params.startDate);
+            start.setHours(0, 0, 0, 0);
+            end = new Date(params.endDate);
+            end.setHours(23, 59, 59, 999);
+        }
+        else {
+            const now = new Date();
+            start = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
+            end = new Date(now.getFullYear(), 11, 31, 23, 59, 59, 999);
+        }
+        const [disbursements, payments] = await Promise.all([
+            this.prisma.loan.findMany({
+                where: {
+                    status: { not: 'DRAFT' },
+                    sanctionedDate: { gte: start, lte: end },
+                },
+                select: {
+                    sanctionedDate: true,
+                    principalAmount: true,
+                },
+                orderBy: { sanctionedDate: 'asc' },
+            }),
+            this.prisma.payment.findMany({
+                where: {
+                    lifecycle: 'ACTIVE',
+                    paymentDate: { gte: start, lte: end },
+                },
+                select: {
+                    paymentDate: true,
+                    principalComponent: true,
+                },
+                orderBy: { paymentDate: 'asc' },
+            }),
+        ]);
+        const map = new Map();
+        for (const d of disbursements) {
+            const dt = (d.sanctionedDate || new Date()).toISOString().split('T')[0];
+            const entry = map.get(dt) || { pledgedAmount: 0, refundAmount: 0 };
+            entry.pledgedAmount += d.principalAmount || 0;
+            map.set(dt, entry);
+        }
+        for (const p of payments) {
+            const dt = p.paymentDate.toISOString().split('T')[0];
+            const entry = map.get(dt) || { pledgedAmount: 0, refundAmount: 0 };
+            entry.refundAmount += p.principalComponent || 0;
+            map.set(dt, entry);
+        }
+        const sortedDates = Array.from(map.keys()).sort();
+        let runningBalance = opening;
+        const rows = sortedDates.map((dateStr) => {
+            const entry = map.get(dateStr);
+            const dParts = dateStr.split('-');
+            const dateFormatted = `${dParts[2]}/${dParts[1]}/${dParts[0].slice(-2)}`;
+            runningBalance = runningBalance - entry.pledgedAmount + entry.refundAmount;
+            return {
+                date: dateStr,
+                dateFormatted,
+                pledgedAmount: round2(entry.pledgedAmount),
+                refundAmount: round2(entry.refundAmount),
+                currentBalance: round2(runningBalance),
+            };
+        });
+        const totalPledged = rows.reduce((s, r) => s + r.pledgedAmount, 0);
+        const totalRefunded = rows.reduce((s, r) => s + r.refundAmount, 0);
+        return {
+            title: 'THE CAPITAL ACCOUNT REGISTER',
+            actReference: 'Maharashtra Money Lenders Act As Per Form No. 13 Rule No. 19',
+            openingBalance: opening,
+            totalPledged: round2(totalPledged),
+            totalRefunded: round2(totalRefunded),
+            closingBalance: round2(runningBalance),
+            rows,
+        };
+    }
     async getPeriodicTrends(params) {
         const validGroupBys = ['day', 'month', 'year'];
         const groupBy = validGroupBys.includes(params?.groupBy || '') ? params.groupBy : 'month';
-        const truncUnit = groupBy === 'day' ? 'day' : groupBy === 'year' ? 'year' : 'month';
-        const charFormat = groupBy === 'day' ? 'YYYY-MM-DD' : groupBy === 'year' ? 'YYYY' : 'YYYY-MM';
-        let dateFilterDisb = '';
-        let dateFilterPay = '';
-        let dateFilterRel = '';
-        let dateFilterClosed = '';
-        let startIso;
-        let endIso;
-        if (params?.startDate && !isNaN(Date.parse(params.startDate))) {
-            const s = new Date(params.startDate);
-            s.setHours(0, 0, 0, 0);
-            startIso = s.toISOString();
+        const charFormat = { day: '%Y-%m-%d', month: '%Y-%m', year: '%Y' }[groupBy];
+        function boundary(value, end = false) {
+            if (!value)
+                return undefined;
+            const utc = Date.parse(value + 'T00:00:00Z');
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(utc) || new Date(utc).toISOString().slice(0, 10) !== value)
+                throw new BadRequestException('Invalid report date');
+            return utc - 19800000 + (end ? 86400000 - 1 : 0);
         }
-        if (params?.endDate && !isNaN(Date.parse(params.endDate))) {
-            const e = new Date(params.endDate);
-            e.setHours(23, 59, 59, 999);
-            endIso = e.toISOString();
-        }
-        if (startIso && endIso) {
-            dateFilterDisb = `AND "sanctionedDate" >= '${startIso}'::timestamptz AND "sanctionedDate" <= '${endIso}'::timestamptz`;
-            dateFilterPay = `AND "paymentDate" >= '${startIso}'::timestamptz AND "paymentDate" <= '${endIso}'::timestamptz`;
-            dateFilterRel = `AND "releasedAt" >= '${startIso}'::timestamptz AND "releasedAt" <= '${endIso}'::timestamptz`;
-            dateFilterClosed = `AND "closureDate" >= '${startIso}'::timestamptz AND "closureDate" <= '${endIso}'::timestamptz`;
-        }
-        else if (startIso) {
-            dateFilterDisb = `AND "sanctionedDate" >= '${startIso}'::timestamptz`;
-            dateFilterPay = `AND "paymentDate" >= '${startIso}'::timestamptz`;
-            dateFilterRel = `AND "releasedAt" >= '${startIso}'::timestamptz`;
-            dateFilterClosed = `AND "closureDate" >= '${startIso}'::timestamptz`;
-        }
-        else if (endIso) {
-            dateFilterDisb = `AND "sanctionedDate" <= '${endIso}'::timestamptz`;
-            dateFilterPay = `AND "paymentDate" <= '${endIso}'::timestamptz`;
-            dateFilterRel = `AND "releasedAt" <= '${endIso}'::timestamptz`;
-            dateFilterClosed = `AND "closureDate" <= '${endIso}'::timestamptz`;
-        }
+        const start = boundary(params?.startDate);
+        const end = boundary(params?.endDate, true);
+        if (start !== undefined && end !== undefined && start > end)
+            throw new BadRequestException('Invalid date range');
+        const startIso = start === undefined ? undefined : new Date(start).toISOString();
+        const endIso = end === undefined ? undefined : new Date(end).toISOString();
+        const bounds = [start, end].filter((n) => n !== undefined);
+        const dateFilter = (column) => (start === undefined ? '' : ' AND ' + column + ' >= ?') +
+            (end === undefined ? '' : ' AND ' + column + ' <= ?');
+        const period = (column) => `strftime('${charFormat}', ${column} / 1000, 'unixepoch', '+330 minutes')`;
         const defaultLimit = groupBy === 'day' ? 30 : groupBy === 'year' ? 10 : 24;
-        const limitClause = (params?.limit || (!startIso && !endIso)) ? `LIMIT ${Math.min(365, params?.limit || defaultLimit)}` : '';
+        const limit = params?.limit ?? (bounds.length ? undefined : defaultLimit);
+        if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1 || limit > 365))
+            throw new BadRequestException('Limit must be between 1 and 365');
         const [disbursements, payments, closures, jewelleryReleases] = await Promise.all([
             this.prisma.$queryRawUnsafe(`
         SELECT 
-          to_char(date_trunc('${truncUnit}', "sanctionedDate"), '${charFormat}') as period,
-          COUNT(id)::int as "loansDisbursedCount",
-          ROUND(COALESCE(SUM("principalAmount"), 0)::numeric, 2)::float as "capitalLent"
+          ${period('sanctionedDate')} as period,
+          CAST(COUNT(id) AS REAL) as "loansDisbursedCount",
+          ROUND(COALESCE(SUM("principalAmount"), 0), 2) as "capitalLent"
         FROM loans
-        WHERE status != 'DRAFT' AND "sanctionedDate" IS NOT NULL ${dateFilterDisb}
-        GROUP BY date_trunc('${truncUnit}', "sanctionedDate")
-        ORDER BY date_trunc('${truncUnit}', "sanctionedDate") DESC
-        ${limitClause};
-      `),
+        WHERE status != 'DRAFT' AND "sanctionedDate" IS NOT NULL ${dateFilter('sanctionedDate')}
+        GROUP BY period
+        ORDER BY period DESC
+        ;
+      `, ...bounds),
             this.prisma.$queryRawUnsafe(`
         SELECT 
-          to_char(date_trunc('${truncUnit}', "paymentDate"), '${charFormat}') as period,
-          COUNT(id)::int as "paymentsCount",
-          ROUND(COALESCE(SUM("principalComponent"), 0)::numeric, 2)::float as "principalRepaid",
-          ROUND(COALESCE(SUM("interestComponent"), 0)::numeric, 2)::float as "interestCollected",
-          ROUND(COALESCE(SUM("penaltyComponent" + "otherCharges"), 0)::numeric, 2)::float as "penaltiesAndFees",
-          ROUND(COALESCE(SUM(amount), 0)::numeric, 2)::float as "totalCashReceived"
+          ${period('paymentDate')} as period,
+          CAST(COUNT(id) AS REAL) as "paymentsCount",
+          ROUND(COALESCE(SUM("principalComponent"), 0), 2) as "principalRepaid",
+          ROUND(COALESCE(SUM("interestComponent"), 0), 2) as "interestCollected",
+          ROUND(COALESCE(SUM("penaltyComponent" + "otherCharges"), 0), 2) as "penaltiesAndFees",
+          ROUND(COALESCE(SUM(amount), 0), 2) as "totalCashReceived"
         FROM payments
-        WHERE lifecycle = 'ACTIVE' ${dateFilterPay}
-        GROUP BY date_trunc('${truncUnit}', "paymentDate")
-        ORDER BY date_trunc('${truncUnit}', "paymentDate") DESC
-        ${limitClause};
-      `),
+        WHERE lifecycle = 'ACTIVE' ${dateFilter('paymentDate')}
+        GROUP BY period
+        ORDER BY period DESC
+        ;
+      `, ...bounds),
             this.prisma.$queryRawUnsafe(`
         WITH closed_loans AS (
           SELECT 
@@ -515,27 +735,27 @@ let ReportsService = class ReportsService {
           GROUP BY l.id, l."principalAmount"
         )
         SELECT 
-          to_char(date_trunc('${truncUnit}', "closureDate"), '${charFormat}') as period,
-          COUNT(id)::int as "loansClosedCount",
-          ROUND(COALESCE(SUM("principalAmount"), 0)::numeric, 2)::float as "releasedPrincipal"
+          ${period('closureDate')} as period,
+          CAST(COUNT(id) AS REAL) as "loansClosedCount",
+          ROUND(COALESCE(SUM("principalAmount"), 0), 2) as "releasedPrincipal"
         FROM closed_loans
-        WHERE 1=1 ${dateFilterClosed}
-        GROUP BY date_trunc('${truncUnit}', "closureDate")
-        ORDER BY date_trunc('${truncUnit}', "closureDate") DESC
-        ${limitClause};
-      `),
+        WHERE 1=1 ${dateFilter('closureDate')}
+        GROUP BY period
+        ORDER BY period DESC
+        ;
+      `, ...bounds),
             this.prisma.$queryRawUnsafe(`
         SELECT 
-          to_char(date_trunc('${truncUnit}', "releasedAt"), '${charFormat}') as period,
-          COUNT(id)::int as "itemsReleasedCount",
-          ROUND(COALESCE(SUM("netWeight"), 0)::numeric, 3)::float as "netWeightReleased",
-          ROUND(COALESCE(SUM("valuation"), 0)::numeric, 2)::float as "releasedValuation"
+          ${period('releasedAt')} as period,
+          CAST(COUNT(id) AS REAL) as "itemsReleasedCount",
+          ROUND(COALESCE(SUM("netWeight"), 0), 3) as "netWeightReleased",
+          ROUND(COALESCE(SUM("valuation"), 0), 2) as "releasedValuation"
         FROM jewellery_items
-        WHERE "releasedAt" IS NOT NULL ${dateFilterRel}
-        GROUP BY date_trunc('${truncUnit}', "releasedAt")
-        ORDER BY date_trunc('${truncUnit}', "releasedAt") DESC
-        ${limitClause};
-      `),
+        WHERE "releasedAt" IS NOT NULL ${dateFilter('releasedAt')}
+        GROUP BY period
+        ORDER BY period DESC
+        ;
+      `, ...bounds),
         ]);
         const map = new Map();
         const ensureRow = (p) => {
@@ -588,6 +808,8 @@ let ReportsService = class ReportsService {
             netCashFlow: round2(r.totalCashReceived - r.capitalLent),
         }));
         rows.sort((a, b) => b.period.localeCompare(a.period));
+        if (limit !== undefined)
+            rows.splice(limit);
         const summary = rows.reduce((acc, r) => {
             acc.totalCapitalLent += r.capitalLent;
             acc.totalLoansDisbursed += r.loansDisbursedCount;
@@ -855,7 +1077,7 @@ let ReportsService = class ReportsService {
                 take: 50,
                 orderBy: { timestamp: 'desc' },
                 include: {
-                    user: { select: { id: true, fullName: true, role: true } },
+                    user: { select: { id: true, name: true, role: true } },
                 },
             }),
             this.prisma.biometricVerificationLog.findMany({
@@ -870,7 +1092,7 @@ let ReportsService = class ReportsService {
         const cashierIds = [...new Set(cashierCollections.map((c) => c.cashierId))];
         const users = await this.prisma.user.findMany({
             where: { id: { in: cashierIds } },
-            select: { id: true, fullName: true, email: true, role: true },
+            select: { id: true, name: true, email: true, role: true },
         });
         const userMap = new Map(users.map((u) => [u.id, u]));
         const cashierMap = new Map();
@@ -879,8 +1101,8 @@ let ReportsService = class ReportsService {
                 const u = userMap.get(c.cashierId);
                 cashierMap.set(c.cashierId, {
                     cashierId: c.cashierId,
-                    cashierName: u?.fullName ?? 'Counter Cashier',
-                    role: u?.role ?? 'STAFF',
+                    cashierName: u?.name ?? 'Unknown account',
+                    role: u?.role ?? 'OWNER',
                     totalCollected: 0,
                     receiptsCount: 0,
                     modes: { CASH: 0, UPI: 0, BANK_TRANSFER: 0, OTHER: 0 },
@@ -904,7 +1126,7 @@ let ReportsService = class ReportsService {
                 action: a.action,
                 entityType: a.entityType,
                 entityId: a.entityId,
-                performedBy: a.user?.fullName ?? a.userId,
+                performedBy: a.user?.name ?? a.userId,
                 role: a.roleAtTime,
                 result: a.result,
                 reason: a.reason,
@@ -1040,9 +1262,9 @@ let ReportsService = class ReportsService {
             case 'staff': {
                 const data = await this.getStaffAccountabilityReport();
                 const rows = [
-                    `# RADHIKA JEWELLERS - STAFF ACCOUNTABILITY REPORT`,
+                    `# RADHIKA JEWELLERS - OWNER ACTIVITY REPORT`,
                     `# Generated As Of: ${timestamp}`,
-                    `Cashier Name,Role,Receipts Count,Cash (INR),UPI (INR),Bank (INR),Total Collected (INR)`,
+                    `Recorded By,Account Type,Receipts Count,Cash (INR),UPI (INR),Bank (INR),Total Collected (INR)`,
                     ...data.cashierCollections.map((c) => `"${c.cashierName}","${c.role}",${c.receiptsCount},${c.modes.CASH},${c.modes.UPI},${c.modes.BANK_TRANSFER},${c.totalCollected}`),
                     `\n# Exceptions & Overrides`,
                     `Customer Code,Customer Name,Type,Reason,Timestamp`,

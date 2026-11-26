@@ -92,15 +92,28 @@ export declare class CustomersController {
         verifiedAt: Date | null;
     }>;
     search(query: SearchCustomersDto, user: AuthenticatedUser): Promise<{
-        items: ({
+        items: {
+            activeLoansCount: number;
+            activeBalance: number;
+            isNil: boolean;
+            lastPledgeDate: Date | null;
+            legacyPledgeNo: string | null;
             biometric: {
                 status: import("@prisma/client").$Enums.BiometricStatus;
             } | null;
+            loans: {
+                id: string;
+                createdAt: Date;
+                status: import("@prisma/client").$Enums.LoanStatus;
+                loanCode: string;
+                principalAmount: number | null;
+                sanctionedDate: Date | null;
+                legacyPledgeNo: string | null;
+            }[];
             _count: {
                 documents: number;
                 loans: number;
             };
-        } & {
             id: string;
             createdAt: Date;
             updatedAt: Date;
@@ -122,7 +135,7 @@ export declare class CustomersController {
             status: import("@prisma/client").$Enums.RecordLifecycle;
             createdById: string;
             legacySourceRef: string | null;
-        })[];
+        }[];
         total: number;
         page: number;
         limit: number;

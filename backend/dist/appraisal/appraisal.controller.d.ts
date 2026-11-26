@@ -4,6 +4,13 @@ import { CreateAppraisalDto, ApproveAppraisalDto } from './dto/appraisal.dto.js'
 export declare class AppraisalController {
     private readonly appraisalService;
     constructor(appraisalService: AppraisalService);
+    getRates(): Promise<{
+        rates: string | number | boolean | import("@prisma/client/runtime/library").JsonObject | import("@prisma/client/runtime/library").JsonArray;
+        updatedAt: Date | null;
+    }>;
+    saveRates(rates: Record<string, number>, user: AuthenticatedUser): Promise<{
+        timestamp: Date;
+    }>;
     create(dto: CreateAppraisalDto, user: AuthenticatedUser): Promise<{
         id: string;
         createdAt: Date;

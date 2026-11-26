@@ -6,7 +6,7 @@ import { DisburseLoanDto } from './dto/disburse-loan.dto.js';
 import { ListLoansDto } from './dto/list-loans.dto.js';
 import { TopUpLoanDto } from './dto/topup-loan.dto.js';
 import { CloseLoanDto } from './dto/close-loan.dto.js';
-import { CounterOriginationDto } from './dto/counter-origination.dto.js';
+import { CounterOriginationDto, Form9SodReturnDto } from './dto/counter-origination.dto.js';
 export declare class LoansController {
     private readonly loansService;
     private readonly interestService;
@@ -386,6 +386,7 @@ export declare class LoansController {
         success: boolean;
         loanId: string;
         loanCode: string;
+        legacyPledgeNo: string | null;
         packetCode: string;
         storageLocation: string;
         principalAmount: number;
@@ -393,6 +394,21 @@ export declare class LoansController {
         totalNetWeight: number;
         totalGrossWeight: number;
         totalValuation: number;
+        message: string;
+    }>;
+    settleAndReleaseForm9(dto: Form9SodReturnDto, user: AuthenticatedUser): Promise<{
+        success: boolean;
+        loanId: string;
+        loanCode: string;
+        legacyPledgeNo: string | null;
+        customerName: string;
+        receiptNumber: string;
+        paymentCode: string;
+        principalRefund: number;
+        interestRefund: number;
+        totalAmount: number;
+        returnDate: string;
+        itemsReleasedCount: number;
         message: string;
     }>;
 }

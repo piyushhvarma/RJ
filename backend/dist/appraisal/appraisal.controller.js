@@ -10,7 +10,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
-import { Body, Controller, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
@@ -23,6 +23,10 @@ let AppraisalController = class AppraisalController {
     constructor(appraisalService) {
         this.appraisalService = appraisalService;
     }
+    getRates() { return this.appraisalService.getShopRates(); }
+    saveRates(rates, user) {
+        return this.appraisalService.saveShopRates(rates, user);
+    }
     create(dto, user) {
         return this.appraisalService.create(dto, user);
     }
@@ -33,6 +37,21 @@ let AppraisalController = class AppraisalController {
         return this.appraisalService.approve(id, dto, user);
     }
 };
+__decorate([
+    Get('shop-rates'),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", void 0)
+], AppraisalController.prototype, "getRates", null);
+__decorate([
+    Post('shop-rates'),
+    Roles(UserRole.OWNER),
+    __param(0, Body()),
+    __param(1, CurrentUser()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], AppraisalController.prototype, "saveRates", null);
 __decorate([
     Post(),
     Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.APPRAISER),

@@ -10,7 +10,7 @@ export declare class AuthService {
             id: string;
             employeeCode: string;
             name: string;
-            role: import("@prisma/client").$Enums.UserRole;
+            role: "OWNER";
         };
     }>;
 }

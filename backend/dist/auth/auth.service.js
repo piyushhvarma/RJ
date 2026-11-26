@@ -20,7 +20,7 @@ let AuthService = class AuthService {
     }
     async login(email, password) {
         const user = await this.prisma.user.findUnique({ where: { email } });
-        if (!user || !user.active) {
+        if (!user || !user.active || user.role !== 'OWNER') {
             throw new UnauthorizedException('Invalid credentials');
         }
         const passwordMatches = await bcrypt.compare(password, user.passwordHash);

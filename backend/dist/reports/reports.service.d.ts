@@ -1,5 +1,18 @@
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AuthenticatedUser } from '../common/decorators/current-user.decorator.js';
+export interface RokadRow {
+    id: string;
+    date: string;
+    dateFormatted: string;
+    account: string;
+    refPNo: string;
+    description: string;
+    loanDate: string | null;
+    interest: number;
+    debit: number;
+    credit: number;
+    rawTimestamp: number;
+}
 export declare class ReportsService {
     private readonly prisma;
     constructor(prisma: PrismaService);
@@ -198,6 +211,57 @@ export declare class ReportsService {
             capitalDisbursed: number;
             releasedPrincipal: number;
             netCashFlow: number;
+        }[];
+    }>;
+    getCashBook(params?: {
+        date?: string;
+        startDate?: string;
+        endDate?: string;
+    }): Promise<{
+        title: string;
+        startDate: string;
+        endDate: string;
+        availableDates: {
+            date: string;
+            dateFormatted: string;
+            entriesCount: number;
+            totalDebit: number;
+            totalCredit: number;
+        }[];
+        dailyGroups: {
+            date: string;
+            dateFormatted: string;
+            rows: RokadRow[];
+            totalInterest: number;
+            totalDebit: number;
+            totalCredit: number;
+            netCapitalTransfer: number;
+        }[];
+        rows: RokadRow[];
+        grandTotals: {
+            debit: number;
+            credit: number;
+            interest: number;
+            netBalance: number;
+        };
+    }>;
+    getCapitalRegister(params?: {
+        startDate?: string;
+        endDate?: string;
+        openingBalance?: number;
+    }): Promise<{
+        title: string;
+        actReference: string;
+        openingBalance: number;
+        totalPledged: number;
+        totalRefunded: number;
+        closingBalance: number;
+        rows: {
+            date: string;
+            dateFormatted: string;
+            pledgedAmount: number;
+            refundAmount: number;
+            currentBalance: number;
         }[];
     }>;
     getPeriodicTrends(params?: {

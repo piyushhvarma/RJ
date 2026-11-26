@@ -15,6 +15,9 @@ export class SearchCustomersDto {
     page = 1;
     limit = 25;
     kycStatus;
+    sortBy;
+    sortOrder;
+    statusFilter;
 }
 __decorate([
     IsOptional(),
@@ -40,4 +43,19 @@ __decorate([
     IsEnum(VerificationStatus),
     __metadata("design:type", String)
 ], SearchCustomersDto.prototype, "kycStatus", void 0);
+__decorate([
+    IsOptional(),
+    IsString(),
+    __metadata("design:type", String)
+], SearchCustomersDto.prototype, "sortBy", void 0);
+__decorate([
+    IsOptional(),
+    IsString(),
+    __metadata("design:type", String)
+], SearchCustomersDto.prototype, "sortOrder", void 0);
+__decorate([
+    IsOptional(),
+    IsString(),
+    __metadata("design:type", String)
+], SearchCustomersDto.prototype, "statusFilter", void 0);
 //# sourceMappingURL=search-customers.dto.js.map

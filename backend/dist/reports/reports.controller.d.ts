@@ -1,9 +1,31 @@
 import type { Response } from 'express';
 import type { AuthenticatedUser } from '../common/decorators/current-user.decorator.js';
+import { RegisterService } from './register.service.js';
 import { ReportsService } from './reports.service.js';
 export declare class ReportsController {
     private readonly reportsService;
-    constructor(reportsService: ReportsService);
+    private readonly registers;
+    constructor(reportsService: ReportsService, registers: RegisterService);
+    listRegisters(): {
+        id: string;
+        title: string;
+    }[];
+    getRegister(id: string, query: {
+        start?: string;
+        end?: string;
+        search?: string;
+        page?: string;
+        all?: string;
+    }): Promise<{
+        title: string;
+        columns: string[];
+        total: number;
+        rows: {
+            rowId: string;
+            loanId: string;
+            cells: string[];
+        }[];
+    }>;
     getDailyOperations(date?: string): Promise<{
         asOf: string;
         summary: {
@@ -232,6 +254,49 @@ export declare class ReportsController {
             itemsReleasedCount: number;
             netWeightReleased: number;
             releasedValuation: number;
+        }[];
+    }>;
+    getCashBook(date?: string, startDate?: string, endDate?: string): Promise<{
+        title: string;
+        startDate: string;
+        endDate: string;
+        availableDates: {
+            date: string;
+            dateFormatted: string;
+            entriesCount: number;
+            totalDebit: number;
+            totalCredit: number;
+        }[];
+        dailyGroups: {
+            date: string;
+            dateFormatted: string;
+            rows: import("./reports.service.js").RokadRow[];
+            totalInterest: number;
+            totalDebit: number;
+            totalCredit: number;
+            netCapitalTransfer: number;
+        }[];
+        rows: import("./reports.service.js").RokadRow[];
+        grandTotals: {
+            debit: number;
+            credit: number;
+            interest: number;
+            netBalance: number;
+        };
+    }>;
+    getCapitalRegister(startDate?: string, endDate?: string, openingBalance?: string): Promise<{
+        title: string;
+        actReference: string;
+        openingBalance: number;
+        totalPledged: number;
+        totalRefunded: number;
+        closingBalance: number;
+        rows: {
+            date: string;
+            dateFormatted: string;
+            pledgedAmount: number;
+            refundAmount: number;
+            currentBalance: number;
         }[];
     }>;
     getCustodyReport(): Promise<{

@@ -6,6 +6,13 @@ export declare class AppraisalService {
     private readonly prisma;
     private readonly audit;
     constructor(prisma: PrismaService, audit: AuditService);
+    getShopRates(): Promise<{
+        rates: string | number | boolean | import("@prisma/client/runtime/library").JsonObject | import("@prisma/client/runtime/library").JsonArray;
+        updatedAt: Date | null;
+    }>;
+    saveShopRates(input: Record<string, number>, actor: AuthenticatedUser): Promise<{
+        timestamp: Date;
+    }>;
     create(dto: CreateAppraisalDto, actor: AuthenticatedUser): Promise<{
         id: string;
         createdAt: Date;

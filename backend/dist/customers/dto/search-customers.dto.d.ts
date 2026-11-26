@@ -4,4 +4,7 @@ export declare class SearchCustomersDto {
     page?: number;
     limit?: number;
     kycStatus?: VerificationStatus;
+    sortBy?: 'fullName' | 'createdAt';
+    sortOrder?: 'asc' | 'desc';
+    statusFilter?: 'ALL' | 'ACTIVE_DUE' | 'NIL';
 }

@@ -10,7 +10,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
-import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, UseGuards, } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
@@ -23,7 +23,7 @@ import { DisburseLoanDto } from './dto/disburse-loan.dto.js';
 import { ListLoansDto } from './dto/list-loans.dto.js';
 import { TopUpLoanDto } from './dto/topup-loan.dto.js';
 import { CloseLoanDto } from './dto/close-loan.dto.js';
-import { CounterOriginationDto } from './dto/counter-origination.dto.js';
+import { CounterOriginationDto, Form9SodReturnDto, } from './dto/counter-origination.dto.js';
 let LoansController = class LoansController {
     loansService;
     interestService;
@@ -63,6 +63,9 @@ let LoansController = class LoansController {
     }
     counterOriginate(dto, user) {
         return this.loansService.counterOriginate(dto, user);
+    }
+    settleAndReleaseForm9(dto, user) {
+        return this.loansService.settleAndReleaseForm9(dto, user);
     }
 };
 __decorate([
@@ -151,6 +154,15 @@ __decorate([
     __metadata("design:paramtypes", [CounterOriginationDto, Object]),
     __metadata("design:returntype", void 0)
 ], LoansController.prototype, "counterOriginate", null);
+__decorate([
+    Post('form9-settle-release'),
+    Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.CASHIER),
+    __param(0, Body()),
+    __param(1, CurrentUser()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Form9SodReturnDto, Object]),
+    __metadata("design:returntype", void 0)
+], LoansController.prototype, "settleAndReleaseForm9", null);
 LoansController = __decorate([
     UseGuards(JwtAuthGuard, RolesGuard),
     Controller('loans'),

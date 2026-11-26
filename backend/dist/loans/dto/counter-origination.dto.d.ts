@@ -14,7 +14,12 @@ export declare class CounterJewelleryItemDto {
     photos?: string[];
 }
 export declare class CounterOriginationDto {
-    customerId: string;
+    customerId?: string;
+    customerFullName?: string;
+    customerMobile?: string;
+    customerGuardianName?: string;
+    customerCity?: string;
+    legacyPledgeNo?: string;
     customerPhotoUrl?: string;
     customerSignatureUrl?: string;
     principalAmount: number;
@@ -28,4 +33,13 @@ export declare class CounterOriginationDto {
     transactionRef?: string;
     notes?: string;
     jewelleryItems: CounterJewelleryItemDto[];
+}
+export declare class Form9SodReturnDto {
+    loanId: string;
+    principalRefund: number;
+    interestRefund: number;
+    paymentMode?: PaymentMode;
+    receiptNo?: string;
+    notes?: string;
+    returnDate?: string;
 }

@@ -7,7 +7,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { IdGeneratorService } from '../common/services/id-generator.service.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -28,7 +28,9 @@ let LoansService = class LoansService {
         this.storage = storage;
     }
     async create(dto, actor) {
-        const customer = await this.prisma.customer.findUnique({ where: { id: dto.customerId } });
+        const customer = await this.prisma.customer.findUnique({
+            where: { id: dto.customerId },
+        });
         if (!customer)
             throw new NotFoundException('Customer not found');
         return this.prisma.$transaction(async (tx) => {
@@ -131,7 +133,9 @@ let LoansService = class LoansService {
         const skip = (page - 1) * limit;
         const where = {};
         const conditions = [];
-        if (dto.status && dto.status.trim() !== '' && dto.status.toUpperCase() !== 'ALL') {
+        if (dto.status &&
+            dto.status.trim() !== '' &&
+            dto.status.toUpperCase() !== 'ALL') {
             const s = dto.status.toUpperCase();
             if (s === 'OVERDUE') {
                 conditions.push({
@@ -242,13 +246,15 @@ let LoansService = class LoansService {
         const interestDeducted = dto.interestDeducted ?? 0;
         const now = new Date();
         return this.prisma.$transaction(async (tx) => {
-            if (dto.customerPhotoUrl && (!loan.customer.photoUrl || loan.customer.photoUrl.length < 50)) {
+            if (dto.customerPhotoUrl &&
+                (!loan.customer.photoUrl || loan.customer.photoUrl.length < 50)) {
                 await tx.customer.update({
                     where: { id: loan.customerId },
                     data: { photoUrl: dto.customerPhotoUrl },
                 });
             }
-            if (dto.customerSignatureUrl && (!loan.customer.signatureUrl || loan.customer.signatureUrl.length < 50)) {
+            if (dto.customerSignatureUrl &&
+                (!loan.customer.signatureUrl || loan.customer.signatureUrl.length < 50)) {
                 await tx.customer.update({
                     where: { id: loan.customerId },
                     data: { signatureUrl: dto.customerSignatureUrl },
@@ -329,7 +335,10 @@ let LoansService = class LoansService {
                 },
             });
             const docCode = await this.ids.next('DOC', tx);
-            const randomSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
+            const randomSuffix = Math.random()
+                .toString(36)
+                .substring(2, 6)
+                .toUpperCase();
             const verificationCode = `RNW-${randomSuffix}`;
             const doc = await tx.document.create({
                 data: {
@@ -345,7 +354,9 @@ let LoansService = class LoansService {
                     documentId: doc.id,
                     versionNumber: 1,
                     fileUrl: `/documents/renewal-receipt/${id}/pdf`,
-                    reason: isRenew ? 'Renewal with Top-Up Agreement' : 'Direct Top-Up Addendum',
+                    reason: isRenew
+                        ? 'Renewal with Top-Up Agreement'
+                        : 'Direct Top-Up Addendum',
                     createdById: actor.id,
                 },
             });
@@ -368,7 +379,10 @@ let LoansService = class LoansService {
                     sanctionedDate: updatedLoan.sanctionedDate,
                     mode: dto.mode,
                 },
-                reason: dto.notes ?? (isRenew ? 'Renewal with interest settlement' : 'Direct principal top-up'),
+                reason: dto.notes ??
+                    (isRenew
+                        ? 'Renewal with interest settlement'
+                        : 'Direct principal top-up'),
                 result: 'SUCCESS',
             }, tx);
             return {
@@ -562,7 +576,8 @@ let LoansService = class LoansService {
                 roleAtTime: actor.role,
                 oldValue: { status: loan.status, packetStatus: loan.packet.status },
                 newValue: { status: 'CLOSED', packetStatus: 'RELEASED' },
-                reason: dto.notes ?? 'Full loan settlement and gold collateral released to borrower',
+                reason: dto.notes ??
+                    'Full loan settlement and gold collateral released to borrower',
                 result: 'SUCCESS',
             }, tx);
             await this.audit.log({
@@ -593,31 +608,64 @@ let LoansService = class LoansService {
             throw new BadRequestException('At least one jewellery collateral item is required');
         }
         return this.prisma.$transaction(async (tx) => {
-            const customer = await tx.customer.findUnique({ where: { id: dto.customerId } });
-            if (!customer)
-                throw new NotFoundException('Customer not found');
-            const custUpdate = {};
-            if (dto.customerPhotoUrl && dto.customerPhotoUrl.length > 50) {
-                custUpdate.photoUrl = (await this.storage.normalizeAndStore(dto.customerPhotoUrl, 'customers')) ?? dto.customerPhotoUrl;
-            }
-            if (dto.customerSignatureUrl && dto.customerSignatureUrl.length > 50) {
-                custUpdate.signatureUrl = (await this.storage.normalizeAndStore(dto.customerSignatureUrl, 'signatures')) ?? dto.customerSignatureUrl;
-            }
-            if (Object.keys(custUpdate).length > 0) {
-                await tx.customer.update({
-                    where: { id: dto.customerId },
-                    data: custUpdate,
+            let effectiveCustomer;
+            if (!dto.customerId) {
+                const name = dto.customerFullName?.trim();
+                if (!name) {
+                    throw new BadRequestException('Customer name or ID is required');
+                }
+                const customerCode = await this.ids.next('CUS', tx);
+                const newCustomer = await tx.customer.create({
+                    data: {
+                        customerCode,
+                        fullName: name,
+                        mobile: dto.customerMobile?.trim() || null,
+                        guardianName: dto.customerGuardianName?.trim() || null,
+                        city: dto.customerCity?.trim() || null,
+                        photoUrl: dto.customerPhotoUrl
+                            ? await this.storage.normalizeAndStore(dto.customerPhotoUrl, 'customers')
+                            : null,
+                        createdById: actor.id,
+                    },
                 });
+                effectiveCustomer = newCustomer;
+            }
+            else {
+                const customer = await tx.customer.findUnique({
+                    where: { id: dto.customerId },
+                });
+                if (!customer)
+                    throw new NotFoundException('Customer not found');
+                effectiveCustomer = customer;
+                const custUpdate = {};
+                if (dto.customerPhotoUrl && dto.customerPhotoUrl.length > 50) {
+                    custUpdate.photoUrl =
+                        (await this.storage.normalizeAndStore(dto.customerPhotoUrl, 'customers')) ?? dto.customerPhotoUrl;
+                }
+                if (dto.customerSignatureUrl && dto.customerSignatureUrl.length > 50) {
+                    custUpdate.signatureUrl =
+                        (await this.storage.normalizeAndStore(dto.customerSignatureUrl, 'signatures')) ?? dto.customerSignatureUrl;
+                }
+                if (Object.keys(custUpdate).length > 0) {
+                    await tx.customer.update({
+                        where: { id: customer.id },
+                        data: custUpdate,
+                    });
+                }
             }
             const loanCode = await this.ids.next('GL', tx);
-            const sanctionedDate = dto.sanctionedDate ? new Date(dto.sanctionedDate) : new Date();
+            const sanctionedDate = dto.sanctionedDate
+                ? new Date(dto.sanctionedDate)
+                : new Date();
             const tenureMonths = dto.tenureMonths ?? 12;
             const maturityDate = new Date(sanctionedDate);
             maturityDate.setMonth(maturityDate.getMonth() + tenureMonths);
             const loan = await tx.loan.create({
                 data: {
                     loanCode,
-                    customerId: dto.customerId,
+                    legacyPledgeNo: dto.legacyPledgeNo?.trim() ||
+                        (await this.ids.next('SR', tx)),
+                    customerId: effectiveCustomer.id,
                     principalAmount: dto.principalAmount,
                     interestRate: dto.interestRate,
                     interestType: dto.interestType ?? 'MONTHLY_SIMPLE',
@@ -648,7 +696,12 @@ let LoansService = class LoansService {
                         stoneWeight: it.stoneWeight ?? 0,
                         netWeight: it.netWeight,
                         purityKarat: it.purityKarat || '22K',
-                        fineness: it.fineness ?? (it.purityKarat === '24K' ? 999 : it.purityKarat === '18K' ? 750 : 916),
+                        fineness: it.fineness ??
+                            (it.purityKarat === '24K'
+                                ? 999
+                                : it.purityKarat === '18K'
+                                    ? 750
+                                    : 916),
                         valuationRate: it.valuationRate,
                         valuation: it.valuation,
                         status: 'PLEDGED',
@@ -658,7 +711,8 @@ let LoansService = class LoansService {
                 if (it.photos && it.photos.length > 0) {
                     for (const photo of it.photos) {
                         if (photo && photo.length > 50) {
-                            const fileUrl = (await this.storage.normalizeAndStore(photo, 'jewellery')) ?? photo;
+                            const fileUrl = (await this.storage.normalizeAndStore(photo, 'jewellery')) ??
+                                photo;
                             await tx.jewelleryPhoto.create({
                                 data: {
                                     jewelleryItemId: item.id,
@@ -681,13 +735,14 @@ let LoansService = class LoansService {
                     goldRateSource: 'Counter Gold Rate',
                     goldRateValue: dto.jewelleryItems[0]?.valuationRate ?? 0,
                     goldRateAt: new Date(),
-                    notes: dto.notes ?? 'Counter appraisal confirmed and locked at origination',
+                    notes: dto.notes ??
+                        'Counter appraisal confirmed and locked at origination',
                 },
             });
             const packetCode = await this.ids.next('PKT', tx);
             let defaultBoxLabel = `Box-${loanCode.slice(-4)}`;
-            if (customer.customerCode) {
-                const match = customer.customerCode.match(/\d+$/);
+            if (effectiveCustomer.customerCode) {
+                const match = effectiveCustomer.customerCode.match(/\d+$/);
                 if (match) {
                     const num = parseInt(match[0], 10);
                     if (!isNaN(num)) {
@@ -750,7 +805,7 @@ let LoansService = class LoansService {
             let firstMonthInterest = 0;
             let netCashDisbursed = dto.principalAmount;
             if (dto.deductFirstMonthInterest) {
-                const monthlyRate = (dto.interestRate / 100) / 12;
+                const monthlyRate = dto.interestRate / 100 / 12;
                 firstMonthInterest = Math.round(dto.principalAmount * monthlyRate);
                 netCashDisbursed = dto.principalAmount - firstMonthInterest;
                 const paymentCode = await this.ids.next('PAY', tx);
@@ -812,6 +867,7 @@ let LoansService = class LoansService {
                 success: true,
                 loanId: loan.id,
                 loanCode: loan.loanCode,
+                legacyPledgeNo: loan.legacyPledgeNo,
                 packetCode: packet.packetCode,
                 storageLocation: label,
                 principalAmount: dto.principalAmount,
@@ -820,6 +876,123 @@ let LoansService = class LoansService {
                 totalGrossWeight,
                 totalValuation,
                 message: 'Counter loan created and collateral sealed in vault successfully',
+            };
+        });
+    }
+    async settleAndReleaseForm9(dto, actor) {
+        const loan = await this.prisma.loan.findUnique({
+            where: { id: dto.loanId },
+            include: {
+                customer: true,
+                jewelleryItems: true,
+                packet: { include: { storageLocation: true } },
+            },
+        });
+        if (!loan)
+            throw new NotFoundException('Loan not found');
+        if (loan.status === 'CLOSED') {
+            throw new BadRequestException('This loan has already been settled and closed');
+        }
+        const now = dto.returnDate ? new Date(dto.returnDate) : new Date();
+        const principal = Number(dto.principalRefund) || 0;
+        const interest = Number(dto.interestRefund) || 0;
+        const totalAmount = principal + interest;
+        return this.prisma.$transaction(async (tx) => {
+            const paymentCode = await this.ids.next('PAY', tx);
+            const receiptNumber = dto.receiptNo?.trim() || `REC-${Date.now().toString().slice(-6)}`;
+            const payment = await tx.payment.create({
+                data: {
+                    paymentCode,
+                    loanId: loan.id,
+                    amount: totalAmount,
+                    principalComponent: principal,
+                    interestComponent: interest,
+                    penaltyComponent: 0,
+                    otherCharges: 0,
+                    mode: dto.paymentMode || 'CASH',
+                    cashierId: actor.id,
+                    receiptNumber,
+                    paymentDate: now,
+                    notes: dto.notes
+                        ? `${dto.notes} [Form 9 Sod Receipt]`
+                        : 'Form 9 (Rule 16) Pledge Return Receipt',
+                    lifecycle: 'ACTIVE',
+                },
+            });
+            await tx.loan.update({
+                where: { id: loan.id },
+                data: {
+                    status: 'CLOSED',
+                },
+            });
+            await tx.jewelleryItem.updateMany({
+                where: { loanId: loan.id },
+                data: {
+                    status: 'RELEASED',
+                    releasedAt: now,
+                },
+            });
+            if (loan.packet) {
+                await tx.packet.update({
+                    where: { id: loan.packet.id },
+                    data: {
+                        status: 'RELEASED',
+                        releasedAt: now,
+                    },
+                });
+                await tx.packetMovement.create({
+                    data: {
+                        packetId: loan.packet.id,
+                        fromLocationId: loan.packet.storageLocationId,
+                        reason: 'Form 9 Pledge Return: Gold released to borrower',
+                        movedById: actor.id,
+                        returned: false,
+                    },
+                });
+            }
+            await tx.ledgerEntry.create({
+                data: {
+                    loanId: loan.id,
+                    type: 'PAYMENT',
+                    amount: totalAmount,
+                    balanceAfter: 0,
+                    reason: 'Pledge Return Settlement (Form 9 Rule 16)',
+                    relatedPaymentId: payment.id,
+                    createdById: actor.id,
+                },
+            });
+            await this.audit.log({
+                entityType: 'Loan',
+                entityId: loan.id,
+                action: 'LOAN_CLOSED',
+                userId: actor.id,
+                roleAtTime: actor.role,
+                oldValue: {
+                    status: loan.status,
+                    principalRemaining: loan.principalAmount,
+                },
+                newValue: {
+                    status: 'CLOSED',
+                    principalPaid: principal,
+                    interestPaid: interest,
+                    receiptNumber,
+                },
+                result: 'SUCCESS',
+            }, tx);
+            return {
+                success: true,
+                loanId: loan.id,
+                loanCode: loan.loanCode,
+                legacyPledgeNo: loan.legacyPledgeNo,
+                customerName: loan.customer.fullName,
+                receiptNumber,
+                paymentCode,
+                principalRefund: principal,
+                interestRefund: interest,
+                totalAmount,
+                returnDate: now.toISOString(),
+                itemsReleasedCount: loan.jewelleryItems.length,
+                message: 'Pledge return receipt Form 9 processed successfully. Loan settled and gold released.',
             };
         });
     }

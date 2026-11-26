@@ -9,7 +9,7 @@ export declare class AuthController {
             id: string;
             employeeCode: string;
             name: string;
-            role: import("@prisma/client").$Enums.UserRole;
+            role: "OWNER";
         };
     }>;
 }

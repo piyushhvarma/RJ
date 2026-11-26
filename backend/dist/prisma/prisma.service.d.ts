@@ -4,10 +4,9 @@ import { BookType } from './book-context.js';
 export declare class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
     private readonly logger;
     private book1Client;
-    private book2Client;
+    private book2Client?;
     private book1Path;
     private book2Path;
-    private isPendriveBook2;
     constructor();
     private initPaths;
     onModuleInit(): Promise<void>;
@@ -16,6 +15,7 @@ export declare class PrismaService extends PrismaClient implements OnModuleInit,
     getActiveClient(): PrismaClient;
     forBook(book: BookType): PrismaClient;
     getBook1Client(): PrismaClient;
+    private usbConnected;
     getBook2Client(): PrismaClient;
     getStorageInfo(): {
         activeBook: BookType;

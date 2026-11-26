@@ -227,19 +227,57 @@ let CustomersService = class CustomersService {
                 { loans: { some: { jewelleryItems: { some: { description: { contains: q, mode: 'insensitive' } } } } } },
             ];
         }
+        if (dto.statusFilter === 'ACTIVE_DUE') {
+            where.loans = {
+                some: { status: { in: ['ACTIVE', 'OVERDUE'] } },
+            };
+        }
+        else if (dto.statusFilter === 'NIL') {
+            where.loans = {
+                none: { status: { in: ['ACTIVE', 'OVERDUE'] } },
+            };
+        }
+        const orderBy = dto.sortBy === 'fullName'
+            ? { fullName: dto.sortOrder === 'desc' ? 'desc' : 'asc' }
+            : { createdAt: dto.sortOrder === 'asc' ? 'asc' : 'desc' };
         const [items, total] = await Promise.all([
             this.prisma.customer.findMany({
                 where,
-                orderBy: { createdAt: 'desc' },
+                orderBy,
                 skip,
                 take: limit,
                 include: {
                     _count: { select: { loans: true, documents: true } },
                     biometric: { select: { status: true } },
+                    loans: {
+                        select: {
+                            id: true,
+                            loanCode: true,
+                            legacyPledgeNo: true,
+                            principalAmount: true,
+                            status: true,
+                            sanctionedDate: true,
+                            createdAt: true,
+                        },
+                        orderBy: { createdAt: 'desc' },
+                    },
                 },
             }),
             this.prisma.customer.count({ where }),
         ]);
+        const enrichedItems = items.map((c) => {
+            const activeLoans = (c.loans || []).filter((l) => l.status === 'ACTIVE' || l.status === 'OVERDUE');
+            const activeBalance = activeLoans.reduce((sum, l) => sum + (l.principalAmount || 0), 0);
+            const latestLoan = c.loans && c.loans.length > 0 ? c.loans[0] : null;
+            return {
+                ...c,
+                activeLoansCount: activeLoans.length,
+                activeBalance,
+                isNil: activeLoans.length === 0,
+                lastPledgeDate: latestLoan?.sanctionedDate || latestLoan?.createdAt || null,
+                legacyPledgeNo: latestLoan?.legacyPledgeNo || null,
+            };
+        });
         if (dto.q && dto.q.trim().length > 0 && actor) {
             await this.audit.log({
                 entityType: 'CustomerSearch',
@@ -252,7 +290,7 @@ let CustomersService = class CustomersService {
             });
         }
         return {
-            items,
+            items: enrichedItems,
             total,
             page,
             limit,

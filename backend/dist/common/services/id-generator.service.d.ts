@@ -1,5 +1,5 @@
 import { PrismaService } from '../../prisma/prisma.service.js';
-export type IdPrefix = 'CUS' | 'GL' | 'PAY' | 'DOC' | 'BIO' | 'PKT';
+export type IdPrefix = 'CUS' | 'GL' | 'PAY' | 'DOC' | 'BIO' | 'PKT' | 'SR';
 export declare class IdGeneratorService {
     private readonly prisma;
     constructor(prisma: PrismaService);
