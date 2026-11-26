@@ -1,27 +1,24 @@
 'use client';
 
-import React from 'react';
 import Link from 'next/link';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { getDashboardSummary } from '@/lib/api/dashboard';
+import type { LoanStatus } from '@/lib/api/types';
 import { LoanStatusBadge } from '@/components/shared/StatusBadge';
 import {
     Coins,
     Gem,
     Users,
-    Package,
     ShieldCheck,
     ArrowUpRight,
     RefreshCw,
     Plus,
     CreditCard,
     Search,
-    Clock,
     Scale,
     Layers,
     ChevronRight,
-    CheckCircle2,
-    Lock
+    CheckCircle2
 } from 'lucide-react';
 import { format } from 'date-fns';
 
@@ -50,7 +47,6 @@ function fmtWeight(grams?: number | null) {
 }
 
 export default function DashboardPage() {
-    const qc = useQueryClient();
     const {
         data,
         isLoading,
@@ -102,18 +98,18 @@ export default function DashboardPage() {
         );
     }
 
-    const { kpis, loanDistribution, collateralOverview, recentLoans, recentCustomers } = data;
+    const { kpis, collateralOverview, recentLoans, recentCustomers } = data;
     const avgTicketSize = kpis.activeLoansCount > 0
         ? Math.round(kpis.activeLoansPrincipal / kpis.activeLoansCount)
         : 0;
 
     return (
-        <div className="p-6 md:p-8 space-y-8 max-w-7xl mx-auto">
+        <div className="p-6 md:p-8 space-y-6 max-w-7xl mx-auto">
             {/* Header with live status & refresh */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-gray-200 pb-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-gray-200 pb-5">
                 <div>
                     <div className="flex items-center gap-3">
-                        <h1 className="text-2xl font-bold text-gray-950 tracking-tight">Executive Dashboard</h1>
+                        <h1 className="text-2xl font-bold text-gray-950 tracking-tight">Owner Dashboard</h1>
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                             Live Portfolio
@@ -141,6 +137,47 @@ export default function DashboardPage() {
                         <Plus className="w-4 h-4" />
                         New Loan
                     </Link>
+                </div>
+            </div>
+
+            <div>
+                {/* Books & registers */}
+                <div className="bg-white rounded-2xl p-2.5 shadow-xs border border-gray-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider px-2">
+                        Statutory Registers:
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                            href="/reports"
+                            className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold transition flex items-center gap-1.5"
+                        >
+                            <Coins className="w-3.5 h-3.5 text-amber-600" /> Cash Book (Rokad Form 7)
+                        </Link>
+                        <Link
+                            href="/reports"
+                            className="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 font-bold transition flex items-center gap-1.5"
+                        >
+                            <Scale className="w-3.5 h-3.5 text-indigo-600" /> Capital Register (Bhandwal Form 13)
+                        </Link>
+                        <Link
+                            href="/customers"
+                            className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-bold transition flex items-center gap-1.5"
+                        >
+                            <Users className="w-3.5 h-3.5 text-emerald-600" /> Customer Khata (A-Z Directory)
+                        </Link>
+                        <Link
+                            href="/reports"
+                            className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium transition"
+                        >
+                            Interest Register
+                        </Link>
+                        <Link
+                            href="/reports"
+                            className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium transition"
+                        >
+                            Monthly Report
+                        </Link>
+                    </div>
                 </div>
             </div>
 
@@ -373,7 +410,7 @@ export default function DashboardPage() {
                     </div>
 
                     <div className="mt-6 pt-4 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
-                        <span>Vault Security: Dual-custody biometric & sealed packet management</span>
+                        <span>Vault security: customer verification and sealed packet tracking</span>
                         <Link href="/packets" className="text-amber-700 hover:text-amber-800 font-semibold inline-flex items-center gap-1">
                             View Packets <ChevronRight className="w-3.5 h-3.5" />
                         </Link>
@@ -406,14 +443,14 @@ export default function DashboardPage() {
                             </div>
                             <div className="h-3.5 w-full rounded-full bg-gray-100 overflow-hidden flex">
                                 <div
-                                    style={{ width: `${(kpis.activeLoansCount / kpis.totalLoansCount) * 100}%` }}
+                                    style={{ width: `${kpis.totalLoansCount ? (kpis.activeLoansCount / kpis.totalLoansCount) * 100 : 0}%` }}
                                     className="bg-emerald-500 h-full rounded-l-full"
-                                    title={`Active: ${((kpis.activeLoansCount / kpis.totalLoansCount) * 100).toFixed(1)}%`}
+                                    title={`Active: ${kpis.totalLoansCount ? ((kpis.activeLoansCount / kpis.totalLoansCount) * 100).toFixed(1) : '0.0'}%`}
                                 />
                                 <div
-                                    style={{ width: `${(kpis.closedLoansCount / kpis.totalLoansCount) * 100}%` }}
+                                    style={{ width: `${kpis.totalLoansCount ? (kpis.closedLoansCount / kpis.totalLoansCount) * 100 : 0}%` }}
                                     className="bg-slate-300 h-full rounded-r-full"
-                                    title={`Closed: ${((kpis.closedLoansCount / kpis.totalLoansCount) * 100).toFixed(1)}%`}
+                                    title={`Closed: ${kpis.totalLoansCount ? ((kpis.closedLoansCount / kpis.totalLoansCount) * 100).toFixed(1) : '0.0'}%`}
                                 />
                             </div>
                         </div>
@@ -434,7 +471,7 @@ export default function DashboardPage() {
                     </div>
 
                     <div className="mt-6 pt-4 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
-                        <span>Recovery Rate: {((kpis.closedLoansPrincipal / kpis.totalLoansPrincipal) * 100).toFixed(1)}%</span>
+                        <span>Recovery Rate: {kpis.totalLoansPrincipal ? ((kpis.closedLoansPrincipal / kpis.totalLoansPrincipal) * 100).toFixed(1) : '0.0'}%</span>
                         <Link href="/loans" className="text-emerald-700 hover:text-emerald-800 font-semibold inline-flex items-center gap-1">
                             Browse All Loans <ChevronRight className="w-3.5 h-3.5" />
                         </Link>
@@ -489,7 +526,7 @@ export default function DashboardPage() {
                                             {fmtINR(loan.principalAmount)}
                                         </td>
                                         <td className="px-5 py-3.5">
-                                            <LoanStatusBadge status={loan.status as any} />
+                                            <LoanStatusBadge status={loan.status as LoanStatus} />
                                         </td>
                                         <td className="px-5 py-3.5 text-gray-500">
                                             {format(new Date(loan.createdAt), 'dd MMM yyyy')}

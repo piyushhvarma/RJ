@@ -11,7 +11,9 @@ import {
     getCustodyReport,
     getCustomerReport,
     getStaffAccountabilityReport,
-    getReportExportUrl,
+    downloadReport, saveCsv, csvRow,
+    getCashBookReport,
+    getCapitalRegisterReport,
 } from '@/lib/api/reports';
 import {
     FileText,
@@ -42,10 +44,22 @@ import {
     Check,
     CalendarRange,
     Calendar,
+    BookOpen,
+    Landmark,
+    Receipt,
+    ChevronRight,
 } from 'lucide-react';
 import { format } from 'date-fns';
 
-type TierTab = 'tier1_daily' | 'tier_trends' | 'tier2_financial' | 'tier3_custody' | 'tier4_customers' | 'tier5_staff';
+type TierTab =
+    | 'form7_rokad'
+    | 'form13_bhandwal'
+    | 'tier1_daily'
+    | 'tier_trends'
+    | 'tier2_financial'
+    | 'tier3_custody'
+    | 'tier4_customers'
+    | 'tier5_staff';
 
 function fmtINR(n?: number | null) {
     if (n == null) return '—';
@@ -191,6 +205,40 @@ export default function ReportsPage() {
         enabled: activeTab === 'tier5_staff',
     });
 
+    // ── Form 7 Pledge Rokad (Cash Book) State & Query ──
+    const [rokadSelectedDate, setRokadSelectedDate] = useState<string>(() => format(new Date(), 'yyyy-MM-dd'));
+    const [rokadStartDate, setRokadStartDate] = useState<string>('');
+    const [rokadEndDate, setRokadEndDate] = useState<string>('');
+
+    const rokadQ = useQuery({
+        queryKey: ['cash-book', rokadSelectedDate, rokadStartDate, rokadEndDate],
+        queryFn: () =>
+            getCashBookReport({
+                date: rokadStartDate || rokadEndDate ? undefined : rokadSelectedDate,
+                startDate: rokadStartDate || undefined,
+                endDate: rokadEndDate || undefined,
+            }),
+        staleTime: 30000,
+        enabled: activeTab === 'form7_rokad',
+    });
+
+    // ── Form 13 Capital Account Register State & Query ──
+    const [bhandwalOpeningBalance, setBhandwalOpeningBalance] = useState<number>(20050700);
+    const [bhandwalStartDate, setBhandwalStartDate] = useState<string>('');
+    const [bhandwalEndDate, setBhandwalEndDate] = useState<string>('');
+
+    const bhandwalQ = useQuery({
+        queryKey: ['capital-register', bhandwalStartDate, bhandwalEndDate, bhandwalOpeningBalance],
+        queryFn: () =>
+            getCapitalRegisterReport({
+                startDate: bhandwalStartDate || undefined,
+                endDate: bhandwalEndDate || undefined,
+                openingBalance: bhandwalOpeningBalance,
+            }),
+        staleTime: 30000,
+        enabled: activeTab === 'form13_bhandwal',
+    });
+
     // ── Mutations ──
     const cashReconMutation = useMutation({
         mutationFn: (data: { openingCash: number; actualPhysicalCash: number; notes?: string }) =>
@@ -238,16 +286,22 @@ export default function ReportsPage() {
         if (activeTab === 'tier5_staff') staffQ.refetch();
     };
 
-    const handleExport = (key: string) => {
-        const url =
-            key === 'periodic-trends'
-                ? getReportExportUrl(key, {
-                      groupBy: trendGroupBy,
-                      startDate: trendStartDate || undefined,
-                      endDate: trendEndDate || undefined,
-                  })
-                : getReportExportUrl(key);
-        window.open(url, '_blank');
+    const [exportError, setExportError] = useState('');
+    const handleExport = async (key: string) => {
+        setExportError('');
+        try {
+            if (activeTab === 'form7_rokad') {
+                if (!rokadQ.data) throw new Error('Wait for the cash book to load.');
+                const rows = rokadQ.data.rows.map(r => csvRow([r.dateFormatted,r.account,r.refPNo,r.description,r.interest,r.debit,r.credit]));
+                saveCsv([csvRow(['Date','Account','Serial number','Description','Interest','Debit','Credit']), ...rows].join('\r\n'), 'cash-book');
+            } else if (activeTab === 'form13_bhandwal') {
+                if (!bhandwalQ.data) throw new Error('Wait for the capital register to load.');
+                const rows = bhandwalQ.data.rows.map(r => csvRow([r.dateFormatted,r.pledgedAmount,r.refundAmount,r.currentBalance]));
+                saveCsv([csvRow(['Date','Pledged','Refunded','Capital balance']), ...rows].join('\r\n'), 'capital-register');
+            } else {
+                await downloadReport(key, key === 'periodic-trends' ? { groupBy: trendGroupBy, startDate: trendStartDate, endDate: trendEndDate } : undefined);
+            }
+        } catch (error) { setExportError((error as Error).message); }
     };
 
     const currentExportKey =
@@ -265,15 +319,16 @@ export default function ReportsPage() {
 
     return (
         <div className="space-y-6 max-w-7xl mx-auto print:p-0 print:space-y-4">
+            {exportError && <p role="alert">{exportError}</p>}
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
                 <div>
                     <h1 className="text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2.5">
                         <BarChart3 className="w-7 h-7 text-amber-600" />
-                        <span>Executive & Operational Reports</span>
+                        <span>Shop reports</span>
                     </h1>
                     <p className="text-sm text-gray-500 mt-1 flex items-center gap-2">
-                        <span>Audited ledger reporting suite</span>
+                        <a href="/reports/registers" className="font-semibold text-amber-800 underline">Open detailed registers</a>
                         <span>•</span>
                         <span className="inline-flex items-center gap-1 text-xs text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
                             <Clock className="w-3 h-3" />
@@ -313,6 +368,28 @@ export default function ReportsPage() {
 
             {/* Tier Tabs */}
             <div className="flex border-b border-gray-200 gap-1 overflow-x-auto print:hidden">
+                <button
+                    onClick={() => setActiveTab('form7_rokad')}
+                    className={`pb-3 px-3.5 text-xs whitespace-nowrap border-b-2 transition-all flex items-center gap-1.5 ${
+                        activeTab === 'form7_rokad'
+                            ? 'border-amber-600 text-amber-700 font-bold'
+                            : 'border-transparent text-gray-500 hover:text-gray-900 font-medium'
+                    }`}
+                >
+                    <BookOpen className="w-4 h-4 text-amber-600" />
+                    <span>Pledge Rokad (Form 7 Rule 18)</span>
+                </button>
+                <button
+                    onClick={() => setActiveTab('form13_bhandwal')}
+                    className={`pb-3 px-3.5 text-xs whitespace-nowrap border-b-2 transition-all flex items-center gap-1.5 ${
+                        activeTab === 'form13_bhandwal'
+                            ? 'border-amber-600 text-amber-700 font-bold'
+                            : 'border-transparent text-gray-500 hover:text-gray-900 font-medium'
+                    }`}
+                >
+                    <Landmark className="w-4 h-4 text-amber-600" />
+                    <span>Capital Register (Form 13 Bhandwal)</span>
+                </button>
                 <button
                     onClick={() => setActiveTab('tier1_daily')}
                     className={`pb-3 px-3.5 text-xs whitespace-nowrap border-b-2 transition-all flex items-center gap-1.5 ${
@@ -377,9 +454,337 @@ export default function ReportsPage() {
                     }`}
                 >
                     <ShieldCheck className="w-4 h-4" />
-                    <span>Staff Audit (Munim & Cashier)</span>
+                    <span>Owner activity</span>
                 </button>
             </div>
+
+            {/* ════════════════════════════════════════════════════════════════════════════════
+                FORM 7: PLEDGE ROKAD / CASH BOOK (RULE 18) - PHOTO 3
+               ════════════════════════════════════════════════════════════════════════════════ */}
+            {activeTab === 'form7_rokad' && (
+                <div className="space-y-4">
+                    {/* Header Banner */}
+                    <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+                        <div>
+                            <div className="flex items-center gap-2">
+                                <h2 className="text-base font-bold text-gray-950">
+                                    Pledge Rokad / Cash Book Form No 7 (Rule 18)
+                                </h2>
+                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 font-mono">
+                                    महाराष्ट्र सावकारी नियम १८
+                                </span>
+                            </div>
+                            <p className="text-xs text-gray-500 mt-0.5">
+                                Radhika Jewellers • Daily Naave (Disbursements) &amp; Jama (Recoveries) Ledger
+                            </p>
+                        </div>
+
+                        {/* Date Filter Strip */}
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <div>
+                                <label className="block text-[10px] font-bold text-gray-500 uppercase">Selected Date</label>
+                                <input
+                                    type="date"
+                                    value={rokadSelectedDate}
+                                    onChange={(e) => {
+                                        setRokadSelectedDate(e.target.value);
+                                        setRokadStartDate('');
+                                        setRokadEndDate('');
+                                    }}
+                                    className="px-2.5 py-1.5 bg-gray-50 border border-gray-300 rounded-lg text-xs font-bold text-gray-900"
+                                />
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setRokadSelectedDate(format(new Date(), 'yyyy-MM-dd'))}
+                                className="mt-4 px-2.5 py-1.5 bg-white hover:bg-gray-50 border border-gray-300 rounded-lg text-xs font-semibold text-gray-700 shadow-2xs"
+                            >
+                                Today
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => typeof window !== 'undefined' && window.print()}
+                                className="mt-4 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold shadow-2xs flex items-center gap-1.5"
+                            >
+                                <Printer className="w-3.5 h-3.5" /> Print Form 7 Rokad
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Summary Metric Cards */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-xs">
+                            <span className="text-[11px] font-bold text-rose-700 uppercase">Debit (नावे - कर्ज वाटप)</span>
+                            <p className="text-xl font-bold font-mono text-rose-600 mt-1">
+                                {fmtINR(rokadQ.data?.grandTotals?.debit)}
+                            </p>
+                            <span className="text-[10px] text-gray-500">Loans Disbursed</span>
+                        </div>
+                        <div className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-xs">
+                            <span className="text-[11px] font-bold text-emerald-800 uppercase">Credit (जमा - मुद्दल जमा)</span>
+                            <p className="text-xl font-bold font-mono text-emerald-700 mt-1">
+                                {fmtINR(rokadQ.data?.grandTotals?.credit)}
+                            </p>
+                            <span className="text-[10px] text-gray-500">Principal Recovered</span>
+                        </div>
+                        <div className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-xs">
+                            <span className="text-[11px] font-bold text-amber-800 uppercase">Interest (व्याज जमा)</span>
+                            <p className="text-xl font-bold font-mono text-amber-700 mt-1">
+                                {fmtINR(rokadQ.data?.grandTotals?.interest)}
+                            </p>
+                            <span className="text-[10px] text-gray-500">Interest Collected</span>
+                        </div>
+                        <div className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-xs">
+                            <span className="text-[11px] font-bold text-indigo-800 uppercase">Net Day Movement</span>
+                            <p className={`text-xl font-bold font-mono mt-1 ${
+                                (rokadQ.data?.grandTotals?.netBalance || 0) >= 0 ? 'text-emerald-700' : 'text-rose-600'
+                            }`}>
+                                {fmtINR(rokadQ.data?.grandTotals?.netBalance)}
+                            </p>
+                            <span className="text-[10px] text-gray-500">Transferred to Capital</span>
+                        </div>
+                    </div>
+
+                    {/* Daily Table Matching Photo 3 */}
+                    <div className="bg-white rounded-xl border border-gray-200 shadow-xs overflow-hidden">
+                        <div className="px-4 py-2.5 bg-slate-50 border-b border-gray-200 flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <Receipt className="w-4 h-4 text-amber-600" />
+                                <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wide">
+                                    Day Entries (रोज की पावती नोंदवही)
+                                </h3>
+                            </div>
+                            <span className="text-xs font-mono font-semibold text-gray-600">
+                                Total Rows: {rokadQ.data?.rows.length ?? 0}
+                            </span>
+                        </div>
+
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-xs text-left border-collapse">
+                                <thead>
+                                    <tr className="bg-slate-100 text-gray-700 font-bold border-b border-gray-200 uppercase tracking-wider text-[10px]">
+                                        <th className="py-2.5 px-3 w-28">Date</th>
+                                        <th className="py-2.5 px-3 min-w-[200px]">Account / Party (खातेदाराचे नाव)</th>
+                                        <th className="py-2.5 px-3 w-28">Ref P No</th>
+                                        <th className="py-2.5 px-3 w-24">Description</th>
+                                        <th className="py-2.5 px-3 w-28">Loan Date</th>
+                                        <th className="py-2.5 px-3 w-28 text-right">Interest (₹)</th>
+                                        <th className="py-2.5 px-3 w-32 text-right">Debit / Naave (₹)</th>
+                                        <th className="py-2.5 px-3 w-32 text-right">Credit / Jama (₹)</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-100">
+                                    {rokadQ.isLoading ? (
+                                        <tr>
+                                            <td colSpan={8} className="py-8 text-center text-gray-400">
+                                                Loading Form 7 Rokad data…
+                                            </td>
+                                        </tr>
+                                    ) : rokadQ.data?.rows.length === 0 ? (
+                                        <tr>
+                                            <td colSpan={8} className="py-8 text-center text-gray-400">
+                                                No cash book entries found for the selected date.
+                                            </td>
+                                        </tr>
+                                    ) : (
+                                        rokadQ.data?.rows.map((r, i) => (
+                                            <tr key={i} className="hover:bg-amber-50/30 transition-colors">
+                                                <td className="py-2 px-3 font-mono text-gray-600">{r.dateFormatted || r.date}</td>
+                                                <td className="py-2 px-3">
+                                                    <span className="font-bold text-gray-900">{r.account}</span>
+                                                </td>
+                                                <td className="py-2 px-3 font-mono font-bold text-amber-900">
+                                                    {r.refPNo || '—'}
+                                                </td>
+                                                <td className="py-2 px-3">
+                                                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                                        r.description.includes('Pledge')
+                                                            ? 'bg-rose-100 text-rose-800'
+                                                            : r.description.includes('Int')
+                                                            ? 'bg-amber-100 text-amber-900'
+                                                            : 'bg-emerald-100 text-emerald-800'
+                                                    }`}>
+                                                        {r.description}
+                                                    </span>
+                                                </td>
+                                                <td className="py-2 px-3 font-mono text-gray-500">{r.loanDate || '—'}</td>
+                                                <td className="py-2 px-3 text-right font-mono text-amber-900">
+                                                    {r.interest > 0 ? fmtINR(r.interest) : '—'}
+                                                </td>
+                                                <td className="py-2 px-3 text-right font-mono font-bold text-rose-600">
+                                                    {r.debit > 0 ? fmtINR(r.debit) : '—'}
+                                                </td>
+                                                <td className="py-2 px-3 text-right font-mono font-bold text-emerald-700">
+                                                    {r.credit > 0 ? fmtINR(r.credit) : '—'}
+                                                </td>
+                                            </tr>
+                                        ))
+                                    )}
+                                </tbody>
+                                <tfoot>
+                                    <tr className="bg-amber-50/70 font-bold border-t-2 border-amber-300 text-xs">
+                                        <td colSpan={5} className="py-3 px-3 text-gray-900">
+                                            DAILY ROKAD TOTALS (दैनिक बेरीज)
+                                        </td>
+                                        <td className="py-3 px-3 text-right font-mono text-amber-950">
+                                            {fmtINR(rokadQ.data?.grandTotals?.interest)}
+                                        </td>
+                                        <td className="py-3 px-3 text-right font-mono text-rose-700">
+                                            {fmtINR(rokadQ.data?.grandTotals?.debit)}
+                                        </td>
+                                        <td className="py-3 px-3 text-right font-mono text-emerald-800">
+                                            {fmtINR(rokadQ.data?.grandTotals?.credit)}
+                                        </td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* ════════════════════════════════════════════════════════════════════════════════
+                FORM 13: THE CAPITAL ACCOUNT REGISTER (RULE 19 / BHANDWAL) - PHOTO 4
+               ════════════════════════════════════════════════════════════════════════════════ */}
+            {activeTab === 'form13_bhandwal' && (
+                <div className="space-y-4">
+                    {/* Header Banner */}
+                    <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+                        <div>
+                            <div className="flex items-center gap-2">
+                                <h2 className="text-base font-bold text-gray-950">
+                                    The Capital Account Register Form No 13 (Rule 19)
+                                </h2>
+                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 font-mono">
+                                    भांडवल नोंदवही नियम १९
+                                </span>
+                            </div>
+                            <p className="text-xs text-gray-500 mt-0.5">
+                                Radhika Jewellers • Statutory Store Capital, Advances, Disbursals &amp; Recoveries
+                            </p>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                            <div>
+                                <label className="block text-[10px] font-bold text-gray-500 uppercase">
+                                    Opening Bhandwal (₹)
+                                </label>
+                                <input
+                                    type="number"
+                                    value={bhandwalOpeningBalance}
+                                    onChange={(e) => setBhandwalOpeningBalance(Number(e.target.value) || 0)}
+                                    className="px-2.5 py-1.5 bg-gray-50 border border-gray-300 rounded-lg text-xs font-mono font-bold text-gray-900 w-36"
+                                />
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => typeof window !== 'undefined' && window.print()}
+                                className="mt-4 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold shadow-2xs flex items-center gap-1.5"
+                            >
+                                <Printer className="w-3.5 h-3.5" /> Print Form 13 Register
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Capital Metrics (Photo 4 Style) */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-xs">
+                            <span className="text-[11px] font-bold text-gray-500 uppercase">Opening Balance</span>
+                            <p className="text-xl font-bold font-mono text-gray-900 mt-1">
+                                {fmtINR(bhandwalQ.data?.openingBalance)}
+                            </p>
+                            <span className="text-[10px] text-gray-400">Statutory Base</span>
+                        </div>
+                        <div className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-xs">
+                            <span className="text-[11px] font-bold text-rose-700 uppercase">Total Pledged Outflow</span>
+                            <p className="text-xl font-bold font-mono text-rose-600 mt-1">
+                                {fmtINR(bhandwalQ.data?.totalPledged)}
+                            </p>
+                            <span className="text-[10px] text-gray-400">Debited to Capital</span>
+                        </div>
+                        <div className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-xs">
+                            <span className="text-[11px] font-bold text-emerald-800 uppercase">Total Recovered Inflow</span>
+                            <p className="text-xl font-bold font-mono text-emerald-700 mt-1">
+                                {fmtINR(bhandwalQ.data?.totalRefunded)}
+                            </p>
+                            <span className="text-[10px] text-gray-400">Credited to Capital</span>
+                        </div>
+                        <div className="bg-amber-50 p-3.5 rounded-xl border border-amber-300 shadow-xs">
+                            <span className="text-[11px] font-bold text-amber-900 uppercase">Current Capital Balance</span>
+                            <p className="text-xl font-black font-mono text-amber-950 mt-1">
+                                {fmtINR(bhandwalQ.data?.closingBalance)}
+                            </p>
+                            <span className="text-[10px] text-amber-700 font-bold">शिल्लक भांडवल</span>
+                        </div>
+                    </div>
+
+                    {/* Register Table Matching Photo 4 */}
+                    <div className="bg-white rounded-xl border border-gray-200 shadow-xs overflow-hidden">
+                        <div className="px-4 py-2.5 bg-slate-50 border-b border-gray-200 flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <Landmark className="w-4 h-4 text-amber-600" />
+                                <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wide">
+                                    The Capital Account Register Records (भांडवल नोंद)
+                                </h3>
+                            </div>
+                        </div>
+
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-xs text-left border-collapse">
+                                <thead>
+                                    <tr className="bg-slate-100 text-gray-700 font-bold border-b border-gray-200 uppercase tracking-wider text-[10px]">
+                                        <th className="py-2.5 px-3 w-12 text-center">Sr.</th>
+                                        <th className="py-2.5 px-3 w-36">Date (दिनांक)</th>
+                                        <th className="py-2.5 px-3 text-right">Pledged Amount (कर्ज वाटप - नावे)</th>
+                                        <th className="py-2.5 px-3 text-right">Refund Amount (परतफेड - जमा)</th>
+                                        <th className="py-2.5 px-3 text-right">Net Daily Movement</th>
+                                        <th className="py-2.5 px-3 text-right font-bold text-gray-900">Running Capital Balance (शिल्लक भांडवल)</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-100">
+                                    {bhandwalQ.isLoading ? (
+                                        <tr>
+                                            <td colSpan={6} className="py-8 text-center text-gray-400">
+                                                Loading Capital Register…
+                                            </td>
+                                        </tr>
+                                    ) : bhandwalQ.data?.rows.length === 0 ? (
+                                        <tr>
+                                            <td colSpan={6} className="py-8 text-center text-gray-400">
+                                                No capital movements recorded yet.
+                                            </td>
+                                        </tr>
+                                    ) : (
+                                        bhandwalQ.data?.rows.map((row, idx) => {
+                                            const netDaily = (row.refundAmount || 0) - (row.pledgedAmount || 0);
+                                            return (
+                                                <tr key={idx} className="hover:bg-amber-50/30 transition-colors">
+                                                    <td className="py-2 px-3 text-center text-gray-400 font-mono">{idx + 1}</td>
+                                                    <td className="py-2 px-3 font-mono font-bold text-gray-800">{row.dateFormatted || row.date}</td>
+                                                    <td className="py-2 px-3 text-right font-mono font-bold text-rose-600">
+                                                        {row.pledgedAmount > 0 ? fmtINR(row.pledgedAmount) : '—'}
+                                                    </td>
+                                                    <td className="py-2 px-3 text-right font-mono font-bold text-emerald-700">
+                                                        {row.refundAmount > 0 ? fmtINR(row.refundAmount) : '—'}
+                                                    </td>
+                                                    <td className={`py-2 px-3 text-right font-mono ${
+                                                        netDaily >= 0 ? 'text-emerald-700' : 'text-rose-600'
+                                                    }`}>
+                                                        {netDaily >= 0 ? '+' : ''}{fmtINR(netDaily)}
+                                                    </td>
+                                                    <td className="py-2 px-3 text-right font-mono font-bold text-gray-950 bg-slate-50/60">
+                                                        {fmtINR(row.currentBalance)}
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* ════════════════════════════════════════════════════════════════════════════════
                 TIER 1: DAILY OPERATIONS
@@ -582,7 +987,7 @@ export default function ReportsPage() {
                                     <label className="block text-[11px] text-gray-600 mb-1">Counter Audit Notes (Optional)</label>
                                     <input
                                         type="text"
-                                        placeholder="Drawer denomination count verified by counter staff..."
+                                        placeholder="Drawer denomination count verified by owner..."
                                         className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs text-gray-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
                                         value={cashReconNotes}
                                         onChange={(e) => setCashReconNotes(e.target.value)}
@@ -1434,7 +1839,7 @@ export default function ReportsPage() {
                                     <span>Physical Vault Inventory Reconciliation (Tijori Ke Packet Ki Ginti)</span>
                                 </h3>
                                 <p className="text-xs text-gray-500 mt-0.5">
-                                    Compare database expected packets against staff physical vault walk audit. Mismatches flag critical exceptions.
+                                    Compare database expected packets against physical packet count. Mismatches flag critical exceptions.
                                 </p>
                             </div>
                             {custodyQ.data?.physicalReconciliation.variance !== 0 ? (
@@ -1634,20 +2039,20 @@ export default function ReportsPage() {
             )}
 
             {/* ════════════════════════════════════════════════════════════════════════════════
-                TIER 5: STAFF ACCOUNTABILITY
+                OWNER ACTIVITY
                ════════════════════════════════════════════════════════════════════════════════ */}
             {activeTab === 'tier5_staff' && (
                 <div className="space-y-5">
-                    {/* Cashier Collections Breakdown */}
+                    {/* Owner collections breakdown */}
                     <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-xs">
                         <div className="flex items-center justify-between mb-4">
                             <div>
                                 <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
                                     <CreditCard className="w-4 h-4 text-emerald-600" />
-                                    <span>Cashier Collection Summary (Munim & Cash Counter Hisaab)</span>
+                                    <span>Collection summary (Jama Hisaab)</span>
                                 </h3>
                                 <p className="text-xs text-gray-500 mt-0.5">
-                                    Total receipts and mode breakdown attributed per counter staff account
+                                    Total receipts and mode breakdown recorded by the owner
                                 </p>
                             </div>
                         </div>
@@ -1656,8 +2061,8 @@ export default function ReportsPage() {
                             <table className="w-full text-xs text-left">
                                 <thead className="bg-gray-50 text-gray-600 uppercase border-y border-gray-200 font-semibold">
                                     <tr>
-                                        <th className="py-2.5 px-3">Cashier (Munim / Staff)</th>
-                                        <th className="py-2.5 px-3">Role</th>
+                                        <th className="py-2.5 px-3">Recorded by</th>
+                                        <th className="py-2.5 px-3">Account type</th>
                                         <th className="py-2.5 px-3 text-center">Receipts (Raseed)</th>
                                         <th className="py-2.5 px-3 text-right">Cash (Rokad ₹)</th>
                                         <th className="py-2.5 px-3 text-right">UPI (₹)</th>
@@ -1695,7 +2100,7 @@ export default function ReportsPage() {
                                     <span>Exceptions & Sensitive Overrides Audit (Vishesh Chhoot & Overrides)</span>
                                 </h3>
                                 <p className="text-xs text-gray-500 mt-0.5">
-                                    Biometric fallbacks, manager overrides, and authorized concessions
+                                    Biometric fallbacks and concessions confirmed by the owner
                                 </p>
                             </div>
                         </div>
