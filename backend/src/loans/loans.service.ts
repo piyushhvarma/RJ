@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { IdGeneratorService } from '../common/services/id-generator.service.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -10,7 +14,10 @@ import { DisburseLoanDto } from './dto/disburse-loan.dto.js';
 import { ListLoansDto } from './dto/list-loans.dto.js';
 import { TopUpLoanDto, TopUpMode } from './dto/topup-loan.dto.js';
 import { CloseLoanDto } from './dto/close-loan.dto.js';
-import { CounterOriginationDto } from './dto/counter-origination.dto.js';
+import {
+  CounterOriginationDto,
+  Form9SodReturnDto,
+} from './dto/counter-origination.dto.js';
 
 @Injectable()
 export class LoansService {
@@ -23,7 +30,9 @@ export class LoansService {
   ) {}
 
   async create(dto: CreateLoanDto, actor: AuthenticatedUser) {
-    const customer = await this.prisma.customer.findUnique({ where: { id: dto.customerId } });
+    const customer = await this.prisma.customer.findUnique({
+      where: { id: dto.customerId },
+    });
     if (!customer) throw new NotFoundException('Customer not found');
 
     return this.prisma.$transaction(async (tx) => {
@@ -94,13 +103,17 @@ export class LoansService {
     }
     if (loan.jewelleryItems.length === 0) {
       // BR-001: every active loan must have at least one active collateral item.
-      throw new BadRequestException('Cannot disburse a loan with no jewellery collateral');
+      throw new BadRequestException(
+        'Cannot disburse a loan with no jewellery collateral',
+      );
     }
     const appraisalComplete = loan.appraisals.some(
       (a) => a.status === 'MANAGER_APPROVED' || a.status === 'LOCKED',
     );
     if (!appraisalComplete) {
-      throw new BadRequestException('Cannot disburse a loan without a completed appraisal');
+      throw new BadRequestException(
+        'Cannot disburse a loan without a completed appraisal',
+      );
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -148,13 +161,18 @@ export class LoansService {
 
   async findAll(dto: ListLoansDto) {
     const page = dto.page && dto.page > 0 ? Number(dto.page) : 1;
-    const limit = dto.limit && dto.limit > 0 ? Math.min(Number(dto.limit), 100) : 20;
+    const limit =
+      dto.limit && dto.limit > 0 ? Math.min(Number(dto.limit), 100) : 20;
     const skip = (page - 1) * limit;
 
     const where: any = {};
     const conditions: any[] = [];
 
-    if (dto.status && dto.status.trim() !== '' && dto.status.toUpperCase() !== 'ALL') {
+    if (
+      dto.status &&
+      dto.status.trim() !== '' &&
+      dto.status.toUpperCase() !== 'ALL'
+    ) {
       const s = dto.status.toUpperCase();
       if (s === 'OVERDUE') {
         conditions.push({
@@ -185,7 +203,8 @@ export class LoansService {
     }
 
     const orderBy: any = {};
-    const sortField = dto.sortBy === 'principalAmount' ? 'principalAmount' : 'createdAt';
+    const sortField =
+      dto.sortBy === 'principalAmount' ? 'principalAmount' : 'createdAt';
     const sortOrder = dto.sortOrder === 'asc' ? 'asc' : 'desc';
     orderBy[sortField] = sortOrder;
 
@@ -267,7 +286,9 @@ export class LoansService {
 
     if (!loan) throw new NotFoundException('Loan not found');
     if (!['ACTIVE', 'OVERDUE', 'NOTICE'].includes(loan.status)) {
-      throw new BadRequestException(`Cannot top up or renew a loan with status ${loan.status}`);
+      throw new BadRequestException(
+        `Cannot top up or renew a loan with status ${loan.status}`,
+      );
     }
 
     // Reconstruct current principal from ledger
@@ -285,13 +306,19 @@ export class LoansService {
 
     return this.prisma.$transaction(async (tx) => {
       // 1. Store customer photo or signature if provided and not already present
-      if (dto.customerPhotoUrl && (!loan.customer.photoUrl || loan.customer.photoUrl.length < 50)) {
+      if (
+        dto.customerPhotoUrl &&
+        (!loan.customer.photoUrl || loan.customer.photoUrl.length < 50)
+      ) {
         await tx.customer.update({
           where: { id: loan.customerId },
           data: { photoUrl: dto.customerPhotoUrl },
         });
       }
-      if (dto.customerSignatureUrl && (!loan.customer.signatureUrl || loan.customer.signatureUrl.length < 50)) {
+      if (
+        dto.customerSignatureUrl &&
+        (!loan.customer.signatureUrl || loan.customer.signatureUrl.length < 50)
+      ) {
         await tx.customer.update({
           where: { id: loan.customerId },
           data: { signatureUrl: dto.customerSignatureUrl },
@@ -315,7 +342,8 @@ export class LoansService {
             otherCharges: 0,
             cashierId: actor.id,
             receiptNumber: paymentCode,
-            notes: `Renewal interest settlement (deducted from top-up of ₹${dto.topupAmount}). ${dto.notes ?? ''}`.trim(),
+            notes:
+              `Renewal interest settlement (deducted from top-up of ₹${dto.topupAmount}). ${dto.notes ?? ''}`.trim(),
           },
         });
 
@@ -386,7 +414,10 @@ export class LoansService {
 
       // 5. Generate Renewal Document Record
       const docCode = await this.ids.next('DOC', tx as any);
-      const randomSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
+      const randomSuffix = Math.random()
+        .toString(36)
+        .substring(2, 6)
+        .toUpperCase();
       const verificationCode = `RNW-${randomSuffix}`;
 
       const doc = await tx.document.create({
@@ -404,7 +435,9 @@ export class LoansService {
           documentId: doc.id,
           versionNumber: 1,
           fileUrl: `/documents/renewal-receipt/${id}/pdf`,
-          reason: isRenew ? 'Renewal with Top-Up Agreement' : 'Direct Top-Up Addendum',
+          reason: isRenew
+            ? 'Renewal with Top-Up Agreement'
+            : 'Direct Top-Up Addendum',
           createdById: actor.id,
         },
       });
@@ -430,7 +463,11 @@ export class LoansService {
             sanctionedDate: updatedLoan.sanctionedDate,
             mode: dto.mode,
           },
-          reason: dto.notes ?? (isRenew ? 'Renewal with interest settlement' : 'Direct principal top-up'),
+          reason:
+            dto.notes ??
+            (isRenew
+              ? 'Renewal with interest settlement'
+              : 'Direct principal top-up'),
           result: 'SUCCESS',
         },
         tx,
@@ -482,7 +519,9 @@ export class LoansService {
     }, 0);
 
     const isSettled = currentPrincipal <= 0.5;
-    const packetRetrieved = ['IN_CLOSURE_PROCESS', 'RETRIEVED'].includes(loan.packet?.status ?? '');
+    const packetRetrieved = ['IN_CLOSURE_PROCESS', 'RETRIEVED'].includes(
+      loan.packet?.status ?? '',
+    );
     const biometricVerified = loan.bioVerifications.some(
       (v) => v.result === 'MATCH' || v.fallbackUsed === true,
     );
@@ -493,7 +532,9 @@ export class LoansService {
       blockers.push('Loan is already closed');
     }
     if (loan.status === 'HOLD') {
-      blockers.push(`Loan is on HOLD (${loan.holdReason ?? 'dispute resolution required'})`);
+      blockers.push(
+        `Loan is on HOLD (${loan.holdReason ?? 'dispute resolution required'})`,
+      );
     }
     if (loan.status === 'DRAFT') {
       blockers.push('Loan is still in DRAFT status and was never disbursed');
@@ -514,7 +555,9 @@ export class LoansService {
     }
 
     if (!biometricVerified) {
-      blockers.push('Customer identity or biometric verification must be verified or authorized with override');
+      blockers.push(
+        'Customer identity or biometric verification must be verified or authorized with override',
+      );
     }
 
     return {
@@ -529,8 +572,14 @@ export class LoansService {
       storageLocation: loan.packet?.storageLocation?.label ?? null,
       biometricVerified,
       jewelleryItemCount: loan.jewelleryItems.length,
-      totalGrossWeight: loan.jewelleryItems.reduce((s, i) => s + (i.grossWeight || 0), 0),
-      totalNetWeight: loan.jewelleryItems.reduce((s, i) => s + (i.netWeight || 0), 0),
+      totalGrossWeight: loan.jewelleryItems.reduce(
+        (s, i) => s + (i.grossWeight || 0),
+        0,
+      ),
+      totalNetWeight: loan.jewelleryItems.reduce(
+        (s, i) => s + (i.netWeight || 0),
+        0,
+      ),
       blockers,
     };
   }
@@ -558,10 +607,14 @@ export class LoansService {
       throw new BadRequestException('Loan is already closed');
     }
     if (loan.status === 'HOLD') {
-      throw new BadRequestException(`Cannot close loan: currently on HOLD (${loan.holdReason ?? 'dispute'})`);
+      throw new BadRequestException(
+        `Cannot close loan: currently on HOLD (${loan.holdReason ?? 'dispute'})`,
+      );
     }
     if (!['ACTIVE', 'OVERDUE', 'NOTICE'].includes(loan.status)) {
-      throw new BadRequestException(`Cannot close loan with status ${loan.status}`);
+      throw new BadRequestException(
+        `Cannot close loan with status ${loan.status}`,
+      );
     }
 
     // 1. Enforce zero financial balance
@@ -646,7 +699,8 @@ export class LoansService {
         data: {
           packetId: loan.packet!.id,
           fromLocationId: loan.packet!.storageLocationId,
-          reason: dto.notes ?? 'Loan closure: physical gold released to borrower',
+          reason:
+            dto.notes ?? 'Loan closure: physical gold released to borrower',
           movedById: actor.id,
           returned: false,
         },
@@ -679,7 +733,9 @@ export class LoansService {
           roleAtTime: actor.role,
           oldValue: { status: loan.status, packetStatus: loan.packet!.status },
           newValue: { status: 'CLOSED', packetStatus: 'RELEASED' },
-          reason: dto.notes ?? 'Full loan settlement and gold collateral released to borrower',
+          reason:
+            dto.notes ??
+            'Full loan settlement and gold collateral released to borrower',
           result: 'SUCCESS',
         },
         tx,
@@ -709,7 +765,8 @@ export class LoansService {
         closedAt: now.toISOString(),
         releasedItemsCount: loan.jewelleryItems.length,
         packetCode: loan.packet!.packetCode,
-        message: 'Loan successfully closed and gold collateral released to borrower',
+        message:
+          'Loan successfully closed and gold collateral released to borrower',
       };
     });
   }
@@ -721,34 +778,79 @@ export class LoansService {
    */
   async counterOriginate(dto: CounterOriginationDto, actor: AuthenticatedUser) {
     if (!dto.jewelleryItems || dto.jewelleryItems.length === 0) {
-      throw new BadRequestException('At least one jewellery collateral item is required');
+      throw new BadRequestException(
+        'At least one jewellery collateral item is required',
+      );
     }
 
     return this.prisma.$transaction(async (tx) => {
-      // 1. Verify customer exists
-      const customer = await tx.customer.findUnique({ where: { id: dto.customerId } });
-      if (!customer) throw new NotFoundException('Customer not found');
-
-      // Update customer photo or signature if newly provided
-      const custUpdate: any = {};
-      if (dto.customerPhotoUrl && dto.customerPhotoUrl.length > 50) {
-        custUpdate.photoUrl = (await this.storage.normalizeAndStore(dto.customerPhotoUrl, 'customers')) ?? dto.customerPhotoUrl;
-      }
-      if (dto.customerSignatureUrl && dto.customerSignatureUrl.length > 50) {
-        custUpdate.signatureUrl = (await this.storage.normalizeAndStore(dto.customerSignatureUrl, 'signatures')) ?? dto.customerSignatureUrl;
-      }
-      if (Object.keys(custUpdate).length > 0) {
-        await tx.customer.update({
-          where: { id: dto.customerId },
-          data: custUpdate,
+      // 1. Resolve or auto-register customer
+      let effectiveCustomer: {
+        id: string;
+        customerCode: string;
+        fullName: string;
+      };
+      if (!dto.customerId) {
+        const name = dto.customerFullName?.trim();
+        if (!name) {
+          throw new BadRequestException('Customer name or ID is required');
+        }
+        const customerCode = await this.ids.next('CUS', tx as any);
+        const newCustomer = await tx.customer.create({
+          data: {
+            customerCode,
+            fullName: name,
+            mobile: dto.customerMobile?.trim() || null,
+            guardianName: dto.customerGuardianName?.trim() || null,
+            city: dto.customerCity?.trim() || null,
+            photoUrl: dto.customerPhotoUrl
+              ? await this.storage.normalizeAndStore(
+                  dto.customerPhotoUrl,
+                  'customers',
+                )
+              : null,
+            createdById: actor.id,
+          },
         });
+        effectiveCustomer = newCustomer;
+      } else {
+        const customer = await tx.customer.findUnique({
+          where: { id: dto.customerId },
+        });
+        if (!customer) throw new NotFoundException('Customer not found');
+        effectiveCustomer = customer;
+
+        // Update customer photo or signature if newly provided
+        const custUpdate: any = {};
+        if (dto.customerPhotoUrl && dto.customerPhotoUrl.length > 50) {
+          custUpdate.photoUrl =
+            (await this.storage.normalizeAndStore(
+              dto.customerPhotoUrl,
+              'customers',
+            )) ?? dto.customerPhotoUrl;
+        }
+        if (dto.customerSignatureUrl && dto.customerSignatureUrl.length > 50) {
+          custUpdate.signatureUrl =
+            (await this.storage.normalizeAndStore(
+              dto.customerSignatureUrl,
+              'signatures',
+            )) ?? dto.customerSignatureUrl;
+        }
+        if (Object.keys(custUpdate).length > 0) {
+          await tx.customer.update({
+            where: { id: customer.id },
+            data: custUpdate,
+          });
+        }
       }
 
       // 2. Issue sequential loanCode
       const loanCode = await this.ids.next('GL', tx as any);
 
       // 3. Compute dates and tenure
-      const sanctionedDate = dto.sanctionedDate ? new Date(dto.sanctionedDate) : new Date();
+      const sanctionedDate = dto.sanctionedDate
+        ? new Date(dto.sanctionedDate)
+        : new Date();
       const tenureMonths = dto.tenureMonths ?? 12;
       const maturityDate = new Date(sanctionedDate);
       maturityDate.setMonth(maturityDate.getMonth() + tenureMonths);
@@ -757,7 +859,10 @@ export class LoansService {
       const loan = await tx.loan.create({
         data: {
           loanCode,
-          customerId: dto.customerId,
+          legacyPledgeNo:
+            dto.legacyPledgeNo?.trim() ||
+            (await this.ids.next('SR', tx as any)),
+          customerId: effectiveCustomer.id,
           principalAmount: dto.principalAmount,
           interestRate: dto.interestRate,
           interestType: dto.interestType ?? 'MONTHLY_SIMPLE',
@@ -792,7 +897,13 @@ export class LoansService {
             stoneWeight: it.stoneWeight ?? 0,
             netWeight: it.netWeight,
             purityKarat: it.purityKarat || '22K',
-            fineness: it.fineness ?? (it.purityKarat === '24K' ? 999 : it.purityKarat === '18K' ? 750 : 916),
+            fineness:
+              it.fineness ??
+              (it.purityKarat === '24K'
+                ? 999
+                : it.purityKarat === '18K'
+                  ? 750
+                  : 916),
             valuationRate: it.valuationRate,
             valuation: it.valuation,
             status: 'PLEDGED',
@@ -803,7 +914,9 @@ export class LoansService {
         if (it.photos && it.photos.length > 0) {
           for (const photo of it.photos) {
             if (photo && photo.length > 50) {
-              const fileUrl = (await this.storage.normalizeAndStore(photo, 'jewellery')) ?? photo;
+              const fileUrl =
+                (await this.storage.normalizeAndStore(photo, 'jewellery')) ??
+                photo;
               await tx.jewelleryPhoto.create({
                 data: {
                   jewelleryItemId: item.id,
@@ -828,15 +941,17 @@ export class LoansService {
           goldRateSource: 'Counter Gold Rate',
           goldRateValue: dto.jewelleryItems[0]?.valuationRate ?? 0,
           goldRateAt: new Date(),
-          notes: dto.notes ?? 'Counter appraisal confirmed and locked at origination',
+          notes:
+            dto.notes ??
+            'Counter appraisal confirmed and locked at origination',
         },
       });
 
       // 7. Create Packet & Safe Vault Location
       const packetCode = await this.ids.next('PKT', tx as any);
       let defaultBoxLabel = `Box-${loanCode.slice(-4)}`;
-      if (customer.customerCode) {
-        const match = customer.customerCode.match(/\d+$/);
+      if (effectiveCustomer.customerCode) {
+        const match = effectiveCustomer.customerCode.match(/\d+$/);
         if (match) {
           const num = parseInt(match[0], 10);
           if (!isNaN(num)) {
@@ -907,7 +1022,7 @@ export class LoansService {
       let netCashDisbursed = dto.principalAmount;
 
       if (dto.deductFirstMonthInterest) {
-        const monthlyRate = (dto.interestRate / 100) / 12;
+        const monthlyRate = dto.interestRate / 100 / 12;
         firstMonthInterest = Math.round(dto.principalAmount * monthlyRate);
         netCashDisbursed = dto.principalAmount - firstMonthInterest;
 
@@ -937,7 +1052,8 @@ export class LoansService {
             balanceAfter: dto.principalAmount,
             relatedPaymentId: payment.id,
             createdById: actor.id,
-            reason: 'First month interest deducted from principal at disbursement',
+            reason:
+              'First month interest deducted from principal at disbursement',
           },
         });
       }
@@ -981,6 +1097,7 @@ export class LoansService {
         success: true,
         loanId: loan.id,
         loanCode: loan.loanCode,
+        legacyPledgeNo: loan.legacyPledgeNo,
         packetCode: packet.packetCode,
         storageLocation: label,
         principalAmount: dto.principalAmount,
@@ -988,9 +1105,158 @@ export class LoansService {
         totalNetWeight,
         totalGrossWeight,
         totalValuation,
-        message: 'Counter loan created and collateral sealed in vault successfully',
+        message:
+          'Counter loan created and collateral sealed in vault successfully',
+      };
+    });
+  }
+
+  /**
+   * Form No 9 (Rule 16) Pledge Return / Release Receipt (Sod Pawti).
+   * Atomically records payment (Principal + Interest), marks loan CLOSED,
+   * releases ornaments from vault, and returns receipt response.
+   */
+  async settleAndReleaseForm9(
+    dto: Form9SodReturnDto,
+    actor: AuthenticatedUser,
+  ) {
+    const loan = await this.prisma.loan.findUnique({
+      where: { id: dto.loanId },
+      include: {
+        customer: true,
+        jewelleryItems: true,
+        packet: { include: { storageLocation: true } },
+      },
+    });
+    if (!loan) throw new NotFoundException('Loan not found');
+    if (loan.status === 'CLOSED') {
+      throw new BadRequestException(
+        'This loan has already been settled and closed',
+      );
+    }
+
+    const now = dto.returnDate ? new Date(dto.returnDate) : new Date();
+    const principal = Number(dto.principalRefund) || 0;
+    const interest = Number(dto.interestRefund) || 0;
+    const totalAmount = principal + interest;
+
+    return this.prisma.$transaction(async (tx) => {
+      // 1. Generate Payment Code & Receipt Number
+      const paymentCode = await this.ids.next('PAY', tx as any);
+      const receiptNumber =
+        dto.receiptNo?.trim() || `REC-${Date.now().toString().slice(-6)}`;
+
+      // 2. Record Payment
+      const payment = await tx.payment.create({
+        data: {
+          paymentCode,
+          loanId: loan.id,
+          amount: totalAmount,
+          principalComponent: principal,
+          interestComponent: interest,
+          penaltyComponent: 0,
+          otherCharges: 0,
+          mode: dto.paymentMode || 'CASH',
+          cashierId: actor.id,
+          receiptNumber,
+          paymentDate: now,
+          notes: dto.notes
+            ? `${dto.notes} [Form 9 Sod Receipt]`
+            : 'Form 9 (Rule 16) Pledge Return Receipt',
+          lifecycle: 'ACTIVE',
+        },
+      });
+
+      // 3. Mark Loan CLOSED
+      await tx.loan.update({
+        where: { id: loan.id },
+        data: {
+          status: 'CLOSED',
+        },
+      });
+
+      // 4. Release Jewellery Items
+      await tx.jewelleryItem.updateMany({
+        where: { loanId: loan.id },
+        data: {
+          status: 'RELEASED',
+          releasedAt: now,
+        },
+      });
+
+      // 5. Release Packet from Safe if present
+      if (loan.packet) {
+        await tx.packet.update({
+          where: { id: loan.packet.id },
+          data: {
+            status: 'RELEASED',
+            releasedAt: now,
+          },
+        });
+
+        await tx.packetMovement.create({
+          data: {
+            packetId: loan.packet.id,
+            fromLocationId: loan.packet.storageLocationId,
+            reason: 'Form 9 Pledge Return: Gold released to borrower',
+            movedById: actor.id,
+            returned: false,
+          },
+        });
+      }
+
+      // 6. Record Ledger Entry
+      await tx.ledgerEntry.create({
+        data: {
+          loanId: loan.id,
+          type: 'PAYMENT',
+          amount: totalAmount,
+          balanceAfter: 0,
+          reason: 'Pledge Return Settlement (Form 9 Rule 16)',
+          relatedPaymentId: payment.id,
+          createdById: actor.id,
+        },
+      });
+
+      // 7. Audit Log
+      await this.audit.log(
+        {
+          entityType: 'Loan',
+          entityId: loan.id,
+          action: 'LOAN_CLOSED',
+          userId: actor.id,
+          roleAtTime: actor.role,
+          oldValue: {
+            status: loan.status,
+            principalRemaining: loan.principalAmount,
+          },
+          newValue: {
+            status: 'CLOSED',
+            principalPaid: principal,
+            interestPaid: interest,
+            receiptNumber,
+          },
+          result: 'SUCCESS',
+        },
+        tx,
+      );
+
+      return {
+        success: true,
+        loanId: loan.id,
+        loanCode: loan.loanCode,
+        legacyPledgeNo: loan.legacyPledgeNo,
+        customerName: loan.customer.fullName,
+        receiptNumber,
+        paymentCode,
+        principalRefund: principal,
+        interestRefund: interest,
+        totalAmount,
+        returnDate: now.toISOString(),
+        itemsReleasedCount: loan.jewelleryItems.length,
+        message:
+          'Pledge return receipt Form 9 processed successfully. Loan settled and gold released.',
       };
     });
   }
 }
-

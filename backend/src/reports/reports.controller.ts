@@ -4,12 +4,21 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import type { AuthenticatedUser } from '../common/decorators/current-user.decorator.js';
+import { RegisterService } from './register.service.js';
 import { ReportsService } from './reports.service.js';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('reports')
 export class ReportsController {
-  constructor(private readonly reportsService: ReportsService) {}
+  constructor(private readonly reportsService: ReportsService, private readonly registers: RegisterService) {}
+
+  @Get('registers')
+  listRegisters() { return this.registers.list(); }
+
+  @Get('registers/:id')
+  getRegister(@Param('id') id: string, @Query() query: { start?: string; end?: string; search?: string; page?: string; all?: string }) {
+    return this.registers.read(id, query, query.all === '1');
+  }
 
   // Tier 1: Daily Operations
   @Get('daily-operations')
@@ -58,6 +67,31 @@ export class ReportsController {
     });
   }
 
+  // Form No 7 (Rule 18): Cash Book / Pledge Rokad
+  @Get('cash-book')
+  getCashBook(
+    @Query('date') date?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.reportsService.getCashBook({ date, startDate, endDate });
+  }
+
+  // Form No 13 (Rule 19): Capital Account Register (Bhandwal Register)
+  @Get('capital-register')
+  getCapitalRegister(
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @Query('openingBalance') openingBalance?: string,
+  ) {
+    return this.reportsService.getCapitalRegister({
+      startDate,
+      endDate,
+      openingBalance: openingBalance ? parseFloat(openingBalance) : undefined,
+    });
+  }
+
+
   // Tier 3: Gold/Silver & Custody
   @Get('custody')
   getCustodyReport() {
@@ -70,7 +104,7 @@ export class ReportsController {
     return this.reportsService.getCustomerReport();
   }
 
-  // Tier 5: Staff Accountability
+  // Owner activity
   @Get('staff-accountability')
   getStaffAccountabilityReport() {
     return this.reportsService.getStaffAccountabilityReport();

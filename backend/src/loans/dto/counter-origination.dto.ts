@@ -62,8 +62,29 @@ export class CounterJewelleryItemDto {
 }
 
 export class CounterOriginationDto {
+  @IsOptional()
   @IsString()
-  customerId: string;
+  customerId?: string;
+
+  @IsOptional()
+  @IsString()
+  customerFullName?: string;
+
+  @IsOptional()
+  @IsString()
+  customerMobile?: string;
+
+  @IsOptional()
+  @IsString()
+  customerGuardianName?: string;
+
+  @IsOptional()
+  @IsString()
+  customerCity?: string;
+
+  @IsOptional()
+  @IsString()
+  legacyPledgeNo?: string;
 
   @IsOptional()
   @IsString()
@@ -118,4 +139,33 @@ export class CounterOriginationDto {
   @ValidateNested({ each: true })
   @Type(() => CounterJewelleryItemDto)
   jewelleryItems: CounterJewelleryItemDto[];
+}
+
+export class Form9SodReturnDto {
+  @IsString()
+  loanId: string;
+
+  @IsNumber()
+  @Min(0)
+  principalRefund: number;
+
+  @IsNumber()
+  @Min(0)
+  interestRefund: number;
+
+  @IsOptional()
+  @IsEnum(PaymentMode)
+  paymentMode?: PaymentMode;
+
+  @IsOptional()
+  @IsString()
+  receiptNo?: string;
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
+
+  @IsOptional()
+  @IsString()
+  returnDate?: string;
 }

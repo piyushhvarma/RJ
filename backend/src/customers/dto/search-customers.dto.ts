@@ -22,4 +22,16 @@ export class SearchCustomersDto {
   @IsOptional()
   @IsEnum(VerificationStatus)
   kycStatus?: VerificationStatus;
+
+  @IsOptional()
+  @IsString()
+  sortBy?: 'fullName' | 'createdAt';
+
+  @IsOptional()
+  @IsString()
+  sortOrder?: 'asc' | 'desc';
+
+  @IsOptional()
+  @IsString()
+  statusFilter?: 'ALL' | 'ACTIVE_DUE' | 'NIL';
 }

@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
@@ -12,7 +20,10 @@ import { DisburseLoanDto } from './dto/disburse-loan.dto.js';
 import { ListLoansDto } from './dto/list-loans.dto.js';
 import { TopUpLoanDto } from './dto/topup-loan.dto.js';
 import { CloseLoanDto } from './dto/close-loan.dto.js';
-import { CounterOriginationDto } from './dto/counter-origination.dto.js';
+import {
+  CounterOriginationDto,
+  Form9SodReturnDto,
+} from './dto/counter-origination.dto.js';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('loans')
@@ -100,5 +111,14 @@ export class LoansController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.loansService.counterOriginate(dto, user);
+  }
+
+  @Post('form9-settle-release')
+  @Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.CASHIER)
+  settleAndReleaseForm9(
+    @Body() dto: Form9SodReturnDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.loansService.settleAndReleaseForm9(dto, user);
   }
 }

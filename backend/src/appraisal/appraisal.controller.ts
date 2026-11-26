@@ -1,4 +1,4 @@
-import { Body, Controller, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
@@ -12,6 +12,15 @@ import { CreateAppraisalDto, ApproveAppraisalDto } from './dto/appraisal.dto.js'
 @Controller('appraisals')
 export class AppraisalController {
   constructor(private readonly appraisalService: AppraisalService) {}
+
+  @Get('shop-rates')
+  getRates() { return this.appraisalService.getShopRates(); }
+
+  @Post('shop-rates')
+  @Roles(UserRole.OWNER)
+  saveRates(@Body() rates: Record<string, number>, @CurrentUser() user: AuthenticatedUser) {
+    return this.appraisalService.saveShopRates(rates, user);
+  }
 
   @Post()
   @Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.APPRAISER)
