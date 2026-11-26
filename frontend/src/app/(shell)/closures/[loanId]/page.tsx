@@ -26,6 +26,7 @@ import Link from 'next/link';
 import { format } from 'date-fns';
 import { getClosureReceiptPdfUrl } from '@/lib/api/documents';
 import { getSettlementQuote } from '@/lib/api/interest';
+import { getSession } from '@/lib/auth/session';
 
 type Step =
     | 'identify'
@@ -180,7 +181,7 @@ export default function ClosureWizardPage({ params }: { params: Promise<{ loanId
             await closeLoan(loanId, {
                 verifiedJewelleryCount: true,
                 notes: closureNotes || 'Full loan closure and physical gold handover to borrower',
-                biometricOverrideReason: bioFallback ? 'Authorized manager manual override' : undefined,
+                biometricOverrideReason: bioFallback ? 'Owner-confirmed manual identity override' : undefined,
             });
             await Promise.all([
                 qc.invalidateQueries({ queryKey: ['loan', loanId] }),
@@ -353,21 +354,16 @@ export default function ClosureWizardPage({ params }: { params: Promise<{ loanId
                                 <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-5">
                                     <p className="text-sm font-semibold text-amber-800">Authorized Manual Override</p>
                                     <p className="text-xs text-amber-700">
-                                        Fingerprint verification failed 3 times or device unavailable. A second authorized person must approve this override.
-                                        This will be recorded in the audit log.
+                                        Fingerprint verification failed 3 times or the device is unavailable. Confirm the customer's identity and record why you are proceeding. This will be recorded in the audit log.
                                     </p>
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">Reason for override *</label>
                                         <input type="text" id="fallback-reason" className={inputCls} />
                                     </div>
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">Authorizing Manager User ID *</label>
-                                        <input type="text" id="fallback-approver" className={inputCls} />
-                                    </div>
                                     <button
                                         onClick={async () => {
                                             const reason = (document.getElementById('fallback-reason') as HTMLInputElement)?.value;
-                                            const approvedById = (document.getElementById('fallback-approver') as HTMLInputElement)?.value;
+                                            const approvedById = getSession()?.user.id;
                                             if (!reason || !approvedById || !loan.customer?.id) return;
                                             setError(null);
                                             try {
@@ -623,7 +619,7 @@ export default function ClosureWizardPage({ params }: { params: Promise<{ loanId
                                         Physically retrieve the packet from the storage location above before clicking below.
                                     </p>
                                     <RoleGate roles={['OWNER', 'MANAGER']} fallback={
-                                        <p className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">Only Manager or Owner can retrieve a packet.</p>
+                                        <p className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">Owner access is required to retrieve a packet.</p>
                                     }>
                                         <button onClick={doRetrieve}
                                             className="rounded-lg bg-amber-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-700 transition-colors">
@@ -688,7 +684,7 @@ export default function ClosureWizardPage({ params }: { params: Promise<{ loanId
                                     <span>Gold Release & Permanent Loan Closure</span>
                                 </h2>
                                 <span className="text-xs font-mono bg-red-100 text-red-800 font-semibold px-2.5 py-1 rounded-full">
-                                    Manager Sign-Off Required
+                                    Owner Confirmation Required
                                 </span>
                             </div>
 
@@ -727,7 +723,7 @@ export default function ClosureWizardPage({ params }: { params: Promise<{ loanId
                                     }`}>
                                         <CheckCircle2 className={`w-4 h-4 flex-shrink-0 ${checklist?.biometricVerified || bioFallback ? 'text-emerald-600' : 'text-rose-600'}`} />
                                         <span>
-                                            {checklist?.biometricVerified ? 'Customer Biometric Matched' : bioFallback ? 'Manager Override Authorized' : 'Biometric Not Verified'}
+                                            {checklist?.biometricVerified ? 'Customer Biometric Matched' : bioFallback ? 'Owner Override Recorded' : 'Biometric Not Verified'}
                                         </span>
                                     </div>
 
@@ -773,7 +769,7 @@ export default function ClosureWizardPage({ params }: { params: Promise<{ loanId
 
                             <RoleGate roles={['OWNER', 'MANAGER']} fallback={
                                 <p className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">
-                                    Only Manager or Owner can authorize gold release and close the loan.
+                                    Owner access is required to release the jewellery and close the loan.
                                 </p>
                             }>
                                 <button
@@ -808,7 +804,7 @@ export default function ClosureWizardPage({ params }: { params: Promise<{ loanId
                                     </span>
                                 </div>
                                 <p className="text-xs text-emerald-800">
-                                    Contains full loan settlement confirmation, itemized list of released jewellery, and physical wet-ink signature blocks for borrower, appraiser, and manager.
+                                    Contains the settlement confirmation, itemized released jewellery, and physical signature blocks for the customer and owner.
                                 </p>
                                 <div className="pt-1">
                                     <a

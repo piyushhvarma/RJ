@@ -26,8 +26,8 @@ import { format } from 'date-fns';
 
 const STATUS_FILTERS = [
     { label: 'All Statuses', value: 'ALL' },
-    { label: 'Manager Approved', value: 'MANAGER_APPROVED' },
-    { label: 'Appraiser Confirmed', value: 'APPRAISER_CONFIRMED' },
+    { label: 'Owner Approved', value: 'MANAGER_APPROVED' },
+    { label: 'Valuation Confirmed', value: 'APPRAISER_CONFIRMED' },
     { label: 'Draft', value: 'DRAFT' },
     { label: 'Locked', value: 'LOCKED' },
 ];
@@ -80,7 +80,7 @@ export default function JewelleryAppraisalsPage() {
                                 Appraisals & Valuation Ledger
                             </h1>
                             <p className="text-sm text-gray-500">
-                                Gold valuation certifications, appraiser assessments, and manager approvals
+                                Gold valuations and confirmations recorded by the owner
                             </p>
                         </div>
                     </div>
@@ -170,7 +170,7 @@ export default function JewelleryAppraisalsPage() {
                         <span className="text-2xl font-bold text-gray-900">Dual Sign-off</span>
                     </div>
                     <div className="mt-2 text-xs text-gray-500 font-medium">
-                        Appraiser Assessment + Manager Sign-off
+                        Valuation + Owner Confirmation
                     </div>
                 </div>
             </div>

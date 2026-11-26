@@ -426,7 +426,7 @@ export function TopUpRenewalModal({
                                         <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0" />
                                         <span>
                                             <strong>LTV Warning:</strong> New principal ({fmt(newPrincipal)}) exceeds 75%
-                                            collateral valuation limit ({fmt(maxLtvAmount)}). Manager authorization will be logged.
+                                            collateral valuation limit ({fmt(maxLtvAmount)}). Your owner confirmation will be logged.
                                         </span>
                                     </div>
                                 )}

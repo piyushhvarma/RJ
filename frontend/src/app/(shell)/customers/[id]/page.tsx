@@ -663,7 +663,7 @@ export default function CustomerProfilePage({ params }: { params: Promise<{ id: 
                                                         {entry.action.replace('_', ' ')}
                                                     </span>
                                                     <span className="font-semibold text-gray-900">
-                                                        {entry.user?.fullName || 'System / Staff'}
+                                                        {entry.user?.fullName || 'System / Owner'}
                                                     </span>
                                                     <span className="text-gray-400 font-mono text-[11px]">
                                                         ({entry.roleAtTime})

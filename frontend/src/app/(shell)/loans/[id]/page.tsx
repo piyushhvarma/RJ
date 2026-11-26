@@ -7,21 +7,18 @@ import { addJewelleryPhoto } from '@/lib/api/jewellery';
 import { LoanStatusBadge, PacketStatusBadge, AppraisalStatusBadge } from '@/components/shared/StatusBadge';
 import { RoleGate } from '@/components/shared/RoleGate';
 import { PhotoCaptureModal } from '@/components/shared/PhotoCaptureModal';
-import { ArrowLeft, Package, CreditCard, Gem, FileText, Camera, Maximize2, X, Printer, FileCheck2, ExternalLink, Calculator, TrendingUp, AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Coins } from 'lucide-react';
+import { ArrowLeft, Package, CreditCard, Gem, FileText, Camera, Maximize2, X, Printer, FileCheck2, ExternalLink, Calculator, ChevronDown, ChevronUp, Coins } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
-import { getSettlementQuote, type SettlementQuote } from '@/lib/api/interest';
+import { getSettlementQuote } from '@/lib/api/interest';
 import {
     getPledgeAgreementPdfUrl,
     getJewelleryAnnexurePdfUrl,
     getPaymentReceiptPdfUrl,
     getClosureReceiptPdfUrl,
-    getRenewalReceiptPdfUrl,
-    getLoanDocuments,
-    markDocumentPrinted,
-    markDocumentSigned,
 } from '@/lib/api/documents';
 import { TopUpRenewalModal } from '@/components/loans/TopUpRenewalModal';
+import { LoanCounterSheet } from '@/components/loans/LoanCounterSheet';
 
 function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
     return (
@@ -50,16 +47,10 @@ export default function LoanProfilePage({ params }: { params: Promise<{ id: stri
         queryFn: () => getLoan(id),
     });
 
-    const { data: quote, isLoading: quoteLoading } = useQuery({
+    const { data: quote } = useQuery({
         queryKey: ['settlement-quote', id],
         queryFn: () => getSettlementQuote(id),
         enabled: !!loan && loan.status !== 'DRAFT',
-    });
-
-    const { data: documents, refetch: refetchDocs } = useQuery({
-        queryKey: ['loan-documents', id],
-        queryFn: () => getLoanDocuments(id),
-        enabled: !!loan,
     });
 
     if (isLoading) {
@@ -89,7 +80,7 @@ export default function LoanProfilePage({ params }: { params: Promise<{ id: stri
     const totalPaid = loan.payments?.reduce((sum, p) => sum + p.amount, 0) ?? 0;
 
     return (
-        <div className="p-8 max-w-5xl mx-auto space-y-6">
+        <div className="mx-auto max-w-[1480px] space-y-4 p-4 lg:p-6">
             <Link
                 href="/loans"
                 className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-gray-800 group"
@@ -98,12 +89,21 @@ export default function LoanProfilePage({ params }: { params: Promise<{ id: stri
                 All Loans
             </Link>
 
+            <LoanCounterSheet
+                loan={loan}
+                quote={quote}
+                outstanding={outstanding}
+                totalPaid={totalPaid}
+                onUpdate={() => setIsTopUpModalOpen(true)}
+            />
+
             {/* Header */}
-            <div className="bg-white rounded-xl border border-gray-200 p-6">
+            <div className="hidden">
                 <div className="flex items-start justify-between">
                     <div>
                         <div className="flex items-center gap-3">
-                            <h1 className="text-xl font-bold text-gray-900">{loan.loanCode}</h1>
+                            <div><p className="text-xs text-gray-500">Loan number</p><h1 className="font-mono text-lg font-semibold">{loan.loanCode}</h1></div>
+                            <div className="border-l pl-3"><p className="text-xs text-gray-500">Serial number</p><p className="font-mono text-lg font-semibold">{loan.legacyPledgeNo || '—'}</p></div>
                             <LoanStatusBadge status={loan.status} maturityDate={loan.maturityDate} />
                         </div>
                         {loan.customer && (
@@ -182,7 +182,7 @@ export default function LoanProfilePage({ params }: { params: Promise<{ id: stri
 
             {/* Real-time Settlement & Interest Engine Status */}
             {loan.status !== 'DRAFT' && quote && (
-                <div className="bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-white rounded-2xl border border-amber-200/80 p-6 shadow-xs">
+                <div className="hidden">
                     <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-amber-200/60">
                         <div className="flex items-center gap-2.5">
                             <div className="w-9 h-9 rounded-xl bg-amber-600 flex items-center justify-center text-white shadow-xs">
@@ -300,6 +300,11 @@ export default function LoanProfilePage({ params }: { params: Promise<{ id: stri
                 </div>
             )}
 
+            <details id="loan-records" className="rounded-xl border border-slate-200 bg-white open:pb-5">
+                <summary className="cursor-pointer list-none px-5 py-4 text-sm font-semibold text-slate-800 hover:bg-slate-50">
+                    More records: appraisal, packet, paperwork and complete payment history
+                </summary>
+                <div className="space-y-6 px-5">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Jewellery */}
                 <div className="bg-white rounded-xl border border-gray-200 p-6">
@@ -490,7 +495,7 @@ export default function LoanProfilePage({ params }: { params: Promise<{ id: stri
                             <FileCheck2 className="w-5 h-5 text-amber-600" /> Paperwork & Physical Documents
                         </h2>
                         <p className="text-xs text-gray-500 mt-0.5">
-                            Dual-custody contracts, jewellery annexures, and printable receipts for branch archives
+                            Jewellery annexures and printable receipts for the firm records
                         </p>
                     </div>
                 </div>
@@ -658,6 +663,9 @@ export default function LoanProfilePage({ params }: { params: Promise<{ id: stri
                     </div>
                 )}
             </div>
+                </div>
+            </details>
+
             {/* Photo Capture Modal for Jewellery */}
             <PhotoCaptureModal
                 isOpen={!!activeItemForPhoto}
