@@ -11,6 +11,9 @@ export interface CustomerSearchParams {
     page?: number;
     limit?: number;
     kycStatus?: string;
+    sortBy?: 'fullName' | 'createdAt';
+    sortOrder?: 'asc' | 'desc';
+    statusFilter?: 'ALL' | 'ACTIVE_DUE' | 'NIL';
 }
 
 export type CustomerListResponse = PaginatedResponse<Customer>;
@@ -33,10 +36,14 @@ export async function getCustomers(
         if (params.page) searchParams.set('page', String(params.page));
         if (params.limit) searchParams.set('limit', String(params.limit));
         if (params.kycStatus) searchParams.set('kycStatus', params.kycStatus);
+        if (params.sortBy) searchParams.set('sortBy', params.sortBy);
+        if (params.sortOrder) searchParams.set('sortOrder', params.sortOrder);
+        if (params.statusFilter) searchParams.set('statusFilter', params.statusFilter);
     }
     const qs = searchParams.toString() ? `?${searchParams.toString()}` : '';
     return apiFetch<CustomerListResponse>(`/customers${qs}`);
 }
+
 
 export async function getCustomer(id: string): Promise<Customer> {
     return apiFetch<Customer>(`/customers/${id}`);

@@ -6,9 +6,10 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { loginSchema, type LoginDto } from '@/lib/schemas';
 import { login } from '@/lib/api/customers';
-import { setSession } from '@/lib/auth/session';
+import { setSession, setActiveBook, type ActiveBook } from '@/lib/auth/session';
 
 export default function LoginPage() {
+    const [book, setBook] = useState<ActiveBook>('book1');
     const router = useRouter();
     const [error, setError] = useState<string | null>(null);
 
@@ -18,12 +19,13 @@ export default function LoginPage() {
         formState: { errors, isSubmitting },
     } = useForm<LoginDto>({
         resolver: zodResolver(loginSchema),
-        defaultValues: { email: 'owner@radhikajewellers.example', password: 'ChangeMe123!' },
+        defaultValues: { email: 'owner@radhikajewellers.example', password: '' },
     });
 
     async function onSubmit(data: LoginDto) {
         setError(null);
         try {
+            setActiveBook(book);
             const res = await login(data.email, data.password);
             setSession({
                 accessToken: res.accessToken,
@@ -47,14 +49,20 @@ export default function LoginPage() {
                         </svg>
                     </div>
                     <h1 className="text-2xl font-bold text-gray-900">Radhika Jewellers</h1>
-                    <p className="text-sm text-gray-500 mt-1">Gold Loan Management — Enterprise Portal</p>
+                    <p className="text-sm text-gray-500 mt-1">Owner’s gold loan desk</p>
                 </div>
 
                 {/* Card */}
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-8">
-                    <h2 className="text-lg font-semibold text-gray-900 mb-6">Sign in to your account</h2>
+                    <h2 className="text-lg font-semibold text-gray-900 mb-6">Open an account</h2>
 
                     <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+                        <label className="block text-sm font-medium">Account
+                            <select value={book} onChange={e => setBook(e.target.value as ActiveBook)} className="mt-1 w-full rounded-lg border p-2">
+                                <option value="book1">VARMA · PC</option>
+                                <option value="book2">xyz · Pendrive</option>
+                            </select>
+                        </label>
                         <div>
                             <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1.5">
                                 Email address
@@ -113,7 +121,7 @@ export default function LoginPage() {
                 </div>
 
                 <p className="text-center text-xs text-gray-400 mt-6">
-                    For staff use only. Contact your manager if you need access.
+                    Owner access
                 </p>
             </div>
         </div>

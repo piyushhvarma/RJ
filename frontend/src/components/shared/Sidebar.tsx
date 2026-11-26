@@ -25,10 +25,10 @@ const NAV: NavItem[] = [
     { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     {
         href: '/customers',
-        label: 'Customers (Grahak)',
+        label: 'Customers (Khata)',
         icon: Users,
         children: [
-            { href: '/customers', label: 'All Customers (Grahak)' },
+            { href: '/customers', label: 'Khata Directory (A-Z)' },
             { href: '/customers/new', label: 'Add Customer (Naya Grahak)' },
         ],
     },
@@ -37,11 +37,11 @@ const NAV: NavItem[] = [
         label: 'Loans (Rinn)',
         icon: Landmark,
         children: [
+            { href: '/loans/new', label: '[F1] New Pledge Desk' },
             { href: '/loans', label: 'All Loans (Sabhi)' },
             { href: '/loans?status=ACTIVE', label: 'Active (Chalu)' },
             { href: '/loans?status=OVERDUE', label: 'Overdue (Muddat Paar)' },
             { href: '/loans?status=CLOSED', label: 'Closed (Chukta)' },
-            { href: '/loans/new', label: 'Create Loan (Naya Loan)' },
         ],
     },
     {
@@ -78,10 +78,21 @@ const NAV: NavItem[] = [
         icon: LockKeyhole,
         roles: ['OWNER', 'MANAGER', 'CASHIER'],
         children: [
+            { href: '/closures/form9', label: '[F2] Form No 9 Sod Pawti' },
             { href: '/closures', label: 'Pending Closures (Gehne Wapsi)' },
         ],
     },
-    { href: '/reports', label: 'Reports (Hisab-Kitab)', icon: FileText, roles: ['OWNER', 'MANAGER'] },
+    {
+        href: '/reports',
+        label: 'Reports & Registers',
+        icon: FileText,
+        roles: ['OWNER', 'MANAGER'],
+        children: [
+            { href: '/reports', label: 'All Reports & Audits' },
+            { href: '/reports?tab=form7_rokad', label: 'Pledge Rokad (Form 7)' },
+            { href: '/reports?tab=form13_bhandwal', label: 'Capital Register (Form 13)' },
+        ],
+    },
     { href: '/settings', label: 'Settings', icon: Settings, roles: ['OWNER'] },
 ];
 
@@ -195,7 +206,7 @@ export function Sidebar() {
                 setActiveBook(next);
                 setBook(next);
                 telemetry.track('CLICK', { action: 'HOTKEY_SWITCH_BOOK', to: next });
-                window.location.reload();
+                window.location.assign('/dashboard');
             }
         };
         window.addEventListener('keydown', handleKey);
@@ -207,7 +218,7 @@ export function Sidebar() {
         setActiveBook(next);
         setBook(next);
         telemetry.track('CLICK', { action: 'CLICK_SWITCH_BOOK', to: next });
-        window.location.reload();
+        window.location.assign('/dashboard');
     }
 
     function handleLogout() {
@@ -232,7 +243,7 @@ export function Sidebar() {
             <div className="px-3 pt-3 pb-1">
                 <button
                     onClick={toggleBook}
-                    title={book === 'book1' ? 'Active: Gopal Nathmal Varma (Ctrl+Shift+B to switch)' : 'Active: XYZ (Ctrl+Shift+B to switch)'}
+                    title={book === 'book1' ? 'Active: VARMA · PC (Ctrl+Shift+B to switch)' : 'Active: xyz · Pendrive (Ctrl+Shift+B to switch)'}
                     className={cn(
                         "w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all border shadow-xs",
                         book === 'book1'
@@ -246,7 +257,7 @@ export function Sidebar() {
                         ) : (
                             <Usb className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                         )}
-                        <span className="truncate">{book === 'book1' ? 'Gopal Nathmal Varma' : 'XYZ'}</span>
+                        <span className="truncate">{book === 'book1' ? 'VARMA · PC' : 'xyz · Pendrive'}</span>
                     </div>
                     <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/80 border border-current opacity-70 shrink-0 ml-1">
                         Ctrl+⇧+B
@@ -285,7 +296,7 @@ export function Sidebar() {
                         <User className="w-4 h-4 text-gray-500" />
                     </div>
                     <div className="flex-1 min-w-0" suppressHydrationWarning>
-                        <p className="text-sm font-medium text-gray-900 truncate" suppressHydrationWarning>{session?.user.name ?? 'Staff'}</p>
+                        <p className="text-sm font-medium text-gray-900 truncate" suppressHydrationWarning>{session?.user.name ?? 'Owner'}</p>
                         <p className="text-xs text-gray-500" suppressHydrationWarning>{session?.user.role}</p>
                     </div>
                     <button

@@ -35,8 +35,8 @@ const PACKET_STATUS_CONFIG: Record<PacketStatus, { label: string; className: str
 
 const APPRAISAL_STATUS_CONFIG: Record<AppraisalStatus, { label: string; className: string }> = {
     DRAFT: { label: 'Draft', className: 'bg-gray-100 text-gray-700' },
-    APPRAISER_CONFIRMED: { label: 'Appraiser Confirmed', className: 'bg-blue-100 text-blue-700' },
-    MANAGER_APPROVED: { label: 'Manager Approved', className: 'bg-green-100 text-green-700' },
+    APPRAISER_CONFIRMED: { label: 'Valuation Confirmed', className: 'bg-blue-100 text-blue-700' },
+    MANAGER_APPROVED: { label: 'Owner Approved', className: 'bg-green-100 text-green-700' },
     LOCKED: { label: 'Locked', className: 'bg-green-600 text-white' },
 };
 

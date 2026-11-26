@@ -53,11 +53,13 @@ export async function markDocumentSigned(documentId: string): Promise<DocumentRe
   return apiFetch<DocumentRecord>(`/documents/${documentId}/sign`, { method: 'POST' });
 }
 
-import { getSession } from '../auth/session';
+import { getSession, getActiveBook } from '../auth/session';
 
 function withAuthToken(url: string): string {
   const token = getSession()?.accessToken;
-  return token ? `${url}?token=${encodeURIComponent(token)}` : url;
+  const params = new URLSearchParams({ book: getActiveBook() });
+  if (token) params.set('token', token);
+  return `${url}?${params}`;
 }
 
 export function getPledgeAgreementPdfUrl(loanId: string): string {

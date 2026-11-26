@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 
+import { getActiveBook } from '@/lib/auth/session';
+
 export interface DraftMeta {
   savedAt: string;
   key: string;
@@ -9,7 +11,7 @@ export interface DraftMeta {
 
 /**
  * Crash-protection & power-cut recovery hook.
- * Saves form keystrokes and values in real-time to localStorage.
+ * Saves form keystrokes and values in real-time in the selected account.
  * Restores automatically or prompts the user if unsaved data exists.
  */
 export function useFormDraft<T extends Record<string, any>>(
@@ -19,13 +21,13 @@ export function useFormDraft<T extends Record<string, any>>(
 ) {
   const [hasDraft, setHasDraft] = useState(false);
   const [draftTimestamp, setDraftTimestamp] = useState<string | null>(null);
-  const storageKey = `gl_draft_${formKey}`;
+  const storageKey = getActiveBook() === 'book2' ? `gl_xyz_draft_${formKey}` : `gl_draft_${formKey}`;
   const isFirstRender = useRef(true);
 
   // Check on mount if an unsaved draft exists from a previous session or sudden powercut
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(storageKey);
+      const saved = (getActiveBook() === 'book2' ? sessionStorage : localStorage).getItem(storageKey);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed && parsed.__draftMeta) {
@@ -52,7 +54,7 @@ export function useFormDraft<T extends Record<string, any>>(
             key: formKey,
           },
         };
-        localStorage.setItem(storageKey, JSON.stringify(payload));
+        (getActiveBook() === 'book2' ? sessionStorage : localStorage).setItem(storageKey, JSON.stringify(payload));
       } catch {}
     }, 400);
 
@@ -61,7 +63,7 @@ export function useFormDraft<T extends Record<string, any>>(
 
   const restoreDraft = useCallback(() => {
     try {
-      const saved = localStorage.getItem(storageKey);
+      const saved = (getActiveBook() === 'book2' ? sessionStorage : localStorage).getItem(storageKey);
       if (saved) {
         const parsed = JSON.parse(saved);
         delete parsed.__draftMeta;
@@ -75,7 +77,7 @@ export function useFormDraft<T extends Record<string, any>>(
 
   const clearDraft = useCallback(() => {
     try {
-      localStorage.removeItem(storageKey);
+      (getActiveBook() === 'book2' ? sessionStorage : localStorage).removeItem(storageKey);
       setHasDraft(false);
       setDraftTimestamp(null);
     } catch {}
