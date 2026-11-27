@@ -169,22 +169,25 @@ let DocumentsService = class DocumentsService {
                 ? 'DIRECT_TOPUP'
                 : 'RENEW_WITH_INTEREST_DEDUCTED');
         const topupAmount = auditNew.topupAmount ?? (lastDisbursement ? lastDisbursement.amount : 0);
+        const principalPaid = auditNew.principalPaid ??
+            (inferredMode === 'RENEW_PARTIAL_PRINCIPAL' ? (lastPayment?.principalComponent || 0) : 0);
         const interestDeducted = auditNew.interestDeducted ??
-            (inferredMode === 'RENEW_WITH_INTEREST_DEDUCTED' ? (lastPayment?.interestComponent || 0) : 0);
+            (inferredMode !== 'DIRECT_TOPUP' ? (lastPayment?.interestComponent || 0) : 0);
         const netDisbursed = auditNew.netDisbursed ?? (topupAmount - interestDeducted);
-        const previousPrincipal = auditOld.principalAmount ?? ((loan.principalAmount || 0) - topupAmount);
+        const previousPrincipal = auditOld.principalAmount ?? ((loan.principalAmount || 0) - topupAmount + principalPaid);
         const renewalData = {
             mode: inferredMode,
             topupAmount,
+            principalPaid,
             interestDeducted,
             netDisbursed,
             previousPrincipal,
-            transactionDate: latestAudit?.timestamp ?? lastDisbursement?.createdAt ?? new Date(),
+            transactionDate: latestAudit?.timestamp ?? lastDisbursement?.createdAt ?? lastPayment?.paymentDate ?? new Date(),
             customerPhotoUrl: auditNew.customerPhotoUrl ?? loan.customer?.photoUrl ?? null,
             customerSignatureUrl: auditNew.customerSignatureUrl ?? loan.customer?.signatureUrl ?? null,
         };
         const buffer = await this.pdfGenerator.generateRenewalReceipt(loan, renewalData);
-        const docPrefix = inferredMode === 'RENEW_WITH_INTEREST_DEDUCTED' ? 'RENEWAL_RECEIPT' : 'EXTRA_MONEY_SLIP';
+        const docPrefix = inferredMode !== 'DIRECT_TOPUP' ? 'RENEWAL_RECEIPT' : 'EXTRA_MONEY_SLIP';
         if (user) {
             await this.recordDocumentGeneration(loan.id, 'RENEWAL', `${docPrefix.toLowerCase()}-${loan.loanCode}.pdf`, user);
         }
