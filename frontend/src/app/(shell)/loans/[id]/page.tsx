@@ -17,6 +17,7 @@ import {
     getJewelleryAnnexurePdfUrl,
     getPaymentReceiptPdfUrl,
     getClosureReceiptPdfUrl,
+    getRenewalReceiptPdfUrl,
 } from '@/lib/api/documents';
 import { TopUpRenewalModal } from '@/components/loans/TopUpRenewalModal';
 import { LoanCounterSheet } from '@/components/loans/LoanCounterSheet';
@@ -332,6 +333,17 @@ export default function LoanProfilePage({ params }: { params: Promise<{ id: stri
                             >
                                 <FileCheck2 className="w-3.5 h-3.5 text-slate-500" /> Jewellery Annexure PDF
                             </a>
+                            {((loan.documents ?? []).some((d) => d.type === 'RENEWAL') ||
+                                (loan.ledgerEntries ?? []).filter((e) => e.type === 'DISBURSEMENT').length > 1) && (
+                                <a
+                                    href={getRenewalReceiptPdfUrl(loan.id)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100"
+                                >
+                                    <Printer className="w-3.5 h-3.5 text-amber-600" /> Renewal / Extra Money PDF
+                                </a>
+                            )}
                             {loan.status === 'CLOSED' && (
                                 <a
                                     href={getClosureReceiptPdfUrl(loan.id)}
