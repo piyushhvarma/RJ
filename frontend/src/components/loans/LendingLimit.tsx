@@ -7,12 +7,13 @@ const rupees = new Intl.NumberFormat('en-IN', {
     maximumFractionDigits: 2,
 });
 
-export function LendingLimit({ percent, onChange, valuation, appraisalComplete, principal }: {
+export function LendingLimit({ percent, onChange, valuation, appraisalComplete, principal, compact = false }: {
     percent: string;
     onChange: (value: string) => void;
     valuation: number;
     appraisalComplete: boolean;
     principal: number;
+    compact?: boolean;
 }) {
     const valid = /^\d{1,3}(\.\d{1,2})?$/.test(percent) && Number(percent) > 0 && Number(percent) <= 100;
     // Appraisals are in whole rupees. Compare paise so the warning matches the displayed amount.
@@ -32,13 +33,33 @@ export function LendingLimit({ percent, onChange, valuation, appraisalComplete, 
         }
     }
 
+    if (compact) {
+        return (
+            <div className={`flex items-center gap-2 rounded-lg border px-2.5 py-1 text-xs ${over ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-slate-50'}`}>
+                <label className="flex items-center gap-1.5 font-semibold text-slate-700 whitespace-nowrap">
+                    Limit
+                    <input type="number" min="0.01" max="100" step="0.01" placeholder="%"
+                        value={percent} onChange={event => onChange(event.target.value)}
+                        className="h-7 w-16 rounded border border-slate-300 bg-white px-2 font-mono text-xs focus:border-amber-500 focus:outline-none" />
+                    <span className="font-normal text-slate-500">%</span>
+                </label>
+                {message && (
+                    <span role="status" className={`max-w-[240px] truncate text-[11px] ${over ? 'font-semibold text-amber-800' : 'text-slate-600'}`} title={message}>
+                        {message}
+                    </span>
+                )}
+            </div>
+        );
+    }
+
     return (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
-            <label className="flex items-center gap-2 font-semibold">
-                Lending limit (% of pledge value)
+        <div className={`flex flex-wrap items-center gap-4 rounded-2xl border px-4 py-3 shadow-sm ${over ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-white'}`}>
+            <label className="flex items-center gap-3 font-semibold text-slate-800">
+                Lending limit
                 <input type="number" min="0.01" max="100" step="0.01" placeholder="Optional"
                     value={percent} onChange={event => onChange(event.target.value)}
-                    className="w-24 rounded border border-slate-300 px-2 py-1 font-mono" />
+                    className="h-10 w-28 rounded-lg border border-slate-300 bg-white px-3 font-mono focus:border-amber-500 focus:outline-none" />
+                <span className="text-sm font-normal text-slate-500">% of pledged value</span>
             </label>
             <span role="status" className={over ? 'font-semibold text-amber-800' : 'text-slate-600'}>{message}</span>
         </div>
