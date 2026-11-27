@@ -245,9 +245,28 @@ let LoansService = class LoansService {
                 return balance - entry.amount;
             return balance;
         }, 0);
-        const newPrincipal = currentPrincipal + dto.topupAmount;
-        const isRenew = dto.mode === TopUpMode.RENEW_WITH_INTEREST_DEDUCTED;
+        const isRenew = dto.mode !== TopUpMode.DIRECT_TOPUP;
+        const isPartialPrincipalRenew = dto.mode === TopUpMode.RENEW_PARTIAL_PRINCIPAL;
+        const isInterestOnlyRenew = dto.mode === TopUpMode.RENEW_INTEREST_ONLY;
+        const topupAmount = isInterestOnlyRenew || isPartialPrincipalRenew ? 0 : dto.topupAmount;
+        const principalPaid = isPartialPrincipalRenew
+            ? (dto.principalPaid ?? 0)
+            : 0;
         const interestDeducted = dto.interestDeducted ?? 0;
+        if ((dto.mode === TopUpMode.RENEW_WITH_INTEREST_DEDUCTED ||
+            dto.mode === TopUpMode.DIRECT_TOPUP) &&
+            topupAmount <= 0) {
+            throw new BadRequestException('Extra money amount must be greater than 0');
+        }
+        if (isPartialPrincipalRenew) {
+            if (principalPaid <= 0) {
+                throw new BadRequestException('Principal paid must be greater than 0 for partial principal renewal');
+            }
+            if (principalPaid >= currentPrincipal) {
+                throw new BadRequestException('Principal paid cannot be greater than or equal to current principal; use Loan Closure for full payoff');
+            }
+        }
+        const newPrincipal = currentPrincipal + topupAmount - principalPaid;
         const now = new Date();
         return this.prisma.$transaction(async (tx) => {
             if (dto.customerPhotoUrl &&
@@ -265,58 +284,86 @@ let LoansService = class LoansService {
                 });
             }
             let paymentRecord = null;
-            if (isRenew && interestDeducted > 0) {
+            if (isRenew && (interestDeducted > 0 || principalPaid > 0)) {
                 const paymentCode = await this.ids.next('PAY', tx);
+                const totalPaid = interestDeducted + principalPaid;
+                const balanceAfterPay = currentPrincipal - principalPaid;
+                const paymentNote = topupAmount > 0
+                    ? `Renewal interest settlement (deducted from top-up of ₹${topupAmount}). ${dto.notes ?? ''}`.trim()
+                    : isPartialPrincipalRenew
+                        ? `Loan renewal with interest (₹${interestDeducted}) & partial principal (₹${principalPaid}). ${dto.notes ?? ''}`.trim()
+                        : `Loan renewal with interest payment (₹${interestDeducted}). ${dto.notes ?? ''}`.trim();
                 paymentRecord = await tx.payment.create({
                     data: {
                         paymentCode,
                         loanId: loan.id,
-                        amount: interestDeducted,
+                        amount: totalPaid,
                         mode: dto.paymentMode ?? 'CASH',
-                        principalComponent: 0,
+                        principalComponent: principalPaid,
                         interestComponent: interestDeducted,
                         penaltyComponent: 0,
                         otherCharges: 0,
                         cashierId: actor.id,
                         receiptNumber: paymentCode,
-                        notes: `Renewal interest settlement (deducted from top-up of ₹${dto.topupAmount}). ${dto.notes ?? ''}`.trim(),
+                        notes: paymentNote,
                     },
                 });
                 await tx.ledgerEntry.create({
                     data: {
                         loanId: loan.id,
                         type: 'PAYMENT',
-                        amount: interestDeducted,
-                        balanceAfter: currentPrincipal,
+                        amount: totalPaid,
+                        balanceAfter: balanceAfterPay,
                         relatedPaymentId: paymentRecord.id,
                         createdById: actor.id,
-                        reason: 'Renewal interest settled from top-up proceeds',
+                        reason: isPartialPrincipalRenew
+                            ? 'Renewal interest and partial principal payment'
+                            : topupAmount > 0
+                                ? 'Renewal interest settled from top-up proceeds'
+                                : 'Renewal interest payment',
                     },
                 });
+                if (interestDeducted > 0) {
+                    await tx.ledgerEntry.create({
+                        data: {
+                            loanId: loan.id,
+                            type: 'INTEREST_PAID',
+                            amount: interestDeducted,
+                            balanceAfter: balanceAfterPay,
+                            relatedPaymentId: paymentRecord.id,
+                            createdById: actor.id,
+                            reason: 'Accrued interest cleared for renewal',
+                        },
+                    });
+                }
+                if (principalPaid > 0) {
+                    await tx.ledgerEntry.create({
+                        data: {
+                            loanId: loan.id,
+                            type: 'PRINCIPAL_PAID',
+                            amount: principalPaid,
+                            balanceAfter: balanceAfterPay,
+                            relatedPaymentId: paymentRecord.id,
+                            createdById: actor.id,
+                            reason: 'Partial principal paid during loan renewal',
+                        },
+                    });
+                }
+            }
+            if (topupAmount > 0) {
                 await tx.ledgerEntry.create({
                     data: {
                         loanId: loan.id,
-                        type: 'INTEREST_PAID',
-                        amount: interestDeducted,
-                        balanceAfter: currentPrincipal,
-                        relatedPaymentId: paymentRecord.id,
+                        type: 'DISBURSEMENT',
+                        amount: topupAmount,
+                        balanceAfter: newPrincipal,
                         createdById: actor.id,
-                        reason: 'Accrued interest cleared for renewal',
+                        reason: isRenew
+                            ? `Renewal Top-Up (+₹${topupAmount}, Net Disbursed: ₹${dto.netDisbursed})`
+                            : `Direct Top-Up (+₹${topupAmount}, Full Cash Disbursed: ₹${dto.netDisbursed})`,
                     },
                 });
             }
-            await tx.ledgerEntry.create({
-                data: {
-                    loanId: loan.id,
-                    type: 'DISBURSEMENT',
-                    amount: dto.topupAmount,
-                    balanceAfter: newPrincipal,
-                    createdById: actor.id,
-                    reason: isRenew
-                        ? `Renewal Top-Up (+₹${dto.topupAmount}, Net Disbursed: ₹${dto.netDisbursed})`
-                        : `Direct Top-Up (+₹${dto.topupAmount}, Full Cash Disbursed: ₹${dto.netDisbursed})`,
-                },
-            });
             const tenureMonths = dto.tenureMonths ?? 12;
             const newMaturity = new Date(now);
             newMaturity.setMonth(newMaturity.getMonth() + tenureMonths);
@@ -371,7 +418,7 @@ let LoansService = class LoansService {
                         documentCode: photoDocCode,
                         customerId: loan.customerId,
                         docType: 'OTHER',
-                        docNumberMasked: `${isRenew ? 'RENEWAL' : 'EXTRA-MONEY'} ${loan.loanCode} (+₹${dto.topupAmount})`,
+                        docNumberMasked: `${isRenew ? 'RENEWAL' : 'EXTRA-MONEY'} ${loan.loanCode} (${topupAmount > 0 ? `+₹${topupAmount}` : principalPaid > 0 ? `-₹${principalPaid}` : 'INT'})`,
                         fileUrl: dto.customerPhotoUrl,
                         verificationStatus: 'VERIFIED',
                         verifiedById: actor.id,
@@ -392,7 +439,8 @@ let LoansService = class LoansService {
                 },
                 newValue: {
                     principalAmount: newPrincipal,
-                    topupAmount: dto.topupAmount,
+                    topupAmount,
+                    principalPaid,
                     interestDeducted,
                     netDisbursed: dto.netDisbursed,
                     sanctionedDate: updatedLoan.sanctionedDate,
@@ -401,9 +449,13 @@ let LoansService = class LoansService {
                     customerSignatureUrl: dto.customerSignatureUrl ?? null,
                 },
                 reason: dto.notes ??
-                    (isRenew
-                        ? 'Renewal with interest settlement'
-                        : 'Direct principal top-up'),
+                    (isPartialPrincipalRenew
+                        ? 'Renewal with interest and partial principal payment'
+                        : isInterestOnlyRenew
+                            ? 'Renewal with interest payment'
+                            : isRenew
+                                ? 'Renewal with interest settlement'
+                                : 'Direct principal top-up'),
                 result: 'SUCCESS',
             }, tx);
             return {
@@ -413,7 +465,8 @@ let LoansService = class LoansService {
                 summary: {
                     mode: dto.mode,
                     previousPrincipal: currentPrincipal,
-                    topupAmount: dto.topupAmount,
+                    topupAmount,
+                    principalPaid,
                     interestDeducted,
                     netDisbursed: dto.netDisbursed,
                     newPrincipal,
