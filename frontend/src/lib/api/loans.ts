@@ -85,11 +85,16 @@ export async function disburseLoan(
   });
 }
 
-export type TopUpMode = "RENEW_WITH_INTEREST_DEDUCTED" | "DIRECT_TOPUP";
+export type TopUpMode =
+  | "RENEW_INTEREST_ONLY"
+  | "RENEW_PARTIAL_PRINCIPAL"
+  | "RENEW_WITH_INTEREST_DEDUCTED"
+  | "DIRECT_TOPUP";
 
 export interface TopUpLoanDto {
   mode: TopUpMode;
   topupAmount: number;
+  principalPaid?: number;
   interestDeducted?: number;
   netDisbursed: number;
   paymentMode?: "CASH" | "UPI" | "BANK_TRANSFER" | "OTHER";
@@ -107,6 +112,7 @@ export interface TopUpResponse {
     mode: TopUpMode;
     previousPrincipal: number;
     topupAmount: number;
+    principalPaid?: number;
     interestDeducted: number;
     netDisbursed: number;
     newPrincipal: number;
