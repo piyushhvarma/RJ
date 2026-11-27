@@ -10,7 +10,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
-import { Controller, Get, Post, Param, Res, UseGuards, } from '@nestjs/common';
+import { Controller, Get, Post, Param, Query, Res, UseGuards, } from '@nestjs/common';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
@@ -62,8 +62,8 @@ let DocumentsController = class DocumentsController {
         });
         res.end(buffer);
     }
-    async getRenewalReceiptPdf(loanId, res, user) {
-        const { buffer, filename } = await this.documentsService.getRenewalReceiptPdf(loanId, user);
+    async getRenewalReceiptPdf(loanId, res, entryId, user) {
+        const { buffer, filename } = await this.documentsService.getRenewalReceiptPdf(loanId, user, entryId);
         res.set({
             'Content-Type': 'application/pdf',
             'Content-Disposition': `inline; filename="${filename}"`,
@@ -132,9 +132,10 @@ __decorate([
     Get('renewal-receipt/:loanId/pdf'),
     __param(0, Param('loanId')),
     __param(1, Res()),
-    __param(2, CurrentUser()),
+    __param(2, Query('entryId')),
+    __param(3, CurrentUser()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, Object, Object]),
+    __metadata("design:paramtypes", [String, Object, String, Object]),
     __metadata("design:returntype", Promise)
 ], DocumentsController.prototype, "getRenewalReceiptPdf", null);
 __decorate([
