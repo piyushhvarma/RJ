@@ -346,7 +346,7 @@ export declare class DocumentsService {
         buffer: Buffer;
         filename: string;
     }>;
-    getRenewalReceiptPdf(loanId: string, user?: AuthenticatedUser): Promise<{
+    getRenewalReceiptPdf(loanId: string, user?: AuthenticatedUser, entryId?: string): Promise<{
         buffer: Buffer;
         filename: string;
     }>;
