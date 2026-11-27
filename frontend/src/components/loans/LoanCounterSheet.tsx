@@ -43,6 +43,10 @@ function shortDate(value?: string | null) {
     return value ? format(new Date(value), 'dd MMM yyyy') : '—';
 }
 
+function shortDateTime(value?: string | null) {
+    return value ? format(new Date(value), 'dd MMM yyyy, hh:mm a') : '—';
+}
+
 function duration(days?: number) {
     if (days == null) return '—';
     const years = Math.floor(days / 365);
@@ -358,7 +362,7 @@ export function LoanCounterSheet({ loan, quote, outstanding, totalPaid, onUpdate
                                     }
 
                                     const pdfHref = isTopupDisbursement || isRenewalPayment
-                                        ? getRenewalReceiptPdfUrl(loan.id)
+                                        ? getRenewalReceiptPdfUrl(loan.id, entry.id)
                                         : entry.type === 'DISBURSEMENT'
                                           ? getPledgeAgreementPdfUrl(loan.id)
                                           : entry.relatedPaymentId
@@ -376,7 +380,7 @@ export function LoanCounterSheet({ loan, quote, outstanding, totalPaid, onUpdate
                                     return (
                                         <tr key={entry.id} className="hover:bg-slate-50/70">
                                             <td className="px-5 py-2.5 text-slate-600 whitespace-nowrap">
-                                                {shortDate(entry.createdAt)}
+                                                {shortDateTime(entry.createdAt)}
                                             </td>
                                             <td className="px-4 py-2.5">
                                                 <div className="flex flex-wrap items-center gap-2">
