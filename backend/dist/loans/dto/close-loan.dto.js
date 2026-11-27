@@ -11,6 +11,7 @@ import { IsBoolean, IsOptional, IsString } from 'class-validator';
 export class CloseLoanDto {
     notes;
     customerSignatureUrl;
+    customerPhotoUrl;
     verifiedJewelleryCount;
     biometricOverrideReason;
 }
@@ -24,6 +25,11 @@ __decorate([
     IsString(),
     __metadata("design:type", String)
 ], CloseLoanDto.prototype, "customerSignatureUrl", void 0);
+__decorate([
+    IsOptional(),
+    IsString(),
+    __metadata("design:type", String)
+], CloseLoanDto.prototype, "customerPhotoUrl", void 0);
 __decorate([
     IsBoolean(),
     __metadata("design:type", Boolean)
