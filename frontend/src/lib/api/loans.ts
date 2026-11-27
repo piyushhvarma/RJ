@@ -146,6 +146,7 @@ export interface ClosureChecklistResponse {
 export interface CloseLoanDto {
   notes?: string;
   customerSignatureUrl?: string;
+  customerPhotoUrl?: string;
   verifiedJewelleryCount: boolean;
   biometricOverrideReason?: string;
 }
