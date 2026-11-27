@@ -9,6 +9,10 @@ export class CloseLoanDto {
   @IsString()
   customerSignatureUrl?: string;
 
+  @IsOptional()
+  @IsString()
+  customerPhotoUrl?: string;
+
   @IsBoolean()
   verifiedJewelleryCount: boolean;
 
