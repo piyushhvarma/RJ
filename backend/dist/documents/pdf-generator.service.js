@@ -512,18 +512,18 @@ let PdfGeneratorService = class PdfGeneratorService {
         const isRenew = renewalData?.mode !== 'DIRECT_TOPUP';
         const isPartialPrincipalRenew = renewalData?.mode === 'RENEW_PARTIAL_PRINCIPAL';
         const isInterestOnlyRenew = renewalData?.mode === 'RENEW_INTEREST_ONLY';
-        const isPaymentRenewal = isInterestOnlyRenew || isPartialPrincipalRenew;
+        const isTopupRenew = renewalData?.mode === 'RENEW_WITH_INTEREST_DEDUCTED';
         const topupAmt = renewalData?.topupAmount ?? 0;
         const principalPaid = renewalData?.principalPaid ?? 0;
         const intDeducted = renewalData?.interestDeducted ?? 0;
         const netDisbursed = renewalData?.netDisbursed ?? (topupAmt - intDeducted);
-        const newPrincipal = loan.principalAmount ?? 0;
+        const newPrincipal = renewalData?.afterPrincipal ?? loan.principalAmount ?? 0;
         const prevPrincipal = renewalData?.previousPrincipal ?? (newPrincipal - topupAmt + principalPaid);
         const txDate = renewalData?.transactionDate ?? new Date();
         const cust = loan.customer;
         const photoUrl = renewalData?.customerPhotoUrl ?? cust?.photoUrl;
         const signatureUrl = renewalData?.customerSignatureUrl ?? cust?.signatureUrl;
-        if (isPaymentRenewal) {
+        if (isRenew) {
             const doc = new PDFDocument({
                 size: [595.28, 419.53],
                 margin: 0,
@@ -618,19 +618,23 @@ let PdfGeneratorService = class PdfGeneratorService {
             };
             const cb1X = x0 + 96;
             drawCheckbox(cb1X, typeY + 1, isInterestOnlyRenew);
-            doc.fillColor('#000000').font(isInterestOnlyRenew ? 'Helvetica-Bold' : 'Helvetica').fontSize(8.3)
-                .text('Interest Paid (Tenure Extended)', cb1X + 17, typeY + 3, { lineBreak: false });
-            const cb2X = x0 + 305;
+            doc.fillColor('#000000').font(isInterestOnlyRenew ? 'Helvetica-Bold' : 'Helvetica').fontSize(8)
+                .text('Interest Paid (Tenure Extended)', cb1X + 16, typeY + 3, { lineBreak: false });
+            const cb2X = x0 + 258;
             drawCheckbox(cb2X, typeY + 1, isPartialPrincipalRenew);
-            doc.fillColor('#000000').font(isPartialPrincipalRenew ? 'Helvetica-Bold' : 'Helvetica').fontSize(8.3)
-                .text('Part Principal Paid + Interest Paid', cb2X + 17, typeY + 3, { lineBreak: false });
+            doc.fillColor('#000000').font(isPartialPrincipalRenew ? 'Helvetica-Bold' : 'Helvetica').fontSize(8)
+                .text('Part Principal + Interest', cb2X + 16, typeY + 3, { lineBreak: false });
+            const cb3X = x0 + 408;
+            drawCheckbox(cb3X, typeY + 1, isTopupRenew);
+            doc.fillColor('#000000').font(isTopupRenew ? 'Helvetica-Bold' : 'Helvetica').fontSize(8)
+                .text('Renew + Extra Money', cb3X + 16, typeY + 3, { lineBreak: false });
             const tblX = x0 + 8;
             const tblY = y + rHeaderH + typeRowH;
             const tblW = iw - 16;
             const cWidths = [tblW * 0.27, tblW * 0.22, tblW * 0.27, tblW * 0.24];
             doc.rect(tblX, tblY, tblW, tableH).strokeColor('#000000').lineWidth(0.6).stroke();
             doc.rect(tblX, tblY, tblW, tRowH).fillAndStroke('#e5e7eb', '#000000');
-            const headers = ['Particulars', 'Previous', 'Payment (This Renewal)', 'After Renewal'];
+            const headers = ['Particulars', 'Previous', 'This Renewal', 'After Renewal'];
             let cx = tblX;
             headers.forEach((h, i) => {
                 if (i > 0) {
@@ -644,12 +648,19 @@ let PdfGeneratorService = class PdfGeneratorService {
                 });
                 cx += cWidths[i];
             });
-            const principalPayText = principalPaid > 0 ? `Rs. ${principalPaid.toLocaleString('en-IN')}` : '—';
-            const totalPaidText = `Rs. ${(principalPaid + intDeducted).toLocaleString('en-IN')}`;
+            const principalChangeText = isTopupRenew
+                ? `+Rs. ${topupAmt.toLocaleString('en-IN')}`
+                : principalPaid > 0
+                    ? `-Rs. ${principalPaid.toLocaleString('en-IN')}`
+                    : '—';
+            const thirdRowLabel = isTopupRenew ? 'Net Cash Disbursed' : 'Total Paid';
+            const thirdRowVal = isTopupRenew
+                ? `Rs. ${netDisbursed.toLocaleString('en-IN')}`
+                : `Rs. ${(principalPaid + intDeducted).toLocaleString('en-IN')}`;
             const bodyRows = [
-                ['Principal Amount', `Rs. ${prevPrincipal.toLocaleString('en-IN')}`, principalPayText, `Rs. ${newPrincipal.toLocaleString('en-IN')}`, false],
-                ['Interest Amount', '—', `Rs. ${intDeducted.toLocaleString('en-IN')}`, '—', false],
-                ['Total Paid', '—', totalPaidText, '—', true],
+                ['Principal Amount', `Rs. ${prevPrincipal.toLocaleString('en-IN')}`, principalChangeText, `Rs. ${newPrincipal.toLocaleString('en-IN')}`, false],
+                [isTopupRenew ? 'Interest Deducted (-)' : 'Interest Amount', '—', `Rs. ${intDeducted.toLocaleString('en-IN')}`, '—', false],
+                [thirdRowLabel, '—', thirdRowVal, '—', true],
             ];
             bodyRows.forEach(([col0, col1, col2, col3, isBold], rIdx) => {
                 const ry = tblY + tRowH * (rIdx + 1);
@@ -885,120 +896,8 @@ let PdfGeneratorService = class PdfGeneratorService {
             doc.end();
             return bufferPromise;
         }
-        const doc = new PDFDocument({ margin: 40, size: 'A4' });
+        const doc = new PDFDocument({ size: [595.28, 419.53], margin: 0 });
         const bufferPromise = this.streamToBuffer(doc);
-        this.drawHeader(doc, 'LOAN RENEWAL RECEIPT', `RNW-${loan.loanCode}`);
-        let y = 125;
-        const bannerHeadline = isPartialPrincipalRenew
-            ? 'LOAN RENEWED — INTEREST & PARTIAL PRINCIPAL PAID, DATE RESET'
-            : isInterestOnlyRenew
-                ? 'LOAN RENEWED — INTEREST PAID & DATE RESET (PRINCIPAL UNCHANGED)'
-                : 'LOAN RENEWED — INTEREST SETTLED & NEW LOAN PERIOD STARTED';
-        doc.rect(40, y, 532, 45).fill('#ecfdf5').strokeColor('#a7f3d0').lineWidth(1).stroke();
-        doc.fillColor('#065f46').fontSize(10.5).font('Helvetica-Bold')
-            .text(bannerHeadline, 48, y + 10);
-        doc.fontSize(8.5).font('Helvetica').fillColor('#047857')
-            .text(`Loan Code: ${loan.loanCode} | New Start Date: ${formatDate(loan.sanctionedDate || txDate)} | New Maturity: ${formatDate(loan.maturityDate)} | Rate: ${loan.interestRate || 3}% p.m.`, 48, y + 26);
-        y += 55;
-        doc.rect(40, y, 205, 95).strokeColor('#e5e7eb').lineWidth(1).stroke();
-        doc.rect(40, y, 205, 18).fill('#f3f4f6');
-        doc.fillColor('#111827').fontSize(8.5).font('Helvetica-Bold').text('BORROWER PARTICULARS', 48, y + 5);
-        doc.fontSize(8).font('Helvetica').fillColor('#374151');
-        doc.text('Customer Code: ', 48, y + 25).font('Helvetica-Bold').text(cust?.customerCode || 'N/A', 118, y + 25);
-        doc.font('Helvetica').text('Full Name: ', 48, y + 40).font('Helvetica-Bold').text(cust?.fullName || 'N/A', 118, y + 40, { width: 122, ellipsis: true });
-        doc.font('Helvetica').text('Mobile: ', 48, y + 55).text(cust?.mobile || 'N/A', 118, y + 55);
-        doc.text('Renewal Date: ', 48, y + 70).text(formatDate(txDate), 118, y + 70);
-        doc.rect(253, y, 215, 95).strokeColor('#e5e7eb').lineWidth(1).stroke();
-        doc.rect(253, y, 215, 18).fill('#fef3c7');
-        doc.fillColor('#92400e').fontSize(8.5).font('Helvetica-Bold').text('COLLATERAL CUSTODY DETAILS', 261, y + 5);
-        doc.fontSize(8).font('Helvetica').fillColor('#374151');
-        doc.text('Packet Code: ', 261, y + 25).font('Helvetica-Bold').text(loan.packet?.packetCode || 'PKT-ON-FILE', 333, y + 25);
-        doc.font('Helvetica').text('Storage Vault: ', 261, y + 40).font('Helvetica-Bold').fillColor('#b45309')
-            .text(loan.packet?.storageLocation?.label ?? 'Main Branch Safe', 333, y + 40, { width: 130, ellipsis: true });
-        doc.fillColor('#374151').font('Helvetica').text('Packet Status: ', 261, y + 55).font('Helvetica-Bold').fillColor('#059669').text('SEALED IN VAULT', 333, y + 55);
-        doc.fillColor('#374151').font('Helvetica').text('Collateral Count: ', 261, y + 70).text(`${loan.jewelleryItems?.length || 0} Ornaments (Pledged)`, 333, y + 70);
-        doc.rect(476, y, 96, 95).strokeColor('#e5e7eb').lineWidth(1).stroke();
-        const renewPhotoDrawn = this.drawDataUriImage(doc, photoUrl, 480, y + 4, 88, 87);
-        if (!renewPhotoDrawn) {
-            doc.fillColor('#6b7280').fontSize(7.5).font('Helvetica-Bold')
-                .text('CUSTOMER\nPHOTO', 476, y + 38, { width: 96, align: 'center' });
-        }
-        y += 105;
-        doc.rect(40, y, 532, 22).fill('#1e293b');
-        doc.fillColor('#ffffff').fontSize(8.5).font('Helvetica-Bold');
-        doc.text('RENEWAL SETTLEMENT & PRINCIPAL REVISION', 48, y + 7);
-        y += 22;
-        doc.rect(40, y, 532, 65).strokeColor('#e2e8f0').lineWidth(1).stroke();
-        const colWidth = 532 / 4;
-        const totalPaidByBorrower = intDeducted + principalPaid;
-        doc.rect(40, y, colWidth, 65).fill('#f8fafc').strokeColor('#e2e8f0').stroke();
-        doc.fillColor('#64748b').fontSize(7.5).font('Helvetica').text('PREVIOUS PRINCIPAL', 48, y + 12);
-        doc.fillColor('#334155').fontSize(12).font('Helvetica-Bold').text(`Rs. ${prevPrincipal.toLocaleString('en-IN')}`, 48, y + 28);
-        doc.rect(40 + colWidth, y, colWidth, 65).fill(intDeducted > 0 ? '#fffbeb' : '#f8fafc').strokeColor('#e2e8f0').stroke();
-        doc.fillColor(intDeducted > 0 ? '#92400e' : '#64748b').fontSize(7.5).font('Helvetica')
-            .text(isPaymentRenewal ? 'INTEREST PAID' : 'INTEREST SETTLED (-)', 40 + colWidth + 8, y + 12);
-        doc.fillColor(intDeducted > 0 ? '#b45309' : '#475569').fontSize(12).font('Helvetica-Bold')
-            .text(`Rs. ${intDeducted.toLocaleString('en-IN')}`, 40 + colWidth + 8, y + 28);
-        if (isPaymentRenewal) {
-            doc.rect(40 + colWidth * 2, y, colWidth, 65).fill(principalPaid > 0 ? '#f0fdf4' : '#f8fafc').strokeColor('#e2e8f0').stroke();
-            doc.fillColor(principalPaid > 0 ? '#166534' : '#64748b').fontSize(7.5).font('Helvetica')
-                .text('PRINCIPAL PAID (-)', 40 + colWidth * 2 + 8, y + 12);
-            doc.fillColor(principalPaid > 0 ? '#15803d' : '#475569').fontSize(12).font('Helvetica-Bold')
-                .text(`Rs. ${principalPaid.toLocaleString('en-IN')}`, 40 + colWidth * 2 + 8, y + 28);
-            doc.rect(40 + colWidth * 3, y, colWidth, 65).fill('#eff6ff').strokeColor('#e2e8f0').stroke();
-            doc.fillColor('#1e40af').fontSize(7.5).font('Helvetica').text('TOTAL PAID', 40 + colWidth * 3 + 8, y + 12);
-            doc.fillColor('#1d4ed8').fontSize(13).font('Helvetica-Bold').text(`Rs. ${totalPaidByBorrower.toLocaleString('en-IN')}`, 40 + colWidth * 3 + 8, y + 28);
-        }
-        else {
-            doc.rect(40 + colWidth * 2, y, colWidth, 65).fill('#f0fdf4').strokeColor('#e2e8f0').stroke();
-            doc.fillColor('#166534').fontSize(7.5).font('Helvetica').text('EXTRA MONEY ADDED (+)', 40 + colWidth * 2 + 8, y + 12);
-            doc.fillColor('#15803d').fontSize(12).font('Helvetica-Bold').text(`Rs. ${topupAmt.toLocaleString('en-IN')}`, 40 + colWidth * 2 + 8, y + 28);
-            doc.rect(40 + colWidth * 3, y, colWidth, 65).fill('#eff6ff').strokeColor('#e2e8f0').stroke();
-            doc.fillColor('#1e40af').fontSize(7.5).font('Helvetica').text('NET CASH DISBURSED', 40 + colWidth * 3 + 8, y + 12);
-            doc.fillColor('#1d4ed8').fontSize(13).font('Helvetica-Bold').text(`Rs. ${netDisbursed.toLocaleString('en-IN')}`, 40 + colWidth * 3 + 8, y + 28);
-        }
-        y += 75;
-        doc.rect(40, y, 532, 38).fill('#f1f5f9').strokeColor('#cbd5e1').lineWidth(1).stroke();
-        doc.fillColor('#0f172a').fontSize(9).font('Helvetica-Bold')
-            .text(`NEW RENEWED PRINCIPAL: Rs. ${newPrincipal.toLocaleString('en-IN')}`, 48, y + 10);
-        doc.fillColor('#475569').fontSize(7.5).font('Helvetica')
-            .text(`In Words: ${numberToIndianWords(newPrincipal)} | New Start Date: ${formatDate(loan.sanctionedDate || txDate)} | Next Maturity: ${formatDate(loan.maturityDate)}`, 48, y + 23);
-        y += 50;
-        const items = loan.jewelleryItems || [];
-        let totalGross = 0;
-        let totalNet = 0;
-        for (const it of items) {
-            totalGross += it.grossWeight || 0;
-            totalNet += it.netWeight || 0;
-        }
-        doc.rect(40, y, 532, 18).fill('#475569');
-        doc.fillColor('#ffffff').fontSize(7.5).font('Helvetica-Bold');
-        doc.text('Pledged Collateral Retained in Custody', 48, y + 5);
-        doc.text(`Gross Wt: ${totalGross.toFixed(3)}g`, 350, y + 5);
-        doc.text(`Net Pure Wt: ${totalNet.toFixed(3)}g`, 450, y + 5);
-        y += 24;
-        const undertakingText = isPaymentRenewal
-            ? isPartialPrincipalRenew
-                ? 'I hereby confirm payment of the accrued interest and partial principal detailed above. I agree to the revised principal balance, reset start date, and terms of the pledge agreement. The pledged gold ornaments remain securely deposited with Radhika Jewellers / Silveransh as collateral.'
-                : 'I hereby confirm payment of the accrued interest detailed above. I agree that the principal balance remains unchanged, the loan start date is reset to today, and the pledged gold ornaments remain securely deposited with Radhika Jewellers / Silveransh as collateral.'
-            : 'I hereby confirm the settlement of accrued interest and receipt of the Net Disbursed amount detailed above. I agree to the renewed principal balance, reset start date, and terms of the pledge agreement. The pledged gold ornaments remain securely deposited with Radhika Jewellers / Silveransh as collateral.';
-        doc.rect(40, y, 532, 50).fill('#fffbeb').strokeColor('#fde68a').lineWidth(1).stroke();
-        doc.fillColor('#92400e').fontSize(8).font('Helvetica-Bold')
-            .text('BORROWER ACKNOWLEDGEMENT & UNDERTAKING:', 48, y + 6);
-        doc.fontSize(7).font('Helvetica').fillColor('#78350f')
-            .text(undertakingText, 48, y + 18, { width: 516, lineGap: 1.5 });
-        y += 75;
-        this.drawDataUriImage(doc, signatureUrl, 75, y - 4, 130, 35);
-        doc.lineCap('butt').moveTo(55, y + 35).lineTo(225, y + 35).strokeColor('#9ca3af').stroke();
-        doc.fontSize(8).fillColor('#1f2937').font('Helvetica-Bold')
-            .text("Borrower Signature / Thumb Impression", 55, y + 40, { width: 170, align: 'center' });
-        doc.fontSize(7).fillColor('#6b7280').font('Helvetica')
-            .text(`${cust?.fullName || 'Borrower'}`, 55, y + 52, { width: 170, align: 'center' });
-        doc.lineCap('butt').moveTo(385, y + 35).lineTo(555, y + 35).strokeColor('#9ca3af').stroke();
-        doc.fontSize(8).fillColor('#1f2937').font('Helvetica-Bold')
-            .text("Authorized Cashier & Seal", 385, y + 40, { width: 170, align: 'center' });
-        doc.fontSize(7).fillColor('#6b7280').font('Helvetica')
-            .text("For Radhika Jewellers / Silveransh", 385, y + 52, { width: 170, align: 'center' });
         doc.end();
         return bufferPromise;
     }
