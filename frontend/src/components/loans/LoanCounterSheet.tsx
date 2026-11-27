@@ -24,7 +24,11 @@ import type { SettlementQuote } from '@/lib/api/interest';
 import { updateLoanBox } from '@/lib/api/loans';
 import { getActiveBook } from '@/lib/auth/session';
 import { LoanStatusBadge } from '@/components/shared/StatusBadge';
-import { getPledgeAgreementPdfUrl } from '@/lib/api/documents';
+import {
+    getPledgeAgreementPdfUrl,
+    getPaymentReceiptPdfUrl,
+    getRenewalReceiptPdfUrl,
+} from '@/lib/api/documents';
 import { formatExactLoanDuration } from '@/lib/utils';
 
 function money(value?: number | null, decimals = 0) {
@@ -87,6 +91,16 @@ export function LoanCounterSheet({ loan, quote, outstanding, totalPaid, onUpdate
     const canCollect = ['ACTIVE', 'OVERDUE', 'NOTICE'].includes(loan.status);
     const canRelease = ['ACTIVE', 'OVERDUE', 'NOTICE'].includes(loan.status);
     const elapsedDuration = formatExactLoanDuration(loan.sanctionedDate || loan.createdAt);
+    const ledgerEntries = loan.ledgerEntries ?? [];
+    const disbursementEntries = ledgerEntries.filter((e) => e.type === 'DISBURSEMENT');
+    const firstDisbursementId = disbursementEntries[0]?.id;
+    const hasRenewalOrTopup =
+        disbursementEntries.length > 1 ||
+        (loan.documents ?? []).some((d) => d.type === 'RENEWAL');
+    const recentActivity = [...ledgerEntries]
+        .filter((e) => e.type === 'DISBURSEMENT' || e.type === 'PAYMENT' || e.type === 'REVERSAL')
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(0, 8);
 
     return (
         <div className="space-y-4">
@@ -268,33 +282,141 @@ export function LoanCounterSheet({ loan, quote, outstanding, totalPaid, onUpdate
                 </div>
             </section>
 
-            {/* Recent Collections */}
+            {/* Recent Activity & Collections */}
             <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-                <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
-                    <h2 className="text-sm font-bold text-slate-900">Recent collections</h2>
-                    <span className="font-mono text-xs font-semibold text-slate-700">
-                        Pending payoff: <span className="text-blue-700">{money(settlement)}</span>
-                    </span>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3">
+                    <h2 className="text-sm font-bold text-slate-900">Recent activity &amp; collections</h2>
+                    <div className="flex flex-wrap items-center gap-3">
+                        {hasRenewalOrTopup && (
+                            <a
+                                href={getRenewalReceiptPdfUrl(loan.id)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                            >
+                                <Printer className="h-3.5 w-3.5" /> Latest Renewal / Extra Money PDF
+                            </a>
+                        )}
+                        <span className="font-mono text-xs font-semibold text-slate-700">
+                            Pending payoff: <span className="text-blue-700">{money(settlement)}</span>
+                        </span>
+                    </div>
                 </div>
-                {payments.length ? (
-                    <div className="divide-y divide-slate-100">
-                        <div className="grid grid-cols-4 bg-slate-50 px-5 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                            <span>Date</span>
-                            <span>Principal</span>
-                            <span>Interest</span>
-                            <span className="text-right">Total</span>
-                        </div>
-                        {payments.slice(-3).map((payment) => (
-                            <div key={payment.id} className="grid grid-cols-4 px-5 py-2.5 text-sm text-slate-700">
-                                <span>{shortDate(payment.paymentDate)}</span>
-                                <span className="font-mono">{money(payment.principalComponent)}</span>
-                                <span className="font-mono">{money(payment.interestComponent + payment.penaltyComponent)}</span>
-                                <span className="text-right font-mono font-semibold text-slate-950">{money(payment.amount)}</span>
-                            </div>
-                        ))}
+                {recentActivity.length ? (
+                    <div className="overflow-x-auto">
+                        <table className="min-w-full text-left text-sm">
+                            <thead className="border-b border-slate-100 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                <tr>
+                                    <th className="px-5 py-2">Date</th>
+                                    <th className="px-4 py-2">Activity</th>
+                                    <th className="px-4 py-2 text-right">Amount</th>
+                                    <th className="px-4 py-2 text-right">Principal After</th>
+                                    <th className="px-5 py-2 text-right">PDF</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 text-slate-700">
+                                {recentActivity.map((entry) => {
+                                    const isTopupDisbursement =
+                                        entry.type === 'DISBURSEMENT' &&
+                                        (entry.id !== firstDisbursementId ||
+                                            Boolean(entry.reason?.toLowerCase().includes('top-up')));
+                                    const matchedPayment = entry.relatedPaymentId
+                                        ? payments.find((p) => p.id === entry.relatedPaymentId)
+                                        : undefined;
+                                    const isRenewalPayment =
+                                        entry.type === 'PAYMENT' &&
+                                        Boolean(entry.reason?.toLowerCase().includes('renewal'));
+
+                                    let badgeLabel = 'Collection';
+                                    let badgeClass = 'bg-emerald-100 text-emerald-800';
+                                    let detailText = entry.reason || 'Payment received';
+
+                                    if (isTopupDisbursement) {
+                                        badgeLabel = entry.reason?.toLowerCase().includes('renewal')
+                                            ? 'Renew + Extra Money'
+                                            : 'Extra Money';
+                                        badgeClass = 'bg-amber-100 text-amber-800';
+                                        detailText = entry.reason || 'Additional money disbursed';
+                                    } else if (entry.type === 'DISBURSEMENT') {
+                                        badgeLabel = 'Initial Loan';
+                                        badgeClass = 'bg-slate-100 text-slate-700';
+                                        detailText = entry.reason || 'Initial loan disbursement';
+                                    } else if (entry.type === 'REVERSAL') {
+                                        badgeLabel = 'Reversal';
+                                        badgeClass = 'bg-rose-100 text-rose-800';
+                                    } else if (isRenewalPayment) {
+                                        badgeLabel = 'Loan Renewal';
+                                        badgeClass = 'bg-sky-100 text-sky-800';
+                                        if (matchedPayment) {
+                                            detailText =
+                                                matchedPayment.principalComponent > 0
+                                                    ? `Interest ${money(matchedPayment.interestComponent)} + Principal ${money(matchedPayment.principalComponent)}`
+                                                    : `Interest ${money(matchedPayment.interestComponent)} paid`;
+                                        }
+                                    } else if (matchedPayment) {
+                                        detailText = `Principal ${money(matchedPayment.principalComponent)} · Interest ${money(matchedPayment.interestComponent + matchedPayment.penaltyComponent)}`;
+                                    }
+
+                                    const pdfHref = isTopupDisbursement || isRenewalPayment
+                                        ? getRenewalReceiptPdfUrl(loan.id)
+                                        : entry.type === 'DISBURSEMENT'
+                                          ? getPledgeAgreementPdfUrl(loan.id)
+                                          : entry.relatedPaymentId
+                                            ? getPaymentReceiptPdfUrl(entry.relatedPaymentId)
+                                            : null;
+
+                                    const pdfLabel = isTopupDisbursement
+                                        ? 'Slip PDF'
+                                        : isRenewalPayment
+                                          ? 'Renewal PDF'
+                                          : entry.type === 'DISBURSEMENT'
+                                            ? 'Agreement'
+                                            : 'Receipt';
+
+                                    return (
+                                        <tr key={entry.id} className="hover:bg-slate-50/70">
+                                            <td className="px-5 py-2.5 text-slate-600 whitespace-nowrap">
+                                                {shortDate(entry.createdAt)}
+                                            </td>
+                                            <td className="px-4 py-2.5">
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${badgeClass}`}>
+                                                        {badgeLabel}
+                                                    </span>
+                                                    <span className="text-xs text-slate-600">{detailText}</span>
+                                                </div>
+                                            </td>
+                                            <td className={`px-4 py-2.5 text-right font-mono font-semibold whitespace-nowrap ${
+                                                entry.type === 'DISBURSEMENT' ? 'text-amber-700' : 'text-emerald-700'
+                                            }`}>
+                                                {entry.type === 'DISBURSEMENT' ? `+${money(entry.amount)}` : money(entry.amount)}
+                                            </td>
+                                            <td className="px-4 py-2.5 text-right font-mono font-semibold text-slate-950 whitespace-nowrap">
+                                                {money(entry.balanceAfter)}
+                                            </td>
+                                            <td className="px-5 py-2.5 text-right whitespace-nowrap">
+                                                {pdfHref ? (
+                                                    <a
+                                                        href={pdfHref}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:border-amber-400 hover:bg-amber-50 hover:text-amber-800"
+                                                    >
+                                                        <Printer className="h-3 w-3 text-amber-600" />
+                                                        {pdfLabel}
+                                                    </a>
+                                                ) : (
+                                                    <span className="text-slate-300">—</span>
+                                                )}
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
                     </div>
                 ) : (
-                    <p className="px-5 py-4 text-sm text-slate-400">No collections recorded yet.</p>
+                    <p className="px-5 py-4 text-sm text-slate-400">No activity recorded yet.</p>
                 )}
             </section>
         </div>
