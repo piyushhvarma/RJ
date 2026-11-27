@@ -896,7 +896,7 @@ export class PdfGeneratorService {
     }
 
     if (!isRenew) {
-      // FORMAT 2: Direct Extra Money / Principal Revision Slip (A5 Landscape for Custody Packet)
+      // FORMAT 2: Additional Money Receipt (A5 Landscape, B&W minimal format for Direct Top-Up)
       const doc = new PDFDocument({
         size: [595.28, 419.53],
         margin: 0,
@@ -913,110 +913,203 @@ export class PdfGeneratorService {
 
       doc.rect(x0, y0, iw, ih).strokeColor('#000000').lineWidth(0.9).stroke();
 
-      let y = y0 + 10;
-      doc.fillColor('#000000').font('Helvetica-Bold').fontSize(15)
+      let y = y0 + 6;
+      doc.fillColor('#000000').font('Helvetica-Bold').fontSize(17)
         .text('RADHIKA JEWELLERS', x0, y, { width: iw, align: 'center', lineBreak: false });
       y += 20;
 
-      doc.moveTo(x0 + 16, y).lineTo(x0 + iw - 16, y).strokeColor('#000000').lineWidth(0.7).stroke();
-      y += 5;
-
-      const titleW = 310;
-      const titleX = x0 + (iw - titleW) / 2;
-      doc.rect(titleX, y, titleW, 18).fill('#e5e7eb');
-      doc.fillColor('#000000').font('Helvetica-Bold').fontSize(10.5)
-        .text('ADDITIONAL MONEY & PRINCIPAL REVISION SLIP', titleX, y + 4, {
-          width: titleW,
+      const pillW = 260;
+      const pillX = x0 + (iw - pillW) / 2;
+      doc.roundedRect(pillX, y, pillW, 18, 4).strokeColor('#000000').lineWidth(0.9).stroke();
+      doc.fillColor('#000000').font('Helvetica-Bold').fontSize(11)
+        .text('ADDITIONAL MONEY RECEIPT', pillX, y + 3.5, {
+          width: pillW,
           align: 'center',
           lineBreak: false,
         });
-      y += 24;
+      y += 23;
 
-      // Meta Strip
-      doc.rect(x0 + 10, y, iw - 20, 22).strokeColor('#000000').lineWidth(0.6).stroke();
-      const boxLabel = loan.packet?.storageLocation?.label || '—';
-      const pktCode = loan.packet?.packetCode || '—';
-      const metaText =
-        `Pledge No.: ${loan.loanCode}   |   Original Date: ${formatDate(loan.sanctionedDate)} (Unchanged)   |   Slip Date: ${formatDate(txDate)}   |   Packet: ${pktCode} (${boxLabel})`;
-      doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8)
-        .text(metaText, x0 + 16, y + 7, { width: iw - 32, align: 'center', lineBreak: false });
-      y += 30;
-
-      // Left Details Table + Right Customer Photo
-      const gap = 10;
-      const photoW = 115;
-      const leftW = iw - 20 - gap - photoW;
-      const rowH = 22;
-      const rows: Array<[string, string, boolean]> = [
-        ['Borrower Name', cust?.fullName || '—', true],
-        ['Mobile', cust?.mobile || '—', false],
-        ['Previous Principal', `Rs. ${prevPrincipal.toLocaleString('en-IN')}`, false],
-        ['Extra Money Given (+)', `Rs. ${topupAmt.toLocaleString('en-IN')}`, true],
-        ['New Total Principal', `Rs. ${newPrincipal.toLocaleString('en-IN')} (${numberToIndianWords(newPrincipal)})`, true],
-        ['Interest & Maturity', `${loan.interestRate || 3}% p.m.  |  Maturity: ${formatDate(loan.maturityDate)}`, false],
+      // Meta Strip (4-cell bar)
+      const metaX = x0 + 8;
+      const metaW = iw - 16;
+      const metaH = 19;
+      const boxLabel = loan.packet?.storageLocation?.locker || loan.packet?.storageLocation?.label || '—';
+      const receiptNo = `AM-${loan.loanCode}`;
+      const metaCols: Array<[string, string, number]> = [
+        ['Receipt No. :', receiptNo, metaW * 0.28],
+        ['Loan No. :', loan.loanCode, metaW * 0.30],
+        ['Date :', formatDate(txDate), metaW * 0.24],
+        ['Box No. :', boxLabel, metaW * 0.18],
       ];
-      const blockH = 18 + rows.length * rowH;
 
-      doc.rect(x0 + 10, y, leftW, blockH).strokeColor('#000000').lineWidth(0.6).stroke();
-      doc.rect(x0 + 10, y, leftW, 18).fillAndStroke('#e5e7eb', '#000000');
-      doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8.5)
-        .text('PRINCIPAL REVISION PARTICULARS', x0 + 16, y + 5, { lineBreak: false });
-
-      rows.forEach(([label, val, bold], idx) => {
-        const ry = y + 18 + idx * rowH;
-        if (idx > 0) {
-          doc.moveTo(x0 + 10, ry).lineTo(x0 + 10 + leftW, ry).strokeColor('#d1d5db').lineWidth(0.4).stroke();
+      doc.rect(metaX, y, metaW, metaH).strokeColor('#000000').lineWidth(0.6).stroke();
+      let mx = metaX;
+      metaCols.forEach(([lbl, val, w], i) => {
+        if (i > 0) {
+          doc.moveTo(mx, y).lineTo(mx, y + metaH).strokeColor('#000000').lineWidth(0.5).stroke();
         }
-        doc.fillColor('#111827').font('Helvetica').fontSize(8.5)
-          .text(label, x0 + 16, ry + 6, { width: 112, lineBreak: false });
-        doc.text(':', x0 + 130, ry + 6, { lineBreak: false });
-        doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(8.5).fillColor('#000000')
-          .text(val, x0 + 138, ry + 6, { width: leftW - 144, ellipsis: true, lineBreak: false });
+        doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8)
+          .text(`${lbl} `, mx + 6, y + 5.5, { continued: true, lineBreak: false })
+          .font('Helvetica')
+          .text(val, { lineBreak: false });
+        mx += w;
+      });
+      y += metaH + 5;
+
+      // Row 1: BORROWER DETAILS (left) + CUSTOMER PHOTO (right)
+      const gap = 8;
+      const photoW = 148;
+      const leftW = metaW - gap - photoW;
+      const bHeaderH = 15;
+      const bRowH = 17;
+      const bRows: Array<[string, string]> = [
+        ['Name', cust?.fullName || '—'],
+        ['Village', cust?.city || '—'],
+        ['Phone No.', cust?.mobile || '—'],
+      ];
+      const borrowerH = bHeaderH + bRows.length * bRowH;
+
+      doc.rect(metaX, y, leftW, borrowerH).strokeColor('#000000').lineWidth(0.6).stroke();
+      doc.rect(metaX, y, leftW, bHeaderH).fillAndStroke('#e5e7eb', '#000000');
+      doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8.5)
+        .text('BORROWER DETAILS', metaX + 7, y + 3.5, { lineBreak: false });
+
+      bRows.forEach(([label, val], idx) => {
+        const ry = y + bHeaderH + idx * bRowH;
+        if (idx > 0) {
+          doc.moveTo(metaX, ry).lineTo(metaX + leftW, ry).strokeColor('#d1d5db').lineWidth(0.4).stroke();
+        }
+        doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8.3)
+          .text(label, metaX + 8, ry + 4.5, { width: 78, lineBreak: false });
+        doc.text(':', metaX + 88, ry + 4.5, { lineBreak: false });
+        doc.font('Helvetica-Bold').fontSize(8.3).fillColor('#000000')
+          .text(val, metaX + 98, ry + 4.5, { width: leftW - 106, ellipsis: true, lineBreak: false });
       });
 
-      const photoX = x0 + 10 + leftW + gap;
-      doc.rect(photoX, y, photoW, blockH).strokeColor('#000000').lineWidth(0.6).stroke();
-      const photoDrawn = this.drawDataUriImage(doc, photoUrl, photoX + 4, y + 4, photoW - 8, blockH - 8);
+      const photoX = metaX + leftW + gap;
+      doc.rect(photoX, y, photoW, borrowerH).strokeColor('#000000').lineWidth(0.6).stroke();
+      doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8.5)
+        .text('CUSTOMER PHOTO', photoX, y + 3.5, { width: photoW, align: 'center', lineBreak: false });
+      const innerPhotoX = photoX + 26;
+      const innerPhotoY = y + 16;
+      const innerPhotoW = photoW - 52;
+      const innerPhotoH = borrowerH - 20;
+      doc.rect(innerPhotoX, innerPhotoY, innerPhotoW, innerPhotoH).strokeColor('#000000').lineWidth(0.5).stroke();
+      const photoDrawn = this.drawDataUriImage(
+        doc,
+        photoUrl,
+        innerPhotoX + 2,
+        innerPhotoY + 2,
+        innerPhotoW - 4,
+        innerPhotoH - 4,
+      );
       if (!photoDrawn) {
-        doc.font('Helvetica-Bold').fontSize(8).fillColor('#4b5563')
-          .text('CUSTOMER\nPHOTO', photoX, y + blockH / 2 - 10, { width: photoW, align: 'center' });
+        doc.font('Helvetica').fontSize(7).fillColor('#4b5563')
+          .text('Photo', innerPhotoX, innerPhotoY + innerPhotoH / 2 - 4, { width: innerPhotoW, align: 'center' });
       }
 
-      y += blockH + 8;
+      y += borrowerH + 5;
 
-      // Packet Note
-      doc.rect(x0 + 10, y, iw - 20, 22).fillAndStroke('#f3f4f6', '#000000');
-      doc.fillColor('#000000').font('Helvetica').fontSize(7.8)
+      // Row 2: ADDITIONAL MONEY DETAILS
+      const dHeaderH = 15;
+      const subNoteH = 14;
+      doc.rect(metaX, y, metaW, dHeaderH).fillAndStroke('#e5e7eb', '#000000');
+      doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8.5)
+        .text('ADDITIONAL MONEY DETAILS', metaX, y + 3.5, { width: metaW, align: 'center', lineBreak: false });
+      y += dHeaderH;
+
+      doc.rect(metaX, y, metaW, subNoteH).strokeColor('#000000').lineWidth(0.5).stroke();
+      doc.fillColor('#000000').font('Helvetica-Oblique').fontSize(7.4)
         .text(
-          `Note: Original pledge date (${formatDate(loan.sanctionedDate)}) and terms remain unchanged. Retain this slip inside custody packet ${pktCode}.`,
-          x0 + 16,
-          y + 7,
-          { width: iw - 32, align: 'center', lineBreak: false },
+          'Additional amount issued against existing loan. Interest not paid in this transaction. Existing due date / maturity date remains unchanged.',
+          metaX + 6,
+          y + 3.5,
+          { width: metaW - 12, align: 'center', lineBreak: false },
         );
+      y += subNoteH + 4;
+
+      // 4-Column Particulars Table
+      const tRowH = 16;
+      const tblH = tRowH * 6;
+      const cWidths = [metaW * 0.28, metaW * 0.23, metaW * 0.25, metaW * 0.24];
+
+      doc.rect(metaX, y, metaW, tblH).strokeColor('#000000').lineWidth(0.6).stroke();
+      doc.rect(metaX, y, metaW, tRowH).fillAndStroke('#e5e7eb', '#000000');
+
+      const tHeaders = ['Particulars', 'Previous', 'This Transaction', 'After Transaction'];
+      let cx = metaX;
+      tHeaders.forEach((h, i) => {
+        if (i > 0) {
+          doc.moveTo(cx, y).lineTo(cx, y + tblH).strokeColor('#4b5563').lineWidth(0.5).stroke();
+        }
+        doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8.2)
+          .text(h, cx + 6, y + 4, {
+            width: cWidths[i] - 12,
+            align: i === 0 ? 'left' : 'center',
+            lineBreak: false,
+          });
+        cx += cWidths[i];
+      });
+
+      const matStr = formatDate(loan.maturityDate);
+      const tRows: Array<[string, string, string, string, boolean]> = [
+        ['Principal Amount', `Rs. ${prevPrincipal.toLocaleString('en-IN')}`, '—', `Rs. ${newPrincipal.toLocaleString('en-IN')}`, true],
+        ['Additional Money Given', '—', `Rs. ${topupAmt.toLocaleString('en-IN')}`, '—', false],
+        ['Interest Paid', '—', 'Rs. 0 / Nil', '—', false],
+        ['Total Cash Disbursed', '—', `Rs. ${netDisbursed.toLocaleString('en-IN')}`, '—', true],
+        ['Maturity / Due Date', matStr, '—', matStr, true],
+      ];
+
+      tRows.forEach(([col0, col1, col2, col3, boldLastOrMid], rIdx) => {
+        const ry = y + tRowH * (rIdx + 1);
+        doc.moveTo(metaX, ry).lineTo(metaX + metaW, ry).strokeColor('#9ca3af').lineWidth(0.45).stroke();
+        const vals = [col0, col1, col2, col3];
+        let colX = metaX;
+        vals.forEach((v, cIdx) => {
+          const useBold =
+            cIdx === 0 ||
+            (boldLastOrMid && ((rIdx === 0 && cIdx === 3) || (rIdx === 3 && cIdx === 2) || (rIdx === 4 && cIdx === 3)));
+          doc.fillColor('#000000').font(useBold ? 'Helvetica-Bold' : 'Helvetica').fontSize(8.1)
+            .text(v, colX + 6, ry + 4, {
+              width: cWidths[cIdx] - 12,
+              align: cIdx === 0 ? 'left' : 'center',
+              lineBreak: false,
+            });
+          colX += cWidths[cIdx];
+        });
+      });
+
+      y += tblH + 4;
+
+      // Footer Statement Strip
+      const noteBarH = 16;
+      doc.rect(metaX, y, metaW, noteBarH).strokeColor('#000000').lineWidth(0.6).stroke();
+      doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8.3)
+        .text(`Additional amount issued against Loan No. ${loan.loanCode}.`, metaX + 6, y + 4, {
+          width: metaW - 12,
+          align: 'center',
+          lineBreak: false,
+        });
 
       // Signatures at bottom
-      const sigBoxH = 62;
-      const sigY = y0 + ih - 10 - sigBoxH;
-      doc.rect(x0 + 10, sigY, iw - 20, sigBoxH).strokeColor('#000000').lineWidth(0.6).stroke();
-      doc.moveTo(x0 + iw / 2, sigY + 6).lineTo(x0 + iw / 2, sigY + sigBoxH - 6)
-        .strokeColor('#6b7280').lineWidth(0.5).stroke();
+      const sigBoxH = 56;
+      const sigY = y0 + ih - 8 - sigBoxH;
+      doc.rect(metaX, sigY, metaW, sigBoxH).strokeColor('#000000').lineWidth(0.6).stroke();
+      const halfW = metaW / 2;
+      doc.moveTo(metaX + halfW, sigY).lineTo(metaX + halfW, sigY + sigBoxH)
+        .strokeColor('#000000').lineWidth(0.5).stroke();
 
-      const halfW = (iw - 20) / 2;
-      this.drawDataUriImage(doc, signatureUrl, x0 + 10 + halfW / 2 - 65, sigY + 4, 130, 32);
+      this.drawDataUriImage(doc, signatureUrl, metaX + halfW / 2 - 65, sigY + 4, 130, 32);
 
-      doc.moveTo(x0 + 35, sigY + 40).lineTo(x0 + 10 + halfW - 25, sigY + 40)
-        .strokeColor('#000000').lineWidth(0.6).stroke();
       doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8.5)
-        .text('Borrower Signature / Thumb Impression', x0 + 10, sigY + 44, {
+        .text('Borrower Signature / Thumb Impression', metaX, sigY + 40, {
           width: halfW,
           align: 'center',
           lineBreak: false,
         });
 
-      doc.moveTo(x0 + 10 + halfW + 25, sigY + 40).lineTo(x0 + iw - 35, sigY + 40)
-        .strokeColor('#000000').lineWidth(0.6).stroke();
       doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8.5)
-        .text('Authorized Signatory', x0 + 10 + halfW, sigY + 44, {
+        .text('Authorized Signatory', metaX + halfW, sigY + 40, {
           width: halfW,
           align: 'center',
           lineBreak: false,
