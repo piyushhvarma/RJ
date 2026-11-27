@@ -386,6 +386,7 @@ export declare class LoansController {
             mode: import("./dto/topup-loan.dto.js").TopUpMode;
             previousPrincipal: number;
             topupAmount: number;
+            principalPaid: number;
             interestDeducted: number;
             netDisbursed: number;
             newPrincipal: number;
