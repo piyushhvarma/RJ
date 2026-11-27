@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Param,
+  Query,
   Res,
   UseGuards,
 } from '@nestjs/common';
@@ -108,9 +109,14 @@ export class DocumentsController {
   async getRenewalReceiptPdf(
     @Param('loanId') loanId: string,
     @Res() res: Response,
+    @Query('entryId') entryId?: string,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    const { buffer, filename } = await this.documentsService.getRenewalReceiptPdf(loanId, user);
+    const { buffer, filename } = await this.documentsService.getRenewalReceiptPdf(
+      loanId,
+      user,
+      entryId,
+    );
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `inline; filename="${filename}"`,
