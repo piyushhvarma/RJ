@@ -1,7 +1,9 @@
 import { PrismaService } from '../prisma/prisma.service.js';
+import { InterestService } from '../interest/interest.service.js';
 export declare class DashboardService {
     private readonly prisma;
-    constructor(prisma: PrismaService);
+    private readonly interest;
+    constructor(prisma: PrismaService, interest: InterestService);
     getSummary(): Promise<{
         kpis: {
             activeLoansCount: number;
@@ -39,6 +41,23 @@ export declare class DashboardService {
                 netWeight: number;
                 valuation: number;
             };
+        };
+        riskRadar: {
+            count: number;
+            totalShortfall: number;
+            rateUpdatedAt: Date | null;
+            items: {
+                loanId: string;
+                loanCode: string;
+                serialNumber: string | null;
+                customerId: string;
+                customerName: string;
+                principalOutstanding: number;
+                interestDue: number;
+                totalDue: number;
+                currentValuation: number;
+                shortfall: number;
+            }[];
         };
         recentLoans: {
             customer: {

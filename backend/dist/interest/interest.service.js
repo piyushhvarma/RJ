@@ -25,8 +25,8 @@ let InterestService = class InterestService {
         this.prisma = prisma;
     }
     async calculateSettlementQuote(loanId, asOfDate = new Date()) {
-        const loan = await this.prisma.loan.findUnique({
-            where: { id: loanId },
+        const loan = await this.prisma.loan.findFirst({
+            where: { OR: [{ id: loanId }, { loanCode: loanId }] },
             include: {
                 scheme: true,
                 ledgerEntries: {

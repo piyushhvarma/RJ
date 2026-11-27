@@ -132,11 +132,11 @@ let JewelleryService = class JewelleryService {
         if (dto.q) {
             const q = dto.q.trim();
             where.OR = [
-                { itemCode: { contains: q, mode: 'insensitive' } },
-                { description: { contains: q, mode: 'insensitive' } },
-                { category: { contains: q, mode: 'insensitive' } },
-                { loan: { loanCode: { contains: q, mode: 'insensitive' } } },
-                { loan: { customer: { fullName: { contains: q, mode: 'insensitive' } } } },
+                { itemCode: { contains: q } },
+                { description: { contains: q } },
+                { category: { contains: q } },
+                { loan: { loanCode: { contains: q } } },
+                { loan: { customer: { fullName: { contains: q } } } },
             ];
         }
         const [total, items, aggregates, goldAgg, silverAgg] = await Promise.all([

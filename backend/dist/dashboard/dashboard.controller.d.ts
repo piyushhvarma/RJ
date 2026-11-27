@@ -40,6 +40,23 @@ export declare class DashboardController {
                 valuation: number;
             };
         };
+        riskRadar: {
+            count: number;
+            totalShortfall: number;
+            rateUpdatedAt: Date | null;
+            items: {
+                loanId: string;
+                loanCode: string;
+                serialNumber: string | null;
+                customerId: string;
+                customerName: string;
+                principalOutstanding: number;
+                interestDue: number;
+                totalDue: number;
+                currentValuation: number;
+                shortfall: number;
+            }[];
+        };
         recentLoans: {
             customer: {
                 id: string;

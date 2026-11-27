@@ -35,9 +35,11 @@ let LoansService = class LoansService {
             throw new NotFoundException('Customer not found');
         return this.prisma.$transaction(async (tx) => {
             const loanCode = await this.ids.next('GL', tx);
+            const serialClaim = await this.ids.claimLoanSerial(undefined, undefined, tx);
             const loan = await tx.loan.create({
                 data: {
                     loanCode,
+                    legacyPledgeNo: serialClaim.serial,
                     customerId: dto.customerId,
                     schemeId: dto.schemeId,
                     principalAmount: dto.principalAmount,
@@ -51,15 +53,15 @@ let LoansService = class LoansService {
                 action: 'LOAN_CREATED',
                 userId: actor.id,
                 roleAtTime: actor.role,
-                newValue: { loanCode, customerId: dto.customerId, status: 'DRAFT' },
+                newValue: { loanCode, serialNumber: serialClaim.serial, customerId: dto.customerId, status: 'DRAFT' },
                 result: 'SUCCESS',
             }, tx);
             return loan;
         });
     }
     async findById(id) {
-        const loan = await this.prisma.loan.findUnique({
-            where: { id },
+        const loan = await this.prisma.loan.findFirst({
+            where: { OR: [{ id }, { loanCode: id }] },
             include: {
                 customer: true,
                 jewelleryItems: { include: { photos: true } },
@@ -75,8 +77,8 @@ let LoansService = class LoansService {
         return loan;
     }
     async disburse(id, dto, actor) {
-        const loan = await this.prisma.loan.findUnique({
-            where: { id },
+        const loan = await this.prisma.loan.findFirst({
+            where: { OR: [{ id }, { loanCode: id }] },
             include: { jewelleryItems: true, appraisals: true },
         });
         if (!loan)
@@ -153,10 +155,11 @@ let LoansService = class LoansService {
             const q = dto.q.trim();
             conditions.push({
                 OR: [
-                    { loanCode: { contains: q, mode: 'insensitive' } },
-                    { customer: { fullName: { contains: q, mode: 'insensitive' } } },
+                    { loanCode: { contains: q } },
+                    { legacyPledgeNo: { contains: q } },
+                    { customer: { fullName: { contains: q } } },
                     { customer: { mobile: { contains: q } } },
-                    { customer: { customerCode: { contains: q, mode: 'insensitive' } } },
+                    { customer: { customerCode: { contains: q } } },
                 ],
             });
         }
@@ -177,6 +180,7 @@ let LoansService = class LoansService {
                 select: {
                     id: true,
                     loanCode: true,
+                    legacyPledgeNo: true,
                     status: true,
                     principalAmount: true,
                     interestRate: true,
@@ -218,8 +222,8 @@ let LoansService = class LoansService {
         };
     }
     async topupOrRenew(id, dto, actor) {
-        const loan = await this.prisma.loan.findUnique({
-            where: { id },
+        const loan = await this.prisma.loan.findFirst({
+            where: { OR: [{ id }, { loanCode: id }] },
             include: {
                 customer: true,
                 scheme: true,
@@ -266,7 +270,7 @@ let LoansService = class LoansService {
                 paymentRecord = await tx.payment.create({
                     data: {
                         paymentCode,
-                        loanId: id,
+                        loanId: loan.id,
                         amount: interestDeducted,
                         mode: dto.paymentMode ?? 'CASH',
                         principalComponent: 0,
@@ -280,7 +284,7 @@ let LoansService = class LoansService {
                 });
                 await tx.ledgerEntry.create({
                     data: {
-                        loanId: id,
+                        loanId: loan.id,
                         type: 'PAYMENT',
                         amount: interestDeducted,
                         balanceAfter: currentPrincipal,
@@ -291,7 +295,7 @@ let LoansService = class LoansService {
                 });
                 await tx.ledgerEntry.create({
                     data: {
-                        loanId: id,
+                        loanId: loan.id,
                         type: 'INTEREST_PAID',
                         amount: interestDeducted,
                         balanceAfter: currentPrincipal,
@@ -303,7 +307,7 @@ let LoansService = class LoansService {
             }
             await tx.ledgerEntry.create({
                 data: {
-                    loanId: id,
+                    loanId: loan.id,
                     type: 'DISBURSEMENT',
                     amount: dto.topupAmount,
                     balanceAfter: newPrincipal,
@@ -325,7 +329,7 @@ let LoansService = class LoansService {
                 updateData.status = 'ACTIVE';
             }
             const updatedLoan = await tx.loan.update({
-                where: { id },
+                where: { id: loan.id },
                 data: updateData,
                 include: {
                     customer: true,
@@ -343,7 +347,7 @@ let LoansService = class LoansService {
             const doc = await tx.document.create({
                 data: {
                     documentCode: docCode,
-                    loanId: id,
+                    loanId: loan.id,
                     type: 'RENEWAL',
                     status: 'GENERATED',
                     verificationCode,
@@ -353,16 +357,31 @@ let LoansService = class LoansService {
                 data: {
                     documentId: doc.id,
                     versionNumber: 1,
-                    fileUrl: `/documents/renewal-receipt/${id}/pdf`,
+                    fileUrl: `/documents/renewal-receipt/${loan.id}/pdf`,
                     reason: isRenew
                         ? 'Renewal with Top-Up Agreement'
                         : 'Direct Top-Up Addendum',
                     createdById: actor.id,
                 },
             });
+            if (dto.customerPhotoUrl) {
+                const photoDocCode = await this.ids.next('DOC', tx);
+                await tx.customerDocument.create({
+                    data: {
+                        documentCode: photoDocCode,
+                        customerId: loan.customerId,
+                        docType: 'OTHER',
+                        docNumberMasked: `${isRenew ? 'RENEWAL' : 'EXTRA-MONEY'} ${loan.loanCode} (+₹${dto.topupAmount})`,
+                        fileUrl: dto.customerPhotoUrl,
+                        verificationStatus: 'VERIFIED',
+                        verifiedById: actor.id,
+                        verifiedAt: now,
+                    },
+                });
+            }
             await this.audit.log({
                 entityType: 'Loan',
-                entityId: id,
+                entityId: loan.id,
                 action: isRenew ? 'LOAN_RENEWED' : 'LOAN_TOPPED_UP',
                 userId: actor.id,
                 roleAtTime: actor.role,
@@ -378,6 +397,8 @@ let LoansService = class LoansService {
                     netDisbursed: dto.netDisbursed,
                     sanctionedDate: updatedLoan.sanctionedDate,
                     mode: dto.mode,
+                    customerPhotoUrl: dto.customerPhotoUrl ?? null,
+                    customerSignatureUrl: dto.customerSignatureUrl ?? null,
                 },
                 reason: dto.notes ??
                     (isRenew
@@ -404,8 +425,8 @@ let LoansService = class LoansService {
         });
     }
     async getClosureChecklist(id) {
-        const loan = await this.prisma.loan.findUnique({
-            where: { id },
+        const loan = await this.prisma.loan.findFirst({
+            where: { OR: [{ id }, { loanCode: id }] },
             include: {
                 customer: true,
                 packet: { include: { storageLocation: true } },
@@ -471,8 +492,8 @@ let LoansService = class LoansService {
         };
     }
     async closeLoan(id, dto, actor) {
-        const loan = await this.prisma.loan.findUnique({
-            where: { id },
+        const loan = await this.prisma.loan.findFirst({
+            where: { OR: [{ id }, { loanCode: id }] },
             include: {
                 customer: true,
                 packet: { include: { storageLocation: true } },
@@ -603,6 +624,13 @@ let LoansService = class LoansService {
             };
         });
     }
+    async getNextSerial() {
+        return { serial: await this.ids.peekLoanSerial() };
+    }
+    verifySerialOverridePin(pin) {
+        this.ids.verifySerialOverridePin(pin);
+        return { verified: true };
+    }
     async counterOriginate(dto, actor) {
         if (!dto.jewelleryItems || dto.jewelleryItems.length === 0) {
             throw new BadRequestException('At least one jewellery collateral item is required');
@@ -654,6 +682,7 @@ let LoansService = class LoansService {
                 }
             }
             const loanCode = await this.ids.next('GL', tx);
+            const serialClaim = await this.ids.claimLoanSerial(dto.legacyPledgeNo, dto.serialOverridePin, tx);
             const sanctionedDate = dto.sanctionedDate
                 ? new Date(dto.sanctionedDate)
                 : new Date();
@@ -663,8 +692,7 @@ let LoansService = class LoansService {
             const loan = await tx.loan.create({
                 data: {
                     loanCode,
-                    legacyPledgeNo: dto.legacyPledgeNo?.trim() ||
-                        (await this.ids.next('SR', tx)),
+                    legacyPledgeNo: serialClaim.serial,
                     customerId: effectiveCustomer.id,
                     principalAmount: dto.principalAmount,
                     interestRate: dto.interestRate,
@@ -845,6 +873,7 @@ let LoansService = class LoansService {
                 roleAtTime: actor.role,
                 newValue: {
                     loanCode,
+                    serialNumber: serialClaim.serial,
                     customerId: dto.customerId,
                     principalAmount: dto.principalAmount,
                     netCashDisbursed,
@@ -854,6 +883,19 @@ let LoansService = class LoansService {
                 },
                 result: 'SUCCESS',
             }, tx);
+            if (serialClaim.overridden) {
+                await this.audit.log({
+                    entityType: 'Loan',
+                    entityId: loan.id,
+                    action: 'LOAN_SERIAL_OVERRIDDEN',
+                    userId: actor.id,
+                    roleAtTime: actor.role,
+                    oldValue: { expectedSerial: serialClaim.expectedSerial },
+                    newValue: { serialNumber: serialClaim.serial },
+                    reason: 'Owner-authorised exceptional serial edit',
+                    result: 'SUCCESS',
+                }, tx);
+            }
             await this.audit.log({
                 entityType: 'Packet',
                 entityId: packet.id,
@@ -868,6 +910,8 @@ let LoansService = class LoansService {
                 loanId: loan.id,
                 loanCode: loan.loanCode,
                 legacyPledgeNo: loan.legacyPledgeNo,
+                customerId: effectiveCustomer.id,
+                customerName: effectiveCustomer.fullName,
                 packetCode: packet.packetCode,
                 storageLocation: label,
                 principalAmount: dto.principalAmount,
@@ -994,6 +1038,83 @@ let LoansService = class LoansService {
                 itemsReleasedCount: loan.jewelleryItems.length,
                 message: 'Pledge return receipt Form 9 processed successfully. Loan settled and gold released.',
             };
+        });
+    }
+    async updateBox(idOrCode, rawBoxLabel, actor) {
+        const trimmed = (rawBoxLabel ?? '').trim();
+        if (!trimmed) {
+            throw new BadRequestException('Box number is required');
+        }
+        const label = /^\d+$/.test(trimmed) ? `Box ${trimmed}` : trimmed;
+        const loan = await this.prisma.loan.findFirst({
+            where: { OR: [{ id: idOrCode }, { loanCode: idOrCode }] },
+            include: { packet: { include: { storageLocation: true } } },
+        });
+        if (!loan)
+            throw new NotFoundException('Loan not found');
+        return this.prisma.$transaction(async (tx) => {
+            const location = await tx.storageLocation.upsert({
+                where: {
+                    branch_safe_locker_shelf_position: {
+                        branch: 'Main Branch',
+                        safe: 'Main Vault',
+                        locker: label,
+                        shelf: 'A',
+                        position: '1',
+                    },
+                },
+                create: {
+                    branch: 'Main Branch',
+                    safe: 'Main Vault',
+                    locker: label,
+                    shelf: 'A',
+                    position: '1',
+                    label: `Main Vault · ${label}`,
+                },
+                update: {},
+            });
+            if (loan.packet) {
+                const previousLabel = loan.packet.storageLocation?.locker ?? null;
+                await tx.packet.update({
+                    where: { id: loan.packet.id },
+                    data: { storageLocationId: location.id },
+                });
+                await tx.packetMovement.create({
+                    data: {
+                        packetId: loan.packet.id,
+                        fromLocationId: loan.packet.storageLocationId,
+                        toLocationId: location.id,
+                        reason: `Box changed from ${previousLabel || 'Unassigned'} to ${label}`,
+                        movedById: actor.id,
+                        returned: true,
+                    },
+                });
+            }
+            else {
+                const packetCode = await this.ids.next('PKT', tx);
+                await tx.packet.create({
+                    data: {
+                        packetCode,
+                        loanId: loan.id,
+                        storageLocationId: location.id,
+                        status: 'STORED',
+                        sealedAt: new Date(),
+                        storedAt: new Date(),
+                        createdById: actor.id,
+                    },
+                });
+            }
+            await this.audit.log({
+                entityType: 'Loan',
+                entityId: loan.id,
+                action: 'PACKET_BOX_UPDATED',
+                userId: actor.id,
+                roleAtTime: actor.role,
+                oldValue: { box: loan.packet?.storageLocation?.locker ?? null },
+                newValue: { box: label },
+                result: 'SUCCESS',
+            }, tx);
+            return { success: true, box: label };
         });
     }
 };

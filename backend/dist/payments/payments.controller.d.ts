@@ -6,10 +6,6 @@ export declare class PaymentsController {
     constructor(paymentsService: PaymentsService);
     receive(dto: ReceivePaymentDto, user: AuthenticatedUser): Promise<{
         id: string;
-        createdAt: Date;
-        loanId: string;
-        otherCharges: number;
-        notes: string | null;
         paymentCode: string;
         amount: number;
         paymentDate: Date;
@@ -17,18 +13,18 @@ export declare class PaymentsController {
         principalComponent: number;
         interestComponent: number;
         penaltyComponent: number;
+        otherCharges: number;
         cashierId: string;
         receiptNumber: string;
         transactionRef: string | null;
+        notes: string | null;
         lifecycle: import("@prisma/client").$Enums.RecordLifecycle;
+        createdAt: Date;
+        loanId: string;
     }>;
     findAll(loanId?: string, q?: string, page?: number, limit?: number): Promise<{
         items: {
             id: string;
-            createdAt: Date;
-            loanId: string;
-            otherCharges: number;
-            notes: string | null;
             paymentCode: string;
             amount: number;
             paymentDate: Date;
@@ -36,10 +32,14 @@ export declare class PaymentsController {
             principalComponent: number;
             interestComponent: number;
             penaltyComponent: number;
+            otherCharges: number;
             cashierId: string;
             receiptNumber: string;
             transactionRef: string | null;
+            notes: string | null;
             lifecycle: import("@prisma/client").$Enums.RecordLifecycle;
+            createdAt: Date;
+            loanId: string;
         }[];
         total: number;
         page: number;
@@ -74,8 +74,8 @@ export declare class PaymentsController {
                     mobile: string | null;
                 };
                 id: string;
-                status: import("@prisma/client").$Enums.LoanStatus;
                 loanCode: string;
+                status: import("@prisma/client").$Enums.LoanStatus;
             };
         }[];
         total: number;

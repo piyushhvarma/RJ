@@ -217,14 +217,14 @@ let CustomersService = class CustomersService {
         if (dto.q && dto.q.trim().length > 0) {
             const q = dto.q.trim();
             where.OR = [
-                { fullName: { contains: q, mode: 'insensitive' } },
+                { fullName: { contains: q } },
                 { mobile: { contains: q } },
-                { customerCode: { contains: q, mode: 'insensitive' } },
-                { guardianName: { contains: q, mode: 'insensitive' } },
-                { city: { contains: q, mode: 'insensitive' } },
-                { loans: { some: { legacyPledgeNo: { contains: q, mode: 'insensitive' } } } },
-                { loans: { some: { loanCode: { contains: q, mode: 'insensitive' } } } },
-                { loans: { some: { jewelleryItems: { some: { description: { contains: q, mode: 'insensitive' } } } } } },
+                { customerCode: { contains: q } },
+                { guardianName: { contains: q } },
+                { city: { contains: q } },
+                { loans: { some: { legacyPledgeNo: { contains: q } } } },
+                { loans: { some: { loanCode: { contains: q } } } },
+                { loans: { some: { jewelleryItems: { some: { description: { contains: q } } } } } },
             ];
         }
         if (dto.statusFilter === 'ACTIVE_DUE') {

@@ -37,6 +37,18 @@ let LoansController = class LoansController {
     create(dto, user) {
         return this.loansService.create(dto, user);
     }
+    getNextSerial() {
+        return this.loansService.getNextSerial();
+    }
+    verifySerialOverride(pin) {
+        return this.loansService.verifySerialOverridePin(pin);
+    }
+    counterOriginate(dto, user) {
+        return this.loansService.counterOriginate(dto, user);
+    }
+    settleAndReleaseForm9(dto, user) {
+        return this.loansService.settleAndReleaseForm9(dto, user);
+    }
     findOne(id) {
         return this.loansService.findById(id);
     }
@@ -61,11 +73,8 @@ let LoansController = class LoansController {
     close(id, dto, user) {
         return this.loansService.closeLoan(id, dto, user);
     }
-    counterOriginate(dto, user) {
-        return this.loansService.counterOriginate(dto, user);
-    }
-    settleAndReleaseForm9(dto, user) {
-        return this.loansService.settleAndReleaseForm9(dto, user);
+    updateBox(id, boxLabel, user) {
+        return this.loansService.updateBox(id, boxLabel, user);
     }
 };
 __decorate([
@@ -84,6 +93,38 @@ __decorate([
     __metadata("design:paramtypes", [CreateLoanDto, Object]),
     __metadata("design:returntype", void 0)
 ], LoansController.prototype, "create", null);
+__decorate([
+    Get('next-serial'),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", void 0)
+], LoansController.prototype, "getNextSerial", null);
+__decorate([
+    Post('serial-override/verify'),
+    Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.STAFF),
+    __param(0, Body('pin')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", void 0)
+], LoansController.prototype, "verifySerialOverride", null);
+__decorate([
+    Post('counter-origination'),
+    Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.STAFF),
+    __param(0, Body()),
+    __param(1, CurrentUser()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [CounterOriginationDto, Object]),
+    __metadata("design:returntype", void 0)
+], LoansController.prototype, "counterOriginate", null);
+__decorate([
+    Post('form9-settle-release'),
+    Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.CASHIER),
+    __param(0, Body()),
+    __param(1, CurrentUser()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Form9SodReturnDto, Object]),
+    __metadata("design:returntype", void 0)
+], LoansController.prototype, "settleAndReleaseForm9", null);
 __decorate([
     Get(':id'),
     __param(0, Param('id')),
@@ -146,23 +187,15 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], LoansController.prototype, "close", null);
 __decorate([
-    Post('counter-origination'),
+    Post(':id/box'),
     Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.STAFF),
-    __param(0, Body()),
-    __param(1, CurrentUser()),
+    __param(0, Param('id')),
+    __param(1, Body('boxLabel')),
+    __param(2, CurrentUser()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [CounterOriginationDto, Object]),
+    __metadata("design:paramtypes", [String, String, Object]),
     __metadata("design:returntype", void 0)
-], LoansController.prototype, "counterOriginate", null);
-__decorate([
-    Post('form9-settle-release'),
-    Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.CASHIER),
-    __param(0, Body()),
-    __param(1, CurrentUser()),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Form9SodReturnDto, Object]),
-    __metadata("design:returntype", void 0)
-], LoansController.prototype, "settleAndReleaseForm9", null);
+], LoansController.prototype, "updateBox", null);
 LoansController = __decorate([
     UseGuards(JwtAuthGuard, RolesGuard),
     Controller('loans'),

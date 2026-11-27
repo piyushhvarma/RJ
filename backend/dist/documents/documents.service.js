@@ -152,13 +152,33 @@ let DocumentsService = class DocumentsService {
     }
     async getRenewalReceiptPdf(loanId, user) {
         const loan = await this.getLoanFullDetails(loanId);
-        const lastDisbursement = loan.ledgerEntries?.filter((e) => e.type === 'DISBURSEMENT').slice(-1)[0];
-        const lastPayment = loan.payments?.slice(-1)[0];
+        const latestAudit = await this.prisma.auditLog.findFirst({
+            where: {
+                entityType: 'Loan',
+                entityId: loan.id,
+                action: { in: ['LOAN_RENEWED', 'LOAN_TOPPED_UP'] },
+            },
+            orderBy: { timestamp: 'desc' },
+        });
+        const auditNew = (latestAudit?.newValue ?? {});
+        const auditOld = (latestAudit?.oldValue ?? {});
+        const lastDisbursement = loan.ledgerEntries?.filter((e) => e.type === 'DISBURSEMENT')[0];
+        const lastPayment = loan.payments?.[0];
+        const inferredMode = auditNew.mode ??
+            (lastDisbursement?.reason?.startsWith('Direct')
+                ? 'DIRECT_TOPUP'
+                : 'RENEW_WITH_INTEREST_DEDUCTED');
+        const topupAmount = auditNew.topupAmount ?? (lastDisbursement ? lastDisbursement.amount : 0);
+        const interestDeducted = auditNew.interestDeducted ??
+            (inferredMode === 'RENEW_WITH_INTEREST_DEDUCTED' ? (lastPayment?.interestComponent || 0) : 0);
+        const netDisbursed = auditNew.netDisbursed ?? (topupAmount - interestDeducted);
+        const previousPrincipal = auditOld.principalAmount ?? ((loan.principalAmount || 0) - topupAmount);
         const renewalData = {
-            mode: 'RENEW_WITH_INTEREST_DEDUCTED',
-            topupAmount: lastDisbursement ? lastDisbursement.amount : 0,
-            interestDeducted: lastPayment?.interestComponent || 0,
-            netDisbursed: (lastDisbursement?.amount || 0) - (lastPayment?.interestComponent || 0),
+            mode: inferredMode,
+            topupAmount,
+            interestDeducted,
+            netDisbursed,
+            previousPrincipal,
         };
         const buffer = await this.pdfGenerator.generateRenewalReceipt(loan, renewalData);
         if (user) {

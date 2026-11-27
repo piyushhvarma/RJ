@@ -19,14 +19,8 @@ export declare class LoansService {
     constructor(prisma: PrismaService, ids: IdGeneratorService, audit: AuditService, interestService: InterestService, storage: StorageService);
     create(dto: CreateLoanDto, actor: AuthenticatedUser): Promise<{
         id: string;
-        createdAt: Date;
-        updatedAt: Date;
-        approvedById: string | null;
-        status: import("@prisma/client").$Enums.LoanStatus;
-        createdById: string;
-        customerId: string;
         loanCode: string;
-        schemeId: string | null;
+        status: import("@prisma/client").$Enums.LoanStatus;
         principalAmount: number | null;
         interestRate: number | null;
         interestType: import("@prisma/client").$Enums.InterestType | null;
@@ -36,11 +30,19 @@ export declare class LoansService {
         maturityDate: Date | null;
         holdReason: import("@prisma/client").$Enums.HoldReason | null;
         holdNotes: string | null;
+        createdById: string;
+        approvedById: string | null;
+        createdAt: Date;
+        updatedAt: Date;
         legacyPledgeNo: string | null;
+        customerId: string;
+        schemeId: string | null;
     }>;
     findById(id: string): Promise<{
         customer: {
             id: string;
+            status: import("@prisma/client").$Enums.RecordLifecycle;
+            createdById: string;
             createdAt: Date;
             updatedAt: Date;
             customerCode: string;
@@ -58,8 +60,6 @@ export declare class LoansService {
             signatureUrl: string | null;
             kycStatus: import("@prisma/client").$Enums.VerificationStatus;
             biometricStatus: import("@prisma/client").$Enums.BiometricStatus;
-            status: import("@prisma/client").$Enums.RecordLifecycle;
-            createdById: string;
             legacySourceRef: string | null;
         };
         packet: ({
@@ -74,43 +74,33 @@ export declare class LoansService {
             } | null;
         } & {
             id: string;
-            createdAt: Date;
-            updatedAt: Date;
             status: import("@prisma/client").$Enums.PacketStatus;
             createdById: string;
-            loanId: string;
-            releasedAt: Date | null;
+            createdAt: Date;
+            updatedAt: Date;
             packetCode: string;
+            loanId: string;
             storageLocationId: string | null;
             sealedAt: Date | null;
             storedAt: Date | null;
+            releasedAt: Date | null;
         }) | null;
-        documents: {
-            id: string;
-            createdAt: Date;
-            updatedAt: Date;
-            status: import("@prisma/client").$Enums.DocumentStatus;
-            documentCode: string;
-            loanId: string;
-            type: import("@prisma/client").$Enums.DocumentType;
-            currentVersion: number;
-            verificationCode: string;
-        }[];
         jewelleryItems: ({
             photos: {
                 id: string;
-                fileUrl: string;
                 jewelleryItemId: string;
                 angle: string;
+                fileUrl: string;
                 capturedById: string;
                 capturedAt: Date;
             }[];
         } & {
             id: string;
+            status: import("@prisma/client").$Enums.JewelleryStatus;
             createdAt: Date;
             updatedAt: Date;
-            status: import("@prisma/client").$Enums.JewelleryStatus;
             loanId: string;
+            releasedAt: Date | null;
             itemCode: string;
             category: string;
             metalType: import("@prisma/client").$Enums.MetalType;
@@ -127,14 +117,13 @@ export declare class LoansService {
             condition: string | null;
             ownershipDeclaration: boolean;
             appraisalRemarks: string | null;
-            releasedAt: Date | null;
         })[];
         appraisals: {
             id: string;
+            status: import("@prisma/client").$Enums.AppraisalStatus;
+            approvedById: string | null;
             createdAt: Date;
             updatedAt: Date;
-            approvedById: string | null;
-            status: import("@prisma/client").$Enums.AppraisalStatus;
             loanId: string;
             appraiserId: string;
             notes: string | null;
@@ -145,9 +134,9 @@ export declare class LoansService {
         }[];
         payments: {
             id: string;
+            otherCharges: number;
             createdAt: Date;
             loanId: string;
-            otherCharges: number;
             notes: string | null;
             paymentCode: string;
             amount: number;
@@ -163,25 +152,30 @@ export declare class LoansService {
         }[];
         ledgerEntries: {
             id: string;
-            createdAt: Date;
-            reason: string | null;
             createdById: string;
+            createdAt: Date;
             loanId: string;
-            type: import("@prisma/client").$Enums.LedgerEntryType;
             amount: number;
+            type: import("@prisma/client").$Enums.LedgerEntryType;
             balanceAfter: number;
+            reason: string | null;
             relatedPaymentId: string | null;
+        }[];
+        documents: {
+            id: string;
+            status: import("@prisma/client").$Enums.DocumentStatus;
+            createdAt: Date;
+            updatedAt: Date;
+            loanId: string;
+            type: import("@prisma/client").$Enums.DocumentType;
+            documentCode: string;
+            currentVersion: number;
+            verificationCode: string;
         }[];
     } & {
         id: string;
-        createdAt: Date;
-        updatedAt: Date;
-        approvedById: string | null;
-        status: import("@prisma/client").$Enums.LoanStatus;
-        createdById: string;
-        customerId: string;
         loanCode: string;
-        schemeId: string | null;
+        status: import("@prisma/client").$Enums.LoanStatus;
         principalAmount: number | null;
         interestRate: number | null;
         interestType: import("@prisma/client").$Enums.InterestType | null;
@@ -191,18 +185,18 @@ export declare class LoansService {
         maturityDate: Date | null;
         holdReason: import("@prisma/client").$Enums.HoldReason | null;
         holdNotes: string | null;
+        createdById: string;
+        approvedById: string | null;
+        createdAt: Date;
+        updatedAt: Date;
         legacyPledgeNo: string | null;
+        customerId: string;
+        schemeId: string | null;
     }>;
     disburse(id: string, dto: DisburseLoanDto, actor: AuthenticatedUser): Promise<{
         id: string;
-        createdAt: Date;
-        updatedAt: Date;
-        approvedById: string | null;
-        status: import("@prisma/client").$Enums.LoanStatus;
-        createdById: string;
-        customerId: string;
         loanCode: string;
-        schemeId: string | null;
+        status: import("@prisma/client").$Enums.LoanStatus;
         principalAmount: number | null;
         interestRate: number | null;
         interestType: import("@prisma/client").$Enums.InterestType | null;
@@ -212,7 +206,13 @@ export declare class LoansService {
         maturityDate: Date | null;
         holdReason: import("@prisma/client").$Enums.HoldReason | null;
         holdNotes: string | null;
+        createdById: string;
+        approvedById: string | null;
+        createdAt: Date;
+        updatedAt: Date;
         legacyPledgeNo: string | null;
+        customerId: string;
+        schemeId: string | null;
     }>;
     findAll(dto: ListLoansDto): Promise<{
         items: {
@@ -229,14 +229,15 @@ export declare class LoansService {
                 packetCode: string;
             } | null;
             id: string;
-            createdAt: Date;
-            status: import("@prisma/client").$Enums.LoanStatus;
             loanCode: string;
+            status: import("@prisma/client").$Enums.LoanStatus;
             principalAmount: number | null;
             interestRate: number | null;
             interestType: import("@prisma/client").$Enums.InterestType | null;
             sanctionedDate: Date | null;
             maturityDate: Date | null;
+            createdAt: Date;
+            legacyPledgeNo: string | null;
             _count: {
                 jewelleryItems: number;
                 payments: number;
@@ -251,6 +252,8 @@ export declare class LoansService {
         loan: {
             customer: {
                 id: string;
+                status: import("@prisma/client").$Enums.RecordLifecycle;
+                createdById: string;
                 createdAt: Date;
                 updatedAt: Date;
                 customerCode: string;
@@ -268,16 +271,15 @@ export declare class LoansService {
                 signatureUrl: string | null;
                 kycStatus: import("@prisma/client").$Enums.VerificationStatus;
                 biometricStatus: import("@prisma/client").$Enums.BiometricStatus;
-                status: import("@prisma/client").$Enums.RecordLifecycle;
-                createdById: string;
                 legacySourceRef: string | null;
             };
             jewelleryItems: {
                 id: string;
+                status: import("@prisma/client").$Enums.JewelleryStatus;
                 createdAt: Date;
                 updatedAt: Date;
-                status: import("@prisma/client").$Enums.JewelleryStatus;
                 loanId: string;
+                releasedAt: Date | null;
                 itemCode: string;
                 category: string;
                 metalType: import("@prisma/client").$Enums.MetalType;
@@ -294,13 +296,12 @@ export declare class LoansService {
                 condition: string | null;
                 ownershipDeclaration: boolean;
                 appraisalRemarks: string | null;
-                releasedAt: Date | null;
             }[];
             payments: {
                 id: string;
+                otherCharges: number;
                 createdAt: Date;
                 loanId: string;
-                otherCharges: number;
                 notes: string | null;
                 paymentCode: string;
                 amount: number;
@@ -316,25 +317,19 @@ export declare class LoansService {
             }[];
             ledgerEntries: {
                 id: string;
-                createdAt: Date;
-                reason: string | null;
                 createdById: string;
+                createdAt: Date;
                 loanId: string;
-                type: import("@prisma/client").$Enums.LedgerEntryType;
                 amount: number;
+                type: import("@prisma/client").$Enums.LedgerEntryType;
                 balanceAfter: number;
+                reason: string | null;
                 relatedPaymentId: string | null;
             }[];
         } & {
             id: string;
-            createdAt: Date;
-            updatedAt: Date;
-            approvedById: string | null;
-            status: import("@prisma/client").$Enums.LoanStatus;
-            createdById: string;
-            customerId: string;
             loanCode: string;
-            schemeId: string | null;
+            status: import("@prisma/client").$Enums.LoanStatus;
             principalAmount: number | null;
             interestRate: number | null;
             interestType: import("@prisma/client").$Enums.InterestType | null;
@@ -344,7 +339,13 @@ export declare class LoansService {
             maturityDate: Date | null;
             holdReason: import("@prisma/client").$Enums.HoldReason | null;
             holdNotes: string | null;
+            createdById: string;
+            approvedById: string | null;
+            createdAt: Date;
+            updatedAt: Date;
             legacyPledgeNo: string | null;
+            customerId: string;
+            schemeId: string | null;
         };
         documentId: string;
         paymentId: any;
@@ -386,11 +387,19 @@ export declare class LoansService {
         packetCode: string;
         message: string;
     }>;
+    getNextSerial(): Promise<{
+        serial: string;
+    }>;
+    verifySerialOverridePin(pin?: string): {
+        verified: boolean;
+    };
     counterOriginate(dto: CounterOriginationDto, actor: AuthenticatedUser): Promise<{
         success: boolean;
         loanId: string;
         loanCode: string;
         legacyPledgeNo: string | null;
+        customerId: string;
+        customerName: string;
         packetCode: string;
         storageLocation: string;
         principalAmount: number;
@@ -414,5 +423,9 @@ export declare class LoansService {
         returnDate: string;
         itemsReleasedCount: number;
         message: string;
+    }>;
+    updateBox(idOrCode: string, rawBoxLabel: string, actor: AuthenticatedUser): Promise<{
+        success: boolean;
+        box: string;
     }>;
 }

@@ -26,18 +26,21 @@ let AppraisalService = class AppraisalService {
         return { rates: entry?.newValue ?? {}, updatedAt: entry?.timestamp ?? null };
     }
     async saveShopRates(input, actor) {
+        const allowed = ['24K', '22K', '20K', '18K', '92.5%', 'LOAN_GOLD', 'LOAN_SILVER'];
         const rates = {};
         for (const [key, value] of Object.entries(input ?? {})) {
-            if (!['24K', '22K', '20K', '18K', '92.5%'].includes(key) || !Number.isFinite(value) || value <= 0)
+            if (!allowed.includes(key) || !Number.isFinite(value) || value <= 0)
                 throw new BadRequestException('Enter positive rates per gram.');
             rates[key] = value;
         }
         if (!Object.keys(rates).length)
             throw new BadRequestException('Enter at least one rate.');
-        return this.prisma.auditLog.create({ data: {
+        return this.prisma.auditLog.create({
+            data: {
                 entityType: 'ShopRates', entityId: 'counter', action: 'SET_RATES', result: 'SUCCESS',
                 userId: actor.id, roleAtTime: actor.role, newValue: rates,
-            }, select: { timestamp: true } });
+            }, select: { timestamp: true }
+        });
     }
     async create(dto, actor) {
         const loan = await this.prisma.loan.findUnique({

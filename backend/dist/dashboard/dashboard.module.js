@@ -8,11 +8,12 @@ import { Module } from '@nestjs/common';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { DashboardController } from './dashboard.controller.js';
 import { DashboardService } from './dashboard.service.js';
+import { InterestModule } from '../interest/interest.module.js';
 let DashboardModule = class DashboardModule {
 };
 DashboardModule = __decorate([
     Module({
-        imports: [PrismaModule],
+        imports: [PrismaModule, InterestModule],
         controllers: [DashboardController],
         providers: [DashboardService],
         exports: [DashboardService],
