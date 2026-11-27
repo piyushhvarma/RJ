@@ -708,6 +708,23 @@ export class LoansService {
         });
       }
 
+      // Preserve release photo in customer documents
+      if (dto.customerPhotoUrl) {
+        const photoDocCode = await this.ids.next('DOC', tx as any);
+        await tx.customerDocument.create({
+          data: {
+            documentCode: photoDocCode,
+            customerId: loan.customerId,
+            docType: 'OTHER',
+            docNumberMasked: `CLOSURE ${loan.loanCode}`,
+            fileUrl: dto.customerPhotoUrl,
+            verificationStatus: 'VERIFIED',
+            verifiedById: actor.id,
+            verifiedAt: now,
+          },
+        });
+      }
+
       // 1. Release Packet
       await tx.packet.update({
         where: { id: loan.packet!.id },
@@ -731,7 +748,7 @@ export class LoansService {
 
       // 3. Release all attached JewelleryItems
       await tx.jewelleryItem.updateMany({
-        where: { loanId: id },
+        where: { loanId: loan.id },
         data: {
           status: 'RELEASED',
           releasedAt: now,
@@ -740,7 +757,7 @@ export class LoansService {
 
       // 4. Update Loan status to CLOSED
       const updatedLoan = await tx.loan.update({
-        where: { id },
+        where: { id: loan.id },
         data: {
           status: 'CLOSED',
         },
@@ -750,12 +767,17 @@ export class LoansService {
       await this.audit.log(
         {
           entityType: 'Loan',
-          entityId: id,
+          entityId: loan.id,
           action: 'LOAN_CLOSED',
           userId: actor.id,
           roleAtTime: actor.role,
           oldValue: { status: loan.status, packetStatus: loan.packet!.status },
-          newValue: { status: 'CLOSED', packetStatus: 'RELEASED' },
+          newValue: {
+            status: 'CLOSED',
+            packetStatus: 'RELEASED',
+            signatureConfirmed: Boolean(dto.customerSignatureUrl),
+            releasePhotoCaptured: Boolean(dto.customerPhotoUrl),
+          },
           reason:
             dto.notes ??
             'Full loan settlement and gold collateral released to borrower',
