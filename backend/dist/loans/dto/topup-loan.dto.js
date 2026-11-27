@@ -11,12 +11,15 @@ import { IsEnum, IsNumber, IsOptional, IsPositive, IsString, Min } from 'class-v
 import { PaymentMode } from '@prisma/client';
 export var TopUpMode;
 (function (TopUpMode) {
+    TopUpMode["RENEW_INTEREST_ONLY"] = "RENEW_INTEREST_ONLY";
+    TopUpMode["RENEW_PARTIAL_PRINCIPAL"] = "RENEW_PARTIAL_PRINCIPAL";
     TopUpMode["RENEW_WITH_INTEREST_DEDUCTED"] = "RENEW_WITH_INTEREST_DEDUCTED";
     TopUpMode["DIRECT_TOPUP"] = "DIRECT_TOPUP";
 })(TopUpMode || (TopUpMode = {}));
 export class TopUpLoanDto {
     mode;
     topupAmount;
+    principalPaid;
     interestDeducted;
     netDisbursed;
     paymentMode;
@@ -31,9 +34,15 @@ __decorate([
 ], TopUpLoanDto.prototype, "mode", void 0);
 __decorate([
     IsNumber(),
-    IsPositive(),
+    Min(0),
     __metadata("design:type", Number)
 ], TopUpLoanDto.prototype, "topupAmount", void 0);
+__decorate([
+    IsOptional(),
+    IsNumber(),
+    Min(0),
+    __metadata("design:type", Number)
+], TopUpLoanDto.prototype, "principalPaid", void 0);
 __decorate([
     IsOptional(),
     IsNumber(),
