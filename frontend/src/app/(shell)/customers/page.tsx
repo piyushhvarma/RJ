@@ -99,10 +99,10 @@ export default function CustomersPage() {
                 <div>
                     <h1 className="text-base font-bold tracking-wide flex items-center gap-2">
                         <FileText className="w-5 h-5 text-amber-400" />
-                        (Jsoft) SELECT ACCOUNT / CUSTOMER LEDGER (KHATA DESK)
+                        SELECT ACCOUNT / CUSTOMER LEDGER
                     </h1>
                     <p className="text-xs text-blue-200">
-                        Alphabetical Borrower Master • Lifetime Transaction Records • NIL Balance (Chukta) Accounts
+                        Alphabetical Borrower Master • Lifetime Transaction Records • Settled (NIL Balance) Accounts
                     </p>
                 </div>
 
@@ -191,7 +191,7 @@ export default function CustomersPage() {
                                         <div className="inline-flex flex-col items-end">
                                             <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1.5">
                                                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                                                NIL BALANCE (CHUKTA)
+                                                NIL BALANCE (SETTLED)
                                             </span>
                                             <span className="text-[11px] text-gray-500 mt-0.5">
                                                 All previous loans settled • ₹0.00 Outstanding
@@ -231,7 +231,7 @@ export default function CustomersPage() {
                                     </span>
                                 </div>
                                 <div className="bg-slate-50 p-3 rounded-lg border border-gray-200">
-                                    <span className="text-gray-500 text-[11px] block">Settled (Chukta) Pledges</span>
+                                    <span className="text-gray-500 text-[11px] block">Settled Pledges</span>
                                     <span className="font-bold text-emerald-700 font-mono">
                                         {closedLoans.length} Loans Closed
                                     </span>
@@ -295,7 +295,7 @@ export default function CustomersPage() {
                                                             <td className="px-3 py-2.5 text-center">
                                                                 {isClosed ? (
                                                                     <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                                                                        CHUKTA (NIL)
+                                                                        SETTLED (NIL)
                                                                     </span>
                                                                 ) : (
                                                                     <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-200">
@@ -305,7 +305,7 @@ export default function CustomersPage() {
                                                             </td>
                                                             <td className="px-3 py-2.5 text-right">
                                                                 <Link
-                                                                    href={`/loans/${loan.id}`}
+                                                                    href={`/loans/${loan.loanCode || loan.id}`}
                                                                     className="text-xs font-bold text-blue-700 hover:text-blue-900 hover:underline"
                                                                 >
                                                                     View Details →
@@ -388,7 +388,7 @@ export default function CustomersPage() {
                                         : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                                 }`}
                             >
-                                NIL (Chukta)
+                                NIL (Settled)
                             </button>
                         </div>
                     </div>
@@ -459,7 +459,7 @@ export default function CustomersPage() {
                         <div className="bg-slate-100 px-4 py-3 border-b border-gray-300 flex items-center justify-between">
                             <h3 className="font-bold text-sm text-gray-900 flex items-center gap-2">
                                 <Printer className="w-4 h-4 text-blue-600" />
-                                Official Statement of Account (Khata Pawti)
+                                Official Statement of Account
                             </h3>
                             <button
                                 onClick={() => setIsPrintModalOpen(false)}
@@ -476,7 +476,7 @@ export default function CustomersPage() {
                                 </h2>
                                 <p className="text-[11px] text-gray-600">Saraf Bazar, Main Road • Phone: 9876543210</p>
                                 <p className="text-[11px] font-bold uppercase text-blue-800">
-                                    CUSTOMER ACCOUNT LEDGER STATEMENT (KHATA)
+                                    CUSTOMER ACCOUNT LEDGER STATEMENT
                                 </p>
                             </div>
 
@@ -516,7 +516,7 @@ export default function CustomersPage() {
                                             <td className="py-1 font-bold">{l.legacyPledgeNo || l.loanCode}</td>
                                             <td className="py-1">{(l.jewelleryItems || []).map((i) => i.description || i.category).join(', ')}</td>
                                             <td className="py-1 text-right font-bold">₹{fmtINR(l.principalAmount)}</td>
-                                            <td className="py-1 text-right font-bold">{l.status === 'CLOSED' ? 'NIL (Chukta)' : 'ACTIVE'}</td>
+                                            <td className="py-1 text-right font-bold">{l.status === 'CLOSED' ? 'NIL (Settled)' : 'ACTIVE'}</td>
                                         </tr>
                                     ))}
                                 </tbody>

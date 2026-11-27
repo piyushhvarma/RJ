@@ -28,9 +28,9 @@ import { format } from 'date-fns';
 import { getClosureReceiptPdfUrl } from '@/lib/api/documents';
 
 const CLOSURE_FILTERS = [
-    { label: 'Active Loans (Chalu Rinn)', value: 'ACTIVE' },
-    { label: 'Closed Accounts (Chukta Khata)', value: 'CLOSED' },
-    { label: 'Overdue Loans (Muddat Paar)', value: 'OVERDUE' },
+    { label: 'Active Loans', value: 'ACTIVE' },
+    { label: 'Closed Accounts', value: 'CLOSED' },
+    { label: 'Overdue Loans', value: 'OVERDUE' },
     { label: 'All Records (Sabhi Records)', value: 'ALL' },
 ];
 
@@ -309,7 +309,7 @@ export default function ClosuresPage() {
                                                         </a>
                                                     )}
                                                     <Link
-                                                        href={`/closures/${loan.id}`}
+                                                        href={`/closures/${loan.loanCode || loan.id}`}
                                                         className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-xs transition-all ${
                                                             isClosed
                                                                 ? 'bg-gray-100 text-gray-700 hover:bg-gray-200'

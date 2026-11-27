@@ -265,7 +265,7 @@ export default function JewelleryAppraisalsPage() {
                                             <td className="px-5 py-3.5">
                                                 {item.loan ? (
                                                     <Link
-                                                        href={`/loans/${item.loan.id}`}
+                                                        href={`/loans/${item.loan.loanCode || item.loan.id}`}
                                                         className="font-mono text-xs font-semibold text-amber-700 hover:text-amber-900 hover:underline inline-flex items-center gap-1"
                                                     >
                                                         {item.loan.loanCode}
@@ -314,7 +314,7 @@ export default function JewelleryAppraisalsPage() {
                                             <td className="px-5 py-3.5 text-right">
                                                 {item.loan ? (
                                                     <Link
-                                                        href={`/loans/${item.loan.id}`}
+                                                        href={`/loans/${item.loan.loanCode || item.loan.id}`}
                                                         className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 hover:text-amber-900 hover:underline"
                                                     >
                                                         View Loan

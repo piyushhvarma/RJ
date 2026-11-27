@@ -25,12 +25,12 @@ import {
 import { format } from 'date-fns';
 
 const STATUS_FILTERS = [
-    { label: 'All Statuses (Sabhi)', value: 'ALL' },
-    { label: 'In Safe Locker (Tijori Me Jama)', value: 'STORED' },
-    { label: 'Sealed (Sealed Theli)', value: 'SEALED' },
-    { label: 'In Closure Process (Chukta Process)', value: 'IN_CLOSURE_PROCESS' },
-    { label: 'Retrieved from Safe (Tijori Se Nikala)', value: 'RETRIEVED' },
-    { label: 'Released to Customer (Grahak Ko Wapas)', value: 'RELEASED' },
+    { label: 'All Statuses', value: 'ALL' },
+    { label: 'In Safe Locker', value: 'STORED' },
+    { label: 'Sealed', value: 'SEALED' },
+    { label: 'In Closure Process', value: 'IN_CLOSURE_PROCESS' },
+    { label: 'Retrieved from Safe', value: 'RETRIEVED' },
+    { label: 'Released to Customer', value: 'RELEASED' },
 ];
 
 function fmtINR(n?: number | null) {
@@ -280,7 +280,7 @@ export default function PacketsPage() {
                                             <td className="px-5 py-3.5">
                                                 {packet.loan ? (
                                                     <Link
-                                                        href={`/loans/${packet.loan.id}`}
+                                                        href={`/loans/${packet.loan.loanCode || packet.loan.id}`}
                                                         className="font-mono text-xs font-semibold text-amber-700 hover:text-amber-900 hover:underline inline-flex items-center gap-1"
                                                     >
                                                         {packet.loan.loanCode}

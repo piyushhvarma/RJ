@@ -25,13 +25,13 @@ import { format } from 'date-fns';
 const PURITY_FILTERS = ['ALL', '22K (91.6%)', '20K (80%)', '24K (95%)', 'Silver 80%'];
 const METAL_FILTERS = [
     { label: 'All Metals (Sabhi)', value: 'ALL' },
-    { label: 'Gold Ornaments (Sona)', value: 'GOLD' },
+    { label: 'Gold Ornaments', value: 'GOLD' },
     { label: 'Silver (Chandi - Payal, Kada)', value: 'SILVER' },
 ];
 const STATUS_FILTERS = [
     { label: 'All Status (Sabhi)', value: 'ALL' },
-    { label: 'In Vault / Pledged (Tijori Girvi)', value: 'PLEDGED' },
-    { label: 'Released / Settled (Chukta Wapas)', value: 'RELEASED' },
+    { label: 'In Vault / Pledged', value: 'PLEDGED' },
+    { label: 'Released / Settled', value: 'RELEASED' },
 ];
 
 function fmtINR(n?: number | null) {
@@ -385,7 +385,7 @@ export default function JewelleryInventoryPage() {
                                             {item.loan ? (
                                                 <div>
                                                     <Link
-                                                        href={`/loans/${item.loan.id}`}
+                                                        href={`/loans/${item.loan.loanCode || item.loan.id}`}
                                                         className="font-mono font-bold text-gray-900 hover:text-amber-700 transition"
                                                     >
                                                         {item.loan.loanCode}

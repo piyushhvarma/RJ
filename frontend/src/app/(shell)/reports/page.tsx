@@ -399,7 +399,7 @@ export default function ReportsPage() {
                     }`}
                 >
                     <Clock className="w-4 h-4" />
-                    <span>Daily Operations (Dainik Rokad)</span>
+                    <span>Daily Operations</span>
                 </button>
                 <button
                     onClick={() => setActiveTab('tier_trends')}
@@ -410,7 +410,7 @@ export default function ReportsPage() {
                     }`}
                 >
                     <CalendarRange className="w-4 h-4" />
-                    <span>Lending & Releases (Karz & Chhutayi)</span>
+                    <span>Lending & Releases</span>
                 </button>
                 <button
                     onClick={() => setActiveTab('tier2_financial')}
@@ -421,7 +421,7 @@ export default function ReportsPage() {
                     }`}
                 >
                     <TrendingUp className="w-4 h-4" />
-                    <span>Financial & Portfolio (Khata & Book)</span>
+                    <span>Financial & Portfolio</span>
                 </button>
                 <button
                     onClick={() => setActiveTab('tier3_custody')}
@@ -432,7 +432,7 @@ export default function ReportsPage() {
                     }`}
                 >
                     <Vault className="w-4 h-4" />
-                    <span>Vault Custody (Tijori Sona)</span>
+                    <span>Vault Custody</span>
                 </button>
                 <button
                     onClick={() => setActiveTab('tier4_customers')}
@@ -443,7 +443,7 @@ export default function ReportsPage() {
                     }`}
                 >
                     <Users className="w-4 h-4" />
-                    <span>Customers (Grahak & Risk)</span>
+                    <span>Customers & Risk</span>
                 </button>
                 <button
                     onClick={() => setActiveTab('tier5_staff')}
@@ -475,7 +475,7 @@ export default function ReportsPage() {
                                 </span>
                             </div>
                             <p className="text-xs text-gray-500 mt-0.5">
-                                Radhika Jewellers • Daily Naave (Disbursements) &amp; Jama (Recoveries) Ledger
+                                Radhika Jewellers • Daily Disbursements &amp; Recoveries Ledger
                             </p>
                         </div>
 
@@ -569,8 +569,8 @@ export default function ReportsPage() {
                                         <th className="py-2.5 px-3 w-24">Description</th>
                                         <th className="py-2.5 px-3 w-28">Loan Date</th>
                                         <th className="py-2.5 px-3 w-28 text-right">Interest (₹)</th>
-                                        <th className="py-2.5 px-3 w-32 text-right">Debit / Naave (₹)</th>
-                                        <th className="py-2.5 px-3 w-32 text-right">Credit / Jama (₹)</th>
+                                        <th className="py-2.5 px-3 w-32 text-right">Debit (₹)</th>
+                                        <th className="py-2.5 px-3 w-32 text-right">Credit (₹)</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100">
@@ -644,7 +644,7 @@ export default function ReportsPage() {
             )}
 
             {/* ════════════════════════════════════════════════════════════════════════════════
-                FORM 13: THE CAPITAL ACCOUNT REGISTER (RULE 19 / BHANDWAL) - PHOTO 4
+                FORM 13: THE CAPITAL ACCOUNT REGISTER (RULE 19)
                ════════════════════════════════════════════════════════════════════════════════ */}
             {activeTab === 'form13_bhandwal' && (
                 <div className="space-y-4">
@@ -667,7 +667,7 @@ export default function ReportsPage() {
                         <div className="flex items-center gap-3">
                             <div>
                                 <label className="block text-[10px] font-bold text-gray-500 uppercase">
-                                    Opening Bhandwal (₹)
+                                    Opening Capital (₹)
                                 </label>
                                 <input
                                     type="number"
@@ -796,7 +796,7 @@ export default function ReportsPage() {
                         <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs">
                             <div className="flex items-center justify-between text-[11px] text-gray-500">
                                 <span>Disbursed Today</span>
-                                <span className="text-[10px] text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded font-medium">Karz Diya</span>
+                                <span className="text-[10px] text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded font-medium">Capital Lent</span>
                             </div>
                             <p className="text-xl font-bold text-gray-900 mt-1">
                                 {fmtINR(dailyQ.data?.summary.newLoans.amount)}
@@ -809,7 +809,7 @@ export default function ReportsPage() {
                         <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs">
                             <div className="flex items-center justify-between text-[11px] text-gray-500">
                                 <span>Collections Today</span>
-                                <span className="text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-medium">Aaj Ki Aavak</span>
+                                <span className="text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-medium">Today Inflow</span>
                             </div>
                             <p className="text-xl font-bold text-emerald-700 mt-1">
                                 {fmtINR(dailyQ.data?.summary.paymentsReceived.totalAmount)}
@@ -822,7 +822,7 @@ export default function ReportsPage() {
                         <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs">
                             <div className="flex items-center justify-between text-[11px] text-gray-500">
                                 <span>Loans Closed Today</span>
-                                <span className="text-[10px] text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded font-medium">Girvi Chhutayi</span>
+                                <span className="text-[10px] text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded font-medium">Released</span>
                             </div>
                             <p className="text-xl font-bold text-gray-900 mt-1">
                                 {fmtINR(dailyQ.data?.summary.loansClosed.principalAmount)}
@@ -835,7 +835,7 @@ export default function ReportsPage() {
                         <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs">
                             <div className="flex items-center justify-between text-[11px] text-gray-500">
                                 <span>Packets Vaulted</span>
-                                <span className="text-[10px] text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded font-medium">Tijori Me Rakha</span>
+                                <span className="text-[10px] text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded font-medium">In Vault</span>
                             </div>
                             <p className="text-xl font-bold text-amber-800 mt-1">
                                 {dailyQ.data?.summary.packetsStored ?? 0}
@@ -846,7 +846,7 @@ export default function ReportsPage() {
                         <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs">
                             <div className="flex items-center justify-between text-[11px] text-gray-500">
                                 <span>Packets Handed Over</span>
-                                <span className="text-[10px] text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded font-medium">Grahak Ko Diya</span>
+                                <span className="text-[10px] text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded font-medium">Active Book</span>
                             </div>
                             <p className="text-xl font-bold text-indigo-800 mt-1">
                                 {dailyQ.data?.summary.packetsReleased ?? 0}
@@ -861,7 +861,7 @@ export default function ReportsPage() {
                             <div className="flex items-center gap-2">
                                 <Coins className="w-4 h-4 text-amber-600" />
                                 <h3 className="text-sm font-bold text-gray-900">
-                                    Today's Interest Metrics (Vyaj Hisaab)
+                                    Today's Interest Metrics
                                 </h3>
                             </div>
                             <span className="text-[11px] font-medium text-gray-500 bg-gray-100 px-2.5 py-0.5 rounded">
@@ -873,10 +873,10 @@ export default function ReportsPage() {
                             <div className="p-4 rounded-lg bg-emerald-50/50 border border-emerald-200">
                                 <div className="flex items-center justify-between">
                                     <span className="text-xs font-bold text-emerald-800 uppercase tracking-wide">
-                                        Realized Interest (Kamaaya Hua Vyaj)
+                                        Realized Interest
                                     </span>
                                     <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.5 rounded">
-                                        Rokad In Hand
+                                        Cash In Hand
                                     </span>
                                 </div>
                                 <p className="text-2xl font-black text-emerald-700 mt-2">
@@ -890,7 +890,7 @@ export default function ReportsPage() {
                             <div className="p-4 rounded-lg bg-indigo-50/50 border border-indigo-200">
                                 <div className="flex items-center justify-between">
                                     <span className="text-xs font-bold text-indigo-800 uppercase tracking-wide">
-                                        Unrealized Accrued (Bakaya Kitabi Vyaj)
+                                        Unrealized Accrued Interest
                                     </span>
                                     <span className="text-[10px] bg-indigo-100 text-indigo-800 font-bold px-1.5 py-0.5 rounded">
                                         Active Book Accrual
@@ -912,10 +912,10 @@ export default function ReportsPage() {
                             <div>
                                 <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
                                     <DollarSign className="w-4 h-4 text-emerald-600" />
-                                    <span>Daily Cash Reconciliation (Galley Ka Rokad Mel)</span>
+                                    <span>Daily Cash Reconciliation</span>
                                 </h3>
                                 <p className="text-xs text-gray-500 mt-0.5">
-                                    Opening Float (Subah Ki Rokad) + Collections (Jama) − Disbursements (Karz Nikaasi) = Expected Closing (Bachi Rokad)
+                                    Opening Float + Collections − Disbursements = Expected Closing
                                 </p>
                             </div>
                             {dailyQ.data?.cashReconciliation.lastVariance != null && (
@@ -927,8 +927,8 @@ export default function ReportsPage() {
                                     }`}
                                 >
                                     {Math.abs(dailyQ.data.cashReconciliation.lastVariance) < 1.0
-                                        ? '✓ Till Balanced (Rokad Mel Sahi Hai)'
-                                        : `⚠️ Variance: ${fmtINR(dailyQ.data.cashReconciliation.lastVariance)} (Galle Me Farak)`}
+                                        ? '✓ Till Balanced'
+                                        : `⚠️ Variance: ${fmtINR(dailyQ.data.cashReconciliation.lastVariance)} (Variance)`}
                                 </span>
                             )}
                         </div>
@@ -941,25 +941,25 @@ export default function ReportsPage() {
 
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-gray-50/80 p-3.5 rounded-lg border border-gray-200/80 text-xs">
                             <div>
-                                <p className="text-gray-500">Opening Float (Shuru Ki Rokad)</p>
+                                <p className="text-gray-500">Opening Float</p>
                                 <p className="font-bold text-gray-900 mt-0.5">
                                     {fmtINR(dailyQ.data?.cashReconciliation.openingCash)}
                                 </p>
                             </div>
                             <div>
-                                <p className="text-gray-500">Cash In (+) (Jama / Aavak)</p>
+                                <p className="text-gray-500">Cash In (+)</p>
                                 <p className="font-bold text-emerald-700 mt-0.5">
                                     +{fmtINR(dailyQ.data?.cashReconciliation.cashCollections)}
                                 </p>
                             </div>
                             <div>
-                                <p className="text-gray-500">Cash Out (−) (Karz Nikaasi / Jaavak)</p>
+                                <p className="text-gray-500">Cash Out (−)</p>
                                 <p className="font-bold text-rose-700 mt-0.5">
                                     −{fmtINR(dailyQ.data?.cashReconciliation.cashDisbursements)}
                                 </p>
                             </div>
                             <div className="border-l border-gray-200 pl-3">
-                                <p className="text-gray-700 font-semibold">Expected Closing (Bachi Rokad)</p>
+                                <p className="text-gray-700 font-semibold">Expected Closing</p>
                                 <p className="font-extrabold text-base text-gray-900 mt-0.5">
                                     {fmtINR(dailyQ.data?.cashReconciliation.expectedClosingCash)}
                                 </p>
@@ -969,12 +969,12 @@ export default function ReportsPage() {
                         {/* Physical Count Entry Box */}
                         <div className="rounded-lg p-4 bg-amber-50/50 border border-amber-200">
                             <p className="text-xs font-bold text-amber-900 uppercase tracking-wide mb-2 flex items-center gap-1.5">
-                                <span>End of Day Counter Cash Count (Galley Ki Ginti)</span>
+                                <span>End of Day Counter Cash Count</span>
                                 <span className="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-medium">Counter Audit</span>
                             </p>
                             <div className="flex flex-col sm:flex-row items-center gap-3">
                                 <div className="w-full sm:w-64">
-                                    <label className="block text-[11px] text-gray-600 mb-1">Physical Cash (Galley Ka Cash Count) ₹ *</label>
+                                    <label className="block text-[11px] text-gray-600 mb-1">Physical Cash Count ₹ *</label>
                                     <input
                                         type="number"
                                         placeholder="e.g. 102500"
@@ -1006,7 +1006,7 @@ export default function ReportsPage() {
                                     disabled={!physicalCashInput || cashReconMutation.isPending}
                                     className="w-full sm:w-auto mt-4 sm:mt-0 px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold shadow-xs disabled:opacity-50 transition-colors whitespace-nowrap"
                                 >
-                                    {cashReconMutation.isPending ? 'Verifying…' : 'Record & Reconcile (Rokad Mel)'}
+                                    {cashReconMutation.isPending ? 'Verifying…' : 'Record & Reconcile'}
                                 </button>
                             </div>
                         </div>
@@ -1018,7 +1018,7 @@ export default function ReportsPage() {
                         <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-xs">
                             <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2 mb-3">
                                 <AlertTriangle className="w-4 h-4 text-rose-600" />
-                                <span>Overdue Portfolio Aging (Muddat Paar Bakaya)</span>
+                                <span>Overdue Portfolio Aging</span>
                             </h3>
                             <div className="space-y-2">
                                 {[
@@ -1049,11 +1049,11 @@ export default function ReportsPage() {
                             <div>
                                 <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2 mb-3">
                                     <Clock className="w-4 h-4 text-blue-600" />
-                                    <span>Loans Maturing & Due Soon (Muddat Puri Hone Wali Hai)</span>
+                                    <span>Loans Maturing & Due Soon</span>
                                 </h3>
                                 <div className="grid grid-cols-3 gap-3 mb-4">
                                     <div className="p-3 rounded-lg bg-blue-50/70 border border-blue-200 text-center">
-                                        <p className="text-[11px] font-semibold text-blue-800">Due Today (Aaj)</p>
+                                        <p className="text-[11px] font-semibold text-blue-800">Due Today</p>
                                         <p className="text-lg font-bold text-blue-900 mt-0.5">
                                             {dailyQ.data?.dueLoans.dueToday.length ?? 0}
                                         </p>
@@ -1091,10 +1091,10 @@ export default function ReportsPage() {
                             <div>
                                 <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
                                     <CalendarRange className="w-5 h-5 text-amber-600" />
-                                    <span>Capital & Cash Flow Breakdown (Karz & Rokad Hisaab)</span>
+                                    <span>Capital & Cash Flow Breakdown</span>
                                 </h2>
                                 <p className="text-xs text-gray-500 mt-0.5">
-                                    Date-wise calculation of capital lent (karz), repayments (mool), interest (vyaj), and gold released (girvi chhutayi).
+                                    Date-wise calculation of capital lent, principal repayments, interest collected, and collateral released.
                                 </p>
                             </div>
 
@@ -1108,7 +1108,7 @@ export default function ReportsPage() {
                                             : 'text-gray-600 hover:text-gray-900'
                                     }`}
                                 >
-                                    Daily (Rozana)
+                                    Daily
                                 </button>
                                 <button
                                     onClick={() => setTrendGroupBy('month')}
@@ -1118,7 +1118,7 @@ export default function ReportsPage() {
                                             : 'text-gray-600 hover:text-gray-900'
                                     }`}
                                 >
-                                    Monthly (Mahina)
+                                    Monthly
                                 </button>
                                 <button
                                     onClick={() => setTrendGroupBy('year')}
@@ -1128,7 +1128,7 @@ export default function ReportsPage() {
                                             : 'text-gray-600 hover:text-gray-900'
                                     }`}
                                 >
-                                    Annual (Saalana)
+                                    Annual
                                 </button>
                             </div>
                         </div>
@@ -1208,7 +1208,7 @@ export default function ReportsPage() {
                         <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs">
                             <div className="flex items-center justify-between text-[11px]">
                                 <span className="font-semibold text-gray-600">Capital Lent</span>
-                                <span className="text-[10px] font-bold text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">Karz Diya</span>
+                                <span className="text-[10px] font-bold text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">Capital Lent</span>
                             </div>
                             <p className="text-xl font-bold text-amber-900 mt-1.5">
                                 {fmtCr(periodicTrendsQ.data?.summary.totalCapitalLent)}
@@ -1222,7 +1222,7 @@ export default function ReportsPage() {
                         <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs">
                             <div className="flex items-center justify-between text-[11px]">
                                 <span className="font-semibold text-gray-600">Principal Repaid</span>
-                                <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">Mool Dhan Aaya</span>
+                                <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">Principal Repaid</span>
                             </div>
                             <p className="text-xl font-bold text-emerald-700 mt-1.5">
                                 +{fmtCr(periodicTrendsQ.data?.summary.totalPrincipalRepaid)}
@@ -1236,7 +1236,7 @@ export default function ReportsPage() {
                         <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs">
                             <div className="flex items-center justify-between text-[11px]">
                                 <span className="font-semibold text-gray-600">Interest Collected</span>
-                                <span className="text-[10px] font-bold text-blue-800 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">Vyaj Aaya</span>
+                                <span className="text-[10px] font-bold text-blue-800 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">Interest Realized</span>
                             </div>
                             <p className="text-xl font-bold text-blue-700 mt-1.5">
                                 +{fmtCr(periodicTrendsQ.data?.summary.totalInterestCollected)}
@@ -1250,7 +1250,7 @@ export default function ReportsPage() {
                         <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs">
                             <div className="flex items-center justify-between text-[11px]">
                                 <span className="font-semibold text-gray-600">Collateral Released</span>
-                                <span className="text-[10px] font-bold text-purple-800 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200">Girvi Chhutayi</span>
+                                <span className="text-[10px] font-bold text-purple-800 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200">Released</span>
                             </div>
                             <p className="text-xl font-bold text-purple-800 mt-1.5">
                                 {fmtCr(periodicTrendsQ.data?.summary.totalReleasedPrincipal)}
@@ -1260,7 +1260,7 @@ export default function ReportsPage() {
                             </p>
                         </div>
 
-                        {/* Net Cash Flow (Bachi Rokad) */}
+                        {/* Net Cash Flow (Net Cash) */}
                         <div
                             className={`p-4 rounded-xl border shadow-xs ${
                                 (periodicTrendsQ.data?.summary.totalNetCashFlow ?? 0) >= 0
@@ -1275,7 +1275,7 @@ export default function ReportsPage() {
                                         ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
                                         : 'bg-rose-100 text-rose-800 border-rose-300'
                                 }`}>
-                                    Bachi Rokad
+                                    Net Cash
                                 </span>
                             </div>
                             <p
@@ -1298,20 +1298,20 @@ export default function ReportsPage() {
                             <div className="flex items-center justify-between">
                                 <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wider flex items-center gap-1.5">
                                     <BarChart3 className="w-4 h-4 text-amber-600" />
-                                    <span>Lending vs Cash Inflow vs Released Capital (Karz vs Aavak vs Chhutayi)</span>
+                                    <span>Lending vs Cash Inflow vs Released Capital</span>
                                 </h3>
                                 <div className="flex items-center gap-3 text-[11px]">
                                     <span className="flex items-center gap-1 text-amber-800">
                                         <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
-                                        <span>Capital Lent (Karz)</span>
+                                        <span>Capital Lent</span>
                                     </span>
                                     <span className="flex items-center gap-1 text-emerald-800">
                                         <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
-                                        <span>Cash Inflow (Aavak)</span>
+                                        <span>Cash Inflow</span>
                                     </span>
                                     <span className="flex items-center gap-1 text-purple-800">
                                         <span className="w-2.5 h-2.5 rounded-full bg-purple-500 inline-block"></span>
-                                        <span>Released (Chhutayi)</span>
+                                        <span>Released</span>
                                     </span>
                                 </div>
                             </div>
@@ -1333,11 +1333,11 @@ export default function ReportsPage() {
                                             <div className="flex justify-between items-center text-[11px] font-semibold text-gray-700">
                                                 <span className="font-bold text-gray-900">{r.period}</span>
                                                 <div className="flex items-center gap-3">
-                                                    <span className="text-amber-700">Karz: {fmtCr(r.capitalLent)}</span>
-                                                    <span className="text-emerald-700">Aavak: {fmtCr(r.totalCashReceived)}</span>
-                                                    <span className="text-purple-700">Chhutayi: {fmtCr(r.releasedPrincipal)}</span>
+                                                    <span className="text-amber-700">Lent: {fmtCr(r.capitalLent)}</span>
+                                                    <span className="text-emerald-700">Inflow: {fmtCr(r.totalCashReceived)}</span>
+                                                    <span className="text-purple-700">Released: {fmtCr(r.releasedPrincipal)}</span>
                                                     <span className={r.netCashFlow >= 0 ? 'text-emerald-600 font-bold' : 'text-rose-600 font-bold'}>
-                                                        Rokad: {r.netCashFlow >= 0 ? '+' : ''}{fmtCr(r.netCashFlow)}
+                                                        Net: {r.netCashFlow >= 0 ? '+' : ''}{fmtCr(r.netCashFlow)}
                                                     </span>
                                                 </div>
                                             </div>
@@ -1376,7 +1376,7 @@ export default function ReportsPage() {
                         <div className="px-5 py-4 border-b border-gray-200 flex items-center justify-between flex-wrap gap-2">
                             <div>
                                 <h3 className="text-sm font-bold text-gray-900">
-                                    Granular Period Ledger (Karz & Rokad Bahi-Khata)
+                                    Granular Period Ledger
                                 </h3>
                                 <p className="text-xs text-gray-500">
                                     Exact calculation of loans disbursed, repayments, interest realized, and collateral released ({periodicTrendsQ.data?.rows.length ?? 0} {trendGroupBy} intervals)
@@ -1395,14 +1395,14 @@ export default function ReportsPage() {
                             <table className="w-full text-left text-xs">
                                 <thead className="bg-gray-50/80 text-gray-600 font-semibold border-b border-gray-200">
                                     <tr>
-                                        <th className="py-3 px-3.5">Period / Tarikh</th>
-                                        <th className="py-3 px-3.5 text-right text-amber-900">Capital Lent (Karz Diya) (₹)</th>
-                                        <th className="py-3 px-3.5 text-right text-emerald-900">Principal Repaid (Mool) (₹)</th>
-                                        <th className="py-3 px-3.5 text-right text-blue-900">Interest (Vyaj) (₹)</th>
-                                        <th className="py-3 px-3.5 text-right text-gray-700">Fees / Jurmana (₹)</th>
-                                        <th className="py-3 px-3.5 text-right font-bold text-gray-900">Total Inflow (Kul Aavak) (₹)</th>
-                                        <th className="py-3 px-3.5 text-right text-purple-900">Released (Girvi Chhuti)</th>
-                                        <th className="py-3 px-3.5 text-right font-bold">Net Cash (Bachi Rokad) (₹)</th>
+                                        <th className="py-3 px-3.5">Period</th>
+                                        <th className="py-3 px-3.5 text-right text-amber-900">Capital Lent (₹)</th>
+                                        <th className="py-3 px-3.5 text-right text-emerald-900">Principal Repaid (₹)</th>
+                                        <th className="py-3 px-3.5 text-right text-blue-900">Interest (₹)</th>
+                                        <th className="py-3 px-3.5 text-right text-gray-700">Fees / Penalty (₹)</th>
+                                        <th className="py-3 px-3.5 text-right font-bold text-gray-900">Total Inflow (₹)</th>
+                                        <th className="py-3 px-3.5 text-right text-purple-900">Released</th>
+                                        <th className="py-3 px-3.5 text-right font-bold">Net Cash (₹)</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100 text-gray-800">
@@ -1522,10 +1522,10 @@ export default function ReportsPage() {
                         <div>
                             <p className="text-xs font-bold text-amber-900 uppercase tracking-wide flex items-center gap-1.5">
                                 <CalendarRange className="w-4 h-4 text-amber-700" />
-                                <span>Day-by-Day, Month-by-Month Calculations (Karz & Rokad Ka Rozana Hisaab)</span>
+                                <span>Day-by-Day, Month-by-Month Calculations</span>
                             </p>
                             <p className="text-xs text-gray-600 mt-0.5">
-                                Calculate how much money was disbursed (karz), repaid (mool), and released (girvi chhutayi) across custom date filters.
+                                Calculate how much money was disbursed, repaid, and released across custom date filters.
                             </p>
                         </div>
                         <button
@@ -1545,7 +1545,7 @@ export default function ReportsPage() {
                                     Realized Interest Collected
                                 </span>
                                 <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.5 rounded">
-                                    Kamaaya Hua Vyaj
+                                    Realized
                                 </span>
                             </div>
                             <p className="text-2xl font-black text-emerald-700 mt-2">
@@ -1562,7 +1562,7 @@ export default function ReportsPage() {
                                     Unrealized Accrued Interest
                                 </span>
                                 <span className="text-[10px] bg-indigo-100 text-indigo-800 font-bold px-1.5 py-0.5 rounded">
-                                    Kitabi Vyaj
+                                    Accrued
                                 </span>
                             </div>
                             <p className="text-2xl font-black text-indigo-700 mt-2">
@@ -1579,7 +1579,7 @@ export default function ReportsPage() {
                                     Live Active Loan Book
                                 </span>
                                 <span className="text-[10px] bg-gray-100 text-gray-700 font-bold px-1.5 py-0.5 rounded">
-                                    Bazaar Me Laga Karz
+                                    Active Principal
                                 </span>
                             </div>
                             <p className="text-2xl font-black text-gray-900 mt-2">
@@ -1596,23 +1596,23 @@ export default function ReportsPage() {
                         <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-xs space-y-3">
                             <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
                                 <DollarSign className="w-4 h-4 text-amber-600" />
-                                <span>Capital Flow & Liquidity (Rokad & Mool Khata)</span>
+                                <span>Capital Flow & Liquidity</span>
                             </h3>
                             <div className="space-y-2 text-xs">
                                 <div className="flex justify-between py-1.5 border-b border-gray-100">
-                                    <span className="text-gray-500">Total Capital Disbursed (Kul Karz Diya)</span>
+                                    <span className="text-gray-500">Total Capital Disbursed</span>
                                     <span className="font-bold text-gray-900">{fmtCr(financialQ.data?.capitalSummary.capitalLent.amount)}</span>
                                 </div>
                                 <div className="flex justify-between py-1.5 border-b border-gray-100">
-                                    <span className="text-gray-500">Capital Recovered (Mool Wapas Aaya)</span>
+                                    <span className="text-gray-500">Capital Recovered</span>
                                     <span className="font-bold text-emerald-700">+{fmtCr(financialQ.data?.capitalSummary.capitalReceived.amount)}</span>
                                 </div>
                                 <div className="flex justify-between py-1.5 border-b border-gray-100">
-                                    <span className="text-gray-500">Realized Interest Collected (Vyaj Aaya)</span>
+                                    <span className="text-gray-500">Realized Interest Collected</span>
                                     <span className="font-bold text-emerald-700">+{fmtCr(financialQ.data?.interest.totalRealizedCollected)}</span>
                                 </div>
                                 <div className="flex justify-between py-2 font-bold text-sm bg-gray-50 px-2.5 rounded">
-                                    <span>Net Operational Cash Flow (Bachi Rokad)</span>
+                                    <span>Net Operational Cash Flow</span>
                                     <span className={(financialQ.data?.capitalSummary.netCashFlow ?? 0) >= 0 ? 'text-emerald-700' : 'text-rose-700'}>
                                         {fmtCr(financialQ.data?.capitalSummary.netCashFlow)}
                                     </span>
@@ -1625,7 +1625,7 @@ export default function ReportsPage() {
                             <div className="flex items-center justify-between">
                                 <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
                                     <TrendingUp className="w-4 h-4 text-emerald-600" />
-                                    <span>Lending Profit & Loss (Karz Munafa-Nuksan)</span>
+                                    <span>Lending Profit & Loss</span>
                                 </h3>
                                 <span className="text-[10px] bg-gray-100 text-gray-700 px-2 py-0.5 rounded font-mono">
                                     Operating Margin
@@ -1633,11 +1633,11 @@ export default function ReportsPage() {
                             </div>
                             <div className="space-y-2 text-xs">
                                 <div className="flex justify-between py-1.5 border-b border-gray-100">
-                                    <span className="text-gray-500">Realized Interest Income (Vyaj Se Munafa)</span>
+                                    <span className="text-gray-500">Realized Interest Income</span>
                                     <span className="font-bold text-emerald-700">+{fmtCr(financialQ.data?.profitAndLoss.realizedInterestIncome)}</span>
                                 </div>
                                 <div className="flex justify-between py-1.5 border-b border-gray-100">
-                                    <span className="text-gray-500">Overdue Penalties & Fees (Jurmana & Shulk)</span>
+                                    <span className="text-gray-500">Overdue Penalties & Fees</span>
                                     <span className="font-bold text-emerald-700">+{fmtCr(financialQ.data?.profitAndLoss.feesAndPenalties)}</span>
                                 </div>
                                 <div className="flex justify-between py-1.5 border-b border-gray-100">
@@ -1645,7 +1645,7 @@ export default function ReportsPage() {
                                     <span className="font-bold text-rose-700">−{fmtINR(financialQ.data?.profitAndLoss.badDebtWriteOffs)}</span>
                                 </div>
                                 <div className="flex justify-between py-2 font-bold text-sm bg-emerald-50 text-emerald-900 px-2.5 rounded border border-emerald-200">
-                                    <span>Net Lending Profit (Shuddh Munafa)</span>
+                                    <span>Net Lending Profit</span>
                                     <span>{fmtCr(financialQ.data?.profitAndLoss.netLendingProfit)}</span>
                                 </div>
                             </div>
@@ -1713,7 +1713,7 @@ export default function ReportsPage() {
                             <div>
                                 <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
                                     <BarChart3 className="w-4 h-4 text-amber-600" />
-                                    <span>Trailing 12-Month Performance & Capital Trends (Mahina-war Hisaab)</span>
+                                    <span>Trailing 12-Month Performance & Capital Trends</span>
                                 </h3>
                                 <p className="text-xs text-gray-500">
                                     Historical breakdown of capital lent, principal repaid, collected interest, and closed loans
@@ -1730,12 +1730,12 @@ export default function ReportsPage() {
                             <table className="w-full text-left text-xs">
                                 <thead className="bg-gray-50 text-gray-600 font-semibold border-b border-gray-200">
                                     <tr>
-                                        <th className="py-2.5 px-3.5">Month / Mahina</th>
-                                        <th className="py-2.5 px-3.5 text-right text-amber-900">Capital Lent (Karz Diya) (₹)</th>
-                                        <th className="py-2.5 px-3.5 text-right text-emerald-900">Principal Repaid (Mool Aaya) (₹)</th>
-                                        <th className="py-2.5 px-3.5 text-right text-blue-900">Interest (Vyaj) (₹)</th>
-                                        <th className="py-2.5 px-3.5 text-right text-purple-900">Released (Girvi Chhutayi) (₹)</th>
-                                        <th className="py-2.5 px-3.5 text-right font-bold">Net Cash (Bachi Rokad) (₹)</th>
+                                        <th className="py-2.5 px-3.5">Month</th>
+                                        <th className="py-2.5 px-3.5 text-right text-amber-900">Capital Lent (₹)</th>
+                                        <th className="py-2.5 px-3.5 text-right text-emerald-900">Principal Repaid (₹)</th>
+                                        <th className="py-2.5 px-3.5 text-right text-blue-900">Interest (₹)</th>
+                                        <th className="py-2.5 px-3.5 text-right text-purple-900">Released (₹)</th>
+                                        <th className="py-2.5 px-3.5 text-right font-bold">Net Cash (₹)</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100 text-gray-800">
@@ -1771,7 +1771,7 @@ export default function ReportsPage() {
                             <div>
                                 <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
                                     <Scale className="w-5 h-5 text-amber-700" />
-                                    <span>Collateral Value vs Total Book Exposure (Tijori Sona vs Kul Karz)</span>
+                                    <span>Collateral Value vs Total Book Exposure</span>
                                 </h3>
                                 <p className="text-xs text-gray-500 mt-0.5">
                                     Live spot rate benchmark: Gold ₹{custodyQ.data?.marginOfSafety.goldSpotRateUsed}/g, Silver ₹{custodyQ.data?.marginOfSafety.silverSpotRateUsed}/g
@@ -1787,7 +1787,7 @@ export default function ReportsPage() {
                             <div className="bg-white p-3.5 rounded-lg border border-amber-200">
                                 <div className="flex items-center justify-between">
                                     <span className="text-gray-500">Gold Pledged (Net)</span>
-                                    <span className="text-[10px] text-amber-800 bg-amber-50 px-1 py-0.5 rounded font-bold">Tijori Sona</span>
+                                    <span className="text-[10px] text-amber-800 bg-amber-50 px-1 py-0.5 rounded font-bold">Vault Gold</span>
                                 </div>
                                 <p className="font-extrabold text-lg text-amber-900 mt-1">
                                     {fmtWeight(custodyQ.data?.goldPledged.netWeight)}
@@ -1798,7 +1798,7 @@ export default function ReportsPage() {
                             <div className="bg-white p-3.5 rounded-lg border border-slate-200">
                                 <div className="flex items-center justify-between">
                                     <span className="text-gray-500">Silver Pledged (Net)</span>
-                                    <span className="text-[10px] text-slate-800 bg-slate-50 px-1 py-0.5 rounded font-bold">Tijori Chandi</span>
+                                    <span className="text-[10px] text-slate-800 bg-slate-50 px-1 py-0.5 rounded font-bold">Vault Silver</span>
                                 </div>
                                 <p className="font-extrabold text-lg text-slate-800 mt-1">
                                     {fmtWeight(custodyQ.data?.silverPledged.netWeight)}
@@ -1820,7 +1820,7 @@ export default function ReportsPage() {
                             <div className="bg-white p-3.5 rounded-lg border border-rose-200">
                                 <div className="flex items-center justify-between">
                                     <span className="text-gray-500">Outstanding Principal</span>
-                                    <span className="text-[10px] text-rose-800 bg-rose-50 px-1 py-0.5 rounded font-bold">Kul Karz</span>
+                                    <span className="text-[10px] text-rose-800 bg-rose-50 px-1 py-0.5 rounded font-bold">Total Exposure</span>
                                 </div>
                                 <p className="font-extrabold text-lg text-rose-700 mt-1">
                                     {fmtCr(custodyQ.data?.marginOfSafety.totalExposurePrincipal)}
@@ -1836,7 +1836,7 @@ export default function ReportsPage() {
                             <div>
                                 <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
                                     <Vault className="w-4 h-4 text-amber-700" />
-                                    <span>Physical Vault Inventory Reconciliation (Tijori Ke Packet Ki Ginti)</span>
+                                    <span>Physical Vault Inventory Reconciliation</span>
                                 </h3>
                                 <p className="text-xs text-gray-500 mt-0.5">
                                     Compare database expected packets against physical packet count. Mismatches flag critical exceptions.
@@ -1844,11 +1844,11 @@ export default function ReportsPage() {
                             </div>
                             {custodyQ.data?.physicalReconciliation.variance !== 0 ? (
                                 <span className="px-3 py-1 rounded-full text-xs font-bold bg-rose-50 border border-rose-300 text-rose-700">
-                                    🚨 Packet Variance: {custodyQ.data?.physicalReconciliation.variance} (Farak)
+                                    🚨 Packet Variance: {custodyQ.data?.physicalReconciliation.variance} (Variance)
                                 </span>
                             ) : (
                                 <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 border border-emerald-300 text-emerald-700">
-                                    ✓ Vault Packets Verified (Tijori Sahi Hai)
+                                    ✓ Vault Packets Verified
                                 </span>
                             )}
                         </div>
@@ -1861,7 +1861,7 @@ export default function ReportsPage() {
 
                         <div className="flex flex-col sm:flex-row items-center gap-3 bg-gray-50/80 p-3.5 rounded-lg border border-gray-200">
                             <div className="text-xs sm:w-60">
-                                <p className="text-gray-500">Expected Packets (Tijori Me Darj)</p>
+                                <p className="text-gray-500">Expected Packets</p>
                                 <p className="text-lg font-extrabold text-gray-900 mt-0.5">
                                     {custodyQ.data?.boxes.totalPacketsInVault ?? 0} packets
                                 </p>
@@ -1869,7 +1869,7 @@ export default function ReportsPage() {
                             <div className="w-full sm:w-64">
                                 <input
                                     type="number"
-                                    placeholder="Enter physical count (Tijori Me Ginti)..."
+                                    placeholder="Enter physical count..."
                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
                                     value={physicalPacketsInput}
                                     onChange={(e) => setPhysicalPacketsInput(e.target.value)}
@@ -1884,7 +1884,7 @@ export default function ReportsPage() {
                                 disabled={!physicalPacketsInput || vaultReconMutation.isPending}
                                 className="w-full sm:w-auto px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold shadow-xs disabled:opacity-50 transition-colors whitespace-nowrap"
                             >
-                                {vaultReconMutation.isPending ? 'Verifying…' : 'Verify Vault (Tijori Milayein)'}
+                                {vaultReconMutation.isPending ? 'Verifying…' : 'Verify Vault'}
                             </button>
                         </div>
                     </div>
@@ -1895,7 +1895,7 @@ export default function ReportsPage() {
                             <div>
                                 <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
                                     <Box className="w-4 h-4 text-amber-600" />
-                                    <span>Vault 100-Box Occupancy Matrix (Tijori Ke 100 Khane)</span>
+                                    <span>Vault 100-Box Occupancy Matrix</span>
                                 </h3>
                                 <p className="text-xs text-gray-500 mt-0.5">
                                     Real-time custody density across all 100 physical boxes (RefDocNo % 100 storage rule)
@@ -1941,7 +1941,7 @@ export default function ReportsPage() {
                         <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-xs">
                             <div className="flex items-center justify-between text-xs text-gray-500">
                                 <span>Total Borrowers Acquired</span>
-                                <span className="text-[10px] bg-gray-100 text-gray-700 px-1.5 py-0.5 rounded font-bold">Kul Grahak</span>
+                                <span className="text-[10px] bg-gray-100 text-gray-700 px-1.5 py-0.5 rounded font-bold">Total Customers</span>
                             </div>
                             <p className="text-2xl font-bold text-gray-900 mt-1">
                                 {customerQ.data?.acquisition.totalCustomers.toLocaleString('en-IN') ?? 0}
@@ -1984,13 +1984,13 @@ export default function ReportsPage() {
                             <div>
                                 <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
                                     <Users className="w-4 h-4 text-amber-600" />
-                                    <span>Top Borrowers (Bade Karzdar / Concentration Risk)</span>
+                                    <span>Top Borrowers (Concentration Risk)</span>
                                 </h3>
                                 <p className="text-xs text-gray-500 mt-0.5">
                                     Highest outstanding debt exposure across active pledge loans
                                 </p>
                             </div>
-                            <span className="text-xs text-gray-500">Ranked by Outstanding Principal (Bakaya Mool)</span>
+                            <span className="text-xs text-gray-500">Ranked by Outstanding Principal</span>
                         </div>
 
                         <div className="overflow-x-auto">
@@ -1998,11 +1998,11 @@ export default function ReportsPage() {
                                 <thead className="bg-gray-50 text-gray-600 uppercase border-y border-gray-200 font-semibold">
                                     <tr>
                                         <th className="py-2.5 px-3">Rank</th>
-                                        <th className="py-2.5 px-3">Customer (Grahak)</th>
+                                        <th className="py-2.5 px-3">Customer</th>
                                         <th className="py-2.5 px-3">Mobile</th>
                                         <th className="py-2.5 px-3">KYC</th>
                                         <th className="py-2.5 px-3 text-center">Active Loans</th>
-                                        <th className="py-2.5 px-3 text-right">Outstanding Principal (Bakaya Mool)</th>
+                                        <th className="py-2.5 px-3 text-right">Outstanding Principal</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100">
@@ -2049,7 +2049,7 @@ export default function ReportsPage() {
                             <div>
                                 <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
                                     <CreditCard className="w-4 h-4 text-emerald-600" />
-                                    <span>Collection summary (Jama Hisaab)</span>
+                                    <span>Collection Summary</span>
                                 </h3>
                                 <p className="text-xs text-gray-500 mt-0.5">
                                     Total receipts and mode breakdown recorded by the owner
@@ -2064,10 +2064,10 @@ export default function ReportsPage() {
                                         <th className="py-2.5 px-3">Recorded by</th>
                                         <th className="py-2.5 px-3">Account type</th>
                                         <th className="py-2.5 px-3 text-center">Receipts (Raseed)</th>
-                                        <th className="py-2.5 px-3 text-right">Cash (Rokad ₹)</th>
+                                        <th className="py-2.5 px-3 text-right">Cash (₹)</th>
                                         <th className="py-2.5 px-3 text-right">UPI (₹)</th>
                                         <th className="py-2.5 px-3 text-right">Bank Transfer (₹)</th>
-                                        <th className="py-2.5 px-3 text-right font-bold">Total Collected (Kul Jama ₹)</th>
+                                        <th className="py-2.5 px-3 text-right font-bold">Total Collected (₹)</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100">
@@ -2109,9 +2109,9 @@ export default function ReportsPage() {
                             <table className="w-full text-xs text-left">
                                 <thead className="bg-gray-50 text-gray-600 uppercase border-y border-gray-200 font-semibold">
                                     <tr>
-                                        <th className="py-2.5 px-3">Date & Time (Tarikh)</th>
+                                        <th className="py-2.5 px-3">Date & Time</th>
                                         <th className="py-2.5 px-3">Type</th>
-                                        <th className="py-2.5 px-3">Borrower (Grahak)</th>
+                                        <th className="py-2.5 px-3">Borrower</th>
                                         <th className="py-2.5 px-3">Authorized By</th>
                                         <th className="py-2.5 px-3">Reason / Audit Trail</th>
                                     </tr>

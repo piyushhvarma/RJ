@@ -171,7 +171,7 @@ export default function Form9PledgeReturnPage() {
             interestRefund: calculatedInterest,
             paymentMode: paymentMode,
             receiptNo: receiptNo,
-            notes: notes || `Sod Pawti processed: ${tenureText}`,
+            notes: notes || `Form 9 return receipt processed: ${tenureText}`,
             returnDate: returnDate,
         });
     };
@@ -191,7 +191,7 @@ export default function Form9PledgeReturnPage() {
                     <div>
                         <h1 className="text-sm font-bold tracking-wider flex items-center gap-2">
                             <FileText className="w-4 h-4 text-amber-300" />
-                            (Jsoft) PLEDGE RETURN RECEIPT FORM NO 9 (RULE 16) — SOD PAWTI
+                            PLEDGE RETURN RECEIPT FORM NO. 9 (RULE 16)
                         </h1>
                         <p className="text-[11px] text-blue-200">
                             Maharashtra Money Lenders Act • Full Principal & Interest Settlement with Gold Release
@@ -247,7 +247,7 @@ export default function Form9PledgeReturnPage() {
                                         onChange={(e) => setPaymentMode(e.target.value as any)}
                                         className="w-full px-2 py-1.5 rounded border border-gray-300 bg-white focus:border-blue-600 focus:outline-none font-bold text-xs"
                                     >
-                                        <option value="CASH">Cash (Rokad)</option>
+                                        <option value="CASH">Cash</option>
                                         <option value="BANK_TRANSFER">Bank Transfer (IMPS/NEFT)</option>
                                         <option value="UPI">UPI / QR Code</option>
                                     </select>
@@ -789,7 +789,7 @@ export default function Form9PledgeReturnPage() {
                             </div>
 
                             <div className="pt-8 grid grid-cols-2 gap-4 text-center text-[11px]">
-                                <div className="border-t border-gray-400 pt-1">Borrower Signature (Grahak Sahii)</div>
+                                <div className="border-t border-gray-400 pt-1">Borrower Signature</div>
                                 <div className="border-t border-gray-400 pt-1">Radhika Jewellers (Authorised Signatory)</div>
                             </div>
                         </div>

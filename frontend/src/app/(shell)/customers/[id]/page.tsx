@@ -417,7 +417,7 @@ export default function CustomerProfilePage({ params }: { params: Promise<{ id: 
                         }`}
                     >
                         <Sparkles className="w-4 h-4 text-amber-500" />
-                        10-Year Girvi Vault ({allPledgedItems.length} Items)
+                        10-Year Pledge Vault ({allPledgedItems.length} Items)
                     </button>
                     <button
                         onClick={() => setActiveVaultTab('access')}
@@ -458,7 +458,7 @@ export default function CustomerProfilePage({ params }: { params: Promise<{ id: 
                                     {activeLoans.map((loan) => (
                                         <Link
                                             key={loan.id}
-                                            href={`/loans/${loan.id}`}
+                                            href={`/loans/${loan.loanCode || loan.id}`}
                                             className="block rounded-xl border border-gray-200 p-4 hover:border-amber-400 hover:shadow-xs transition-all bg-white"
                                         >
                                             <div className="flex items-center justify-between">
@@ -492,6 +492,19 @@ export default function CustomerProfilePage({ params }: { params: Promise<{ id: 
                                             )}
                                         </Link>
                                     ))}
+                                    {activeLoans.length >= 2 && (
+                                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-xs font-semibold text-amber-950">
+                                            <span>Total ({activeLoans.length} active loans)</span>
+                                            <div className="flex items-center gap-4 font-mono">
+                                                <span>
+                                                    Net wt: {activeLoans.reduce((s, l) => s + (l.jewelleryItems ?? []).reduce((js, j) => js + j.netWeight, 0), 0).toFixed(2)} g
+                                                </span>
+                                                <span>
+                                                    Principal: ₹{activeLoans.reduce((s, l) => s + (l.principalAmount ?? 0), 0).toLocaleString('en-IN')}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
                             )}
 
@@ -509,7 +522,7 @@ export default function CustomerProfilePage({ params }: { params: Promise<{ id: 
                                         {closedLoans.map((loan) => (
                                             <Link
                                                 key={loan.id}
-                                                href={`/loans/${loan.id}`}
+                                                href={`/loans/${loan.loanCode || loan.id}`}
                                                 className="block rounded-xl border border-gray-100 p-3.5 hover:border-gray-300 transition-colors bg-gray-50/50"
                                             >
                                                 <div className="flex items-center justify-between">

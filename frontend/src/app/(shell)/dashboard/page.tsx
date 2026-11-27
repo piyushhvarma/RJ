@@ -19,6 +19,7 @@ import {
     Layers,
     ChevronRight,
     CheckCircle2
+    ,Radar
 } from 'lucide-react';
 import { format } from 'date-fns';
 
@@ -98,7 +99,7 @@ export default function DashboardPage() {
         );
     }
 
-    const { kpis, collateralOverview, recentLoans, recentCustomers } = data;
+    const { kpis, collateralOverview, riskRadar, recentLoans, recentCustomers } = data;
     const avgTicketSize = kpis.activeLoansCount > 0
         ? Math.round(kpis.activeLoansPrincipal / kpis.activeLoansCount)
         : 0;
@@ -151,19 +152,19 @@ export default function DashboardPage() {
                             href="/reports"
                             className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold transition flex items-center gap-1.5"
                         >
-                            <Coins className="w-3.5 h-3.5 text-amber-600" /> Cash Book (Rokad Form 7)
+                            <Coins className="w-3.5 h-3.5 text-amber-600" /> Cash Book (Form 7)
                         </Link>
                         <Link
                             href="/reports"
                             className="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 font-bold transition flex items-center gap-1.5"
                         >
-                            <Scale className="w-3.5 h-3.5 text-indigo-600" /> Capital Register (Bhandwal Form 13)
+                            <Scale className="w-3.5 h-3.5 text-indigo-600" /> Capital Register (Form 13)
                         </Link>
                         <Link
                             href="/customers"
                             className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-bold transition flex items-center gap-1.5"
                         >
-                            <Users className="w-3.5 h-3.5 text-emerald-600" /> Customer Khata (A-Z Directory)
+                            <Users className="w-3.5 h-3.5 text-emerald-600" /> Customer Ledger (A-Z Directory)
                         </Link>
                         <Link
                             href="/reports"
@@ -187,7 +188,7 @@ export default function DashboardPage() {
                 <div className="relative overflow-hidden rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-500/10 via-white to-amber-500/5 p-5 shadow-sm">
                     <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold uppercase tracking-wider text-amber-800/80">
-                            Active Portfolio (Chalu Rinn)
+                            Active Portfolio
                         </span>
                         <div className="w-9 h-9 rounded-xl bg-amber-500/15 flex items-center justify-center text-amber-700">
                             <Coins className="w-5 h-5" />
@@ -210,7 +211,7 @@ export default function DashboardPage() {
                 <div className="relative overflow-hidden rounded-2xl border border-yellow-200 bg-gradient-to-br from-yellow-500/10 via-white to-yellow-500/5 p-5 shadow-sm">
                     <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold uppercase tracking-wider text-yellow-800/80">
-                            Pledged Gold (Girvi Sona)
+                            Gold in Custody
                         </span>
                         <div className="w-9 h-9 rounded-xl bg-yellow-500/15 flex items-center justify-center text-yellow-700">
                             <Scale className="w-5 h-5" />
@@ -221,7 +222,7 @@ export default function DashboardPage() {
                             {fmtWeight(kpis.pledgedGoldNetWeightGrams)}
                         </div>
                         <div className="text-xs text-gray-500 mt-1 flex items-center justify-between">
-                            <span>Gross: {fmtWeight(kpis.pledgedGoldGrossWeightGrams)} (Kaccha)</span>
+                            <span>Gross: {fmtWeight(kpis.pledgedGoldGrossWeightGrams)}</span>
                             <span className="font-semibold text-yellow-800 bg-yellow-100/80 px-2 py-0.5 rounded-md">
                                 {kpis.pledgedJewelleryItemsCount.toLocaleString()} items
                             </span>
@@ -233,7 +234,7 @@ export default function DashboardPage() {
                 <div className="relative overflow-hidden rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-500/10 via-white to-blue-500/5 p-5 shadow-sm">
                     <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold uppercase tracking-wider text-blue-800/80">
-                            Collateral Valuation (Girvi Mulyankan)
+                            Collateral Valuation
                         </span>
                         <div className="w-9 h-9 rounded-xl bg-blue-500/15 flex items-center justify-center text-blue-700">
                             <ShieldCheck className="w-5 h-5" />
@@ -256,7 +257,7 @@ export default function DashboardPage() {
                 <div className="relative overflow-hidden rounded-2xl border border-purple-200 bg-gradient-to-br from-purple-500/10 via-white to-purple-500/5 p-5 shadow-sm">
                     <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold uppercase tracking-wider text-purple-800/80">
-                            Registered Borrowers (Grahak)
+                            Registered Borrowers
                         </span>
                         <div className="w-9 h-9 rounded-xl bg-purple-500/15 flex items-center justify-center text-purple-700">
                             <Users className="w-5 h-5" />
@@ -280,7 +281,7 @@ export default function DashboardPage() {
             <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
                 <div className="flex items-center justify-between mb-4">
                     <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-600">
-                        Operational Shortcuts (Khatavahi)
+                        Operational Shortcuts
                     </h2>
                     <span className="text-xs text-gray-400">Fast action launchpad</span>
                 </div>
@@ -294,7 +295,7 @@ export default function DashboardPage() {
                         </div>
                         <div>
                             <p className="text-xs font-semibold text-gray-900">Register Customer</p>
-                            <p className="text-[11px] text-gray-500">Naya Grahak (Aadhaar)</p>
+                            <p className="text-[11px] text-gray-500">New Customer (KYC)</p>
                         </div>
                     </Link>
 
@@ -307,7 +308,7 @@ export default function DashboardPage() {
                         </div>
                         <div>
                             <p className="text-xs font-semibold text-gray-900">Create Loan</p>
-                            <p className="text-[11px] text-gray-500">Naya Loan (Girvi Sona)</p>
+                            <p className="text-[11px] text-gray-500">New Gold Pledge</p>
                         </div>
                     </Link>
 
@@ -320,7 +321,7 @@ export default function DashboardPage() {
                         </div>
                         <div>
                             <p className="text-xs font-semibold text-gray-900">Receive Payment</p>
-                            <p className="text-[11px] text-gray-500">Kist Jama (Mool & Byaj)</p>
+                            <p className="text-[11px] text-gray-500">Principal &amp; Interest</p>
                         </div>
                     </Link>
 
@@ -333,7 +334,7 @@ export default function DashboardPage() {
                         </div>
                         <div>
                             <p className="text-xs font-semibold text-gray-900">Customer Directory</p>
-                            <p className="text-[11px] text-gray-500">Grahak Bahi (Search)</p>
+                            <p className="text-[11px] text-gray-500">Search Customers</p>
                         </div>
                     </Link>
                 </div>
@@ -479,6 +480,39 @@ export default function DashboardPage() {
                 </div>
             </div>
 
+            <section className="overflow-hidden rounded-2xl border border-rose-200 bg-white shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rose-100 bg-rose-50/70 px-5 py-4">
+                    <div className="flex items-center gap-3">
+                        <div className="rounded-xl bg-rose-100 p-2 text-rose-700"><Radar className="h-5 w-5" /></div>
+                        <div>
+                            <h2 className="text-base font-bold text-slate-950">Risk Radar</h2>
+                            <p className="text-xs text-slate-600">Loans where principal plus accrued interest is above today&apos;s collateral value</p>
+                        </div>
+                    </div>
+                    <div className="text-right">
+                        <p className="text-xl font-black text-rose-700">{riskRadar.count} at risk</p>
+                        <p className="text-xs text-rose-700">Total gap {fmtINR(riskRadar.totalShortfall)}</p>
+                    </div>
+                </div>
+                {riskRadar.items.length ? (
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                            <thead className="border-b bg-slate-50 text-slate-500"><tr>
+                                <th className="px-5 py-3">Customer / Serial</th><th className="px-5 py-3">Total due</th><th className="px-5 py-3">Current value</th><th className="px-5 py-3">Gap</th><th className="px-5 py-3 text-right">Loan</th>
+                            </tr></thead>
+                            <tbody className="divide-y divide-slate-100">{riskRadar.items.map(item => <tr key={item.loanId} className="hover:bg-rose-50/30">
+                                <td className="px-5 py-3"><Link href={`/customers/${item.customerId}`} className="font-semibold text-slate-900 hover:text-amber-700">{item.customerName}</Link><p className="text-[11px] text-slate-500">Serial {item.serialNumber || '—'} · Interest/charges {fmtINR(item.interestDue)}</p></td>
+                                <td className="px-5 py-3 font-semibold">{fmtINR(item.totalDue)}</td><td className="px-5 py-3">{fmtINR(item.currentValuation)}</td><td className="px-5 py-3 font-bold text-rose-700">{fmtINR(item.shortfall)}</td>
+                                <td className="px-5 py-3 text-right"><Link href={`/loans/${item.loanCode || item.loanId}`} className="font-semibold text-amber-700 hover:text-amber-900">{item.loanCode} →</Link></td>
+                            </tr>)}</tbody>
+                        </table>
+                    </div>
+                ) : <div className="px-5 py-6 text-sm text-emerald-700">No loans currently exceed their collateral valuation.</div>}
+                <div className="border-t bg-slate-50 px-5 py-2 text-[11px] text-slate-500">
+                    Uses saved shop rates by purity; where a current rate is unavailable, the loan&apos;s appraisal rate is used.
+                </div>
+            </section>
+
             {/* Bottom: Recent Loans & Recent Customers */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* Recent Loans (2 Cols) */}
@@ -512,7 +546,7 @@ export default function DashboardPage() {
                                 {recentLoans.map((loan) => (
                                     <tr key={loan.id} className="hover:bg-gray-50/60 transition">
                                         <td className="px-5 py-3.5 font-semibold text-gray-900">
-                                            <Link href={`/loans/${loan.id}`} className="hover:text-amber-700 transition">
+                                            <Link href={`/loans/${loan.loanCode || loan.id}`} className="hover:text-amber-700 transition">
                                                 {loan.loanCode}
                                             </Link>
                                         </td>
@@ -533,7 +567,7 @@ export default function DashboardPage() {
                                         </td>
                                         <td className="px-5 py-3.5 text-right">
                                             <Link
-                                                href={`/loans/${loan.id}`}
+                                                href={`/loans/${loan.loanCode || loan.id}`}
                                                 className="text-xs font-semibold text-amber-700 hover:text-amber-800"
                                             >
                                                 Details →

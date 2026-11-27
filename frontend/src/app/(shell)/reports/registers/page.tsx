@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api/client';
 import { csvRow, saveCsv } from '@/lib/api/reports';
@@ -10,8 +11,9 @@ import { getActiveBook } from '@/lib/auth/session';
 type Register = { title: string; columns: string[]; total: number; rows: {rowId: string; loanId: string; cells: string[]}[] };
 const control = 'block rounded border border-slate-300 bg-white px-2 py-1.5 text-sm';
 
-export default function RegistersPage() {
-    const [id, setId] = useState('pledges');
+function RegistersContent() {
+    const searchParams = useSearchParams();
+    const [id, setId] = useState(() => searchParams.get('register') || 'pledges');
     const [start, setStart] = useState('');
     const [end, setEnd] = useState('');
     const [search, setSearch] = useState('');
@@ -66,4 +68,8 @@ export default function RegistersPage() {
                 <button disabled={page*100>=data.total} className={control} onClick={()=>setPage(page+1)}>Next</button></div>
         </>}
     </div>;
+}
+
+export default function RegistersPage() {
+    return <Suspense fallback={<div className="p-6 text-sm text-slate-500">Loading register…</div>}><RegistersContent /></Suspense>;
 }
