@@ -192,32 +192,59 @@ export class DocumentsService {
   /**
    * Generates or fetches Renewal / Top-Up Receipt PDF
    */
-  async getRenewalReceiptPdf(loanId: string, user?: AuthenticatedUser): Promise<{ buffer: Buffer; filename: string }> {
+  async getRenewalReceiptPdf(
+    loanId: string,
+    user?: AuthenticatedUser,
+    entryId?: string,
+  ): Promise<{ buffer: Buffer; filename: string }> {
     const loan = await this.getLoanFullDetails(loanId);
 
-    const latestAudit = await this.prisma.auditLog.findFirst({
+    const audits = await this.prisma.auditLog.findMany({
       where: {
         entityType: 'Loan',
         entityId: loan.id,
         action: { in: ['LOAN_RENEWED', 'LOAN_TOPPED_UP'] },
       },
       orderBy: { timestamp: 'desc' },
+      take: 25,
     });
+
+    const targetEntry = entryId
+      ? loan.ledgerEntries?.find((e: any) => e.id === entryId)
+      : undefined;
+
+    let latestAudit = audits[0];
+    if (targetEntry) {
+      const entryTime = new Date(targetEntry.createdAt).getTime();
+      const matched = audits.find(
+        (a) => Math.abs(new Date(a.timestamp).getTime() - entryTime) <= 15_000,
+      );
+      if (matched) latestAudit = matched;
+    }
 
     const auditNew = (latestAudit?.newValue ?? {}) as Record<string, any>;
     const auditOld = (latestAudit?.oldValue ?? {}) as Record<string, any>;
 
     // ledgerEntries and payments are ordered desc, so index [0] is the newest
-    const lastDisbursement = loan.ledgerEntries?.filter((e: any) => e.type === 'DISBURSEMENT')[0];
-    const lastPayment = loan.payments?.[0];
+    const lastDisbursement = targetEntry?.type === 'DISBURSEMENT'
+      ? targetEntry
+      : loan.ledgerEntries?.filter((e: any) => e.type === 'DISBURSEMENT')[0];
+    const lastPayment = targetEntry?.relatedPaymentId
+      ? loan.payments?.find((p: any) => p.id === targetEntry.relatedPaymentId)
+      : loan.payments?.[0];
 
     const inferredMode =
       auditNew.mode ??
       (lastDisbursement?.reason?.startsWith('Direct')
         ? 'DIRECT_TOPUP'
-        : 'RENEW_WITH_INTEREST_DEDUCTED');
+        : targetEntry?.reason?.includes('partial principal')
+          ? 'RENEW_PARTIAL_PRINCIPAL'
+          : targetEntry?.reason?.includes('Renewal interest payment')
+            ? 'RENEW_INTEREST_ONLY'
+            : 'RENEW_WITH_INTEREST_DEDUCTED');
 
-    const topupAmount = auditNew.topupAmount ?? (lastDisbursement ? lastDisbursement.amount : 0);
+    const topupAmount =
+      auditNew.topupAmount ?? (lastDisbursement && inferredMode !== 'RENEW_INTEREST_ONLY' && inferredMode !== 'RENEW_PARTIAL_PRINCIPAL' ? lastDisbursement.amount : 0);
     const principalPaid =
       auditNew.principalPaid ??
       (inferredMode === 'RENEW_PARTIAL_PRINCIPAL' ? (lastPayment?.principalComponent || 0) : 0);
@@ -225,8 +252,10 @@ export class DocumentsService {
       auditNew.interestDeducted ??
       (inferredMode !== 'DIRECT_TOPUP' ? (lastPayment?.interestComponent || 0) : 0);
     const netDisbursed = auditNew.netDisbursed ?? (topupAmount - interestDeducted);
+    const afterPrincipal =
+      auditNew.principalAmount ?? targetEntry?.balanceAfter ?? (loan.principalAmount || 0);
     const previousPrincipal =
-      auditOld.principalAmount ?? ((loan.principalAmount || 0) - topupAmount + principalPaid);
+      auditOld.principalAmount ?? (afterPrincipal - topupAmount + principalPaid);
 
     const renewalData = {
       mode: inferredMode,
@@ -235,7 +264,9 @@ export class DocumentsService {
       interestDeducted,
       netDisbursed,
       previousPrincipal,
-      transactionDate: latestAudit?.timestamp ?? lastDisbursement?.createdAt ?? lastPayment?.paymentDate ?? new Date(),
+      afterPrincipal,
+      transactionDate:
+        latestAudit?.timestamp ?? targetEntry?.createdAt ?? lastDisbursement?.createdAt ?? lastPayment?.paymentDate ?? new Date(),
       customerPhotoUrl: auditNew.customerPhotoUrl ?? loan.customer?.photoUrl ?? null,
       customerSignatureUrl: auditNew.customerSignatureUrl ?? loan.customer?.signatureUrl ?? null,
     };
