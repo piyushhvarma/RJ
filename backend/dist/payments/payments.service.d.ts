@@ -11,6 +11,10 @@ export declare class PaymentsService {
     outstandingPrincipal(loanId: string): Promise<number>;
     receive(dto: ReceivePaymentDto, actor: AuthenticatedUser): Promise<{
         id: string;
+        createdAt: Date;
+        loanId: string;
+        otherCharges: number;
+        notes: string | null;
         paymentCode: string;
         amount: number;
         paymentDate: Date;
@@ -18,17 +22,17 @@ export declare class PaymentsService {
         principalComponent: number;
         interestComponent: number;
         penaltyComponent: number;
-        otherCharges: number;
         cashierId: string;
         receiptNumber: string;
         transactionRef: string | null;
-        notes: string | null;
         lifecycle: import("@prisma/client").$Enums.RecordLifecycle;
-        createdAt: Date;
-        loanId: string;
     }>;
     findByLoan(loanId: string): Promise<{
         id: string;
+        createdAt: Date;
+        loanId: string;
+        otherCharges: number;
+        notes: string | null;
         paymentCode: string;
         amount: number;
         paymentDate: Date;
@@ -36,14 +40,10 @@ export declare class PaymentsService {
         principalComponent: number;
         interestComponent: number;
         penaltyComponent: number;
-        otherCharges: number;
         cashierId: string;
         receiptNumber: string;
         transactionRef: string | null;
-        notes: string | null;
         lifecycle: import("@prisma/client").$Enums.RecordLifecycle;
-        createdAt: Date;
-        loanId: string;
     }[]>;
     findAll(query?: {
         loanId?: string;
@@ -53,6 +53,10 @@ export declare class PaymentsService {
     }): Promise<{
         items: {
             id: string;
+            createdAt: Date;
+            loanId: string;
+            otherCharges: number;
+            notes: string | null;
             paymentCode: string;
             amount: number;
             paymentDate: Date;
@@ -60,14 +64,10 @@ export declare class PaymentsService {
             principalComponent: number;
             interestComponent: number;
             penaltyComponent: number;
-            otherCharges: number;
             cashierId: string;
             receiptNumber: string;
             transactionRef: string | null;
-            notes: string | null;
             lifecycle: import("@prisma/client").$Enums.RecordLifecycle;
-            createdAt: Date;
-            loanId: string;
         }[];
         total: number;
         page: number;
@@ -102,8 +102,8 @@ export declare class PaymentsService {
                     mobile: string | null;
                 };
                 id: string;
-                loanCode: string;
                 status: import("@prisma/client").$Enums.LoanStatus;
+                loanCode: string;
             };
         }[];
         total: number;
