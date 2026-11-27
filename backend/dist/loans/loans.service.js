@@ -560,6 +560,21 @@ let LoansService = class LoansService {
                     data: { signatureUrl: dto.customerSignatureUrl },
                 });
             }
+            if (dto.customerPhotoUrl) {
+                const photoDocCode = await this.ids.next('DOC', tx);
+                await tx.customerDocument.create({
+                    data: {
+                        documentCode: photoDocCode,
+                        customerId: loan.customerId,
+                        docType: 'OTHER',
+                        docNumberMasked: `CLOSURE ${loan.loanCode}`,
+                        fileUrl: dto.customerPhotoUrl,
+                        verificationStatus: 'VERIFIED',
+                        verifiedById: actor.id,
+                        verifiedAt: now,
+                    },
+                });
+            }
             await tx.packet.update({
                 where: { id: loan.packet.id },
                 data: {
@@ -577,26 +592,31 @@ let LoansService = class LoansService {
                 },
             });
             await tx.jewelleryItem.updateMany({
-                where: { loanId: id },
+                where: { loanId: loan.id },
                 data: {
                     status: 'RELEASED',
                     releasedAt: now,
                 },
             });
             const updatedLoan = await tx.loan.update({
-                where: { id },
+                where: { id: loan.id },
                 data: {
                     status: 'CLOSED',
                 },
             });
             await this.audit.log({
                 entityType: 'Loan',
-                entityId: id,
+                entityId: loan.id,
                 action: 'LOAN_CLOSED',
                 userId: actor.id,
                 roleAtTime: actor.role,
                 oldValue: { status: loan.status, packetStatus: loan.packet.status },
-                newValue: { status: 'CLOSED', packetStatus: 'RELEASED' },
+                newValue: {
+                    status: 'CLOSED',
+                    packetStatus: 'RELEASED',
+                    signatureConfirmed: Boolean(dto.customerSignatureUrl),
+                    releasePhotoCaptured: Boolean(dto.customerPhotoUrl),
+                },
                 reason: dto.notes ??
                     'Full loan settlement and gold collateral released to borrower',
                 result: 'SUCCESS',
