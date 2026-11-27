@@ -652,12 +652,14 @@ export class PdfGeneratorService {
   }
 
   /**
-   * 5. Renewal Receipt (A4) or Direct Extra Money Slip (A5 Landscape, packet-ready)
+   * 5. Loan Renewal Receipt (A5 Landscape for Interest / Part-Principal Renewal, A4 for Renewal + Top-Up)
+   *    or Direct Extra Money Slip (A5 Landscape, packet-ready)
    */
   async generateRenewalReceipt(loan: any, renewalData?: any): Promise<Buffer> {
     const isRenew = renewalData?.mode !== 'DIRECT_TOPUP';
     const isPartialPrincipalRenew = renewalData?.mode === 'RENEW_PARTIAL_PRINCIPAL';
     const isInterestOnlyRenew = renewalData?.mode === 'RENEW_INTEREST_ONLY';
+    const isPaymentRenewal = isInterestOnlyRenew || isPartialPrincipalRenew;
     const topupAmt = renewalData?.topupAmount ?? 0;
     const principalPaid = renewalData?.principalPaid ?? 0;
     const intDeducted = renewalData?.interestDeducted ?? 0;
@@ -668,6 +670,230 @@ export class PdfGeneratorService {
     const cust = loan.customer;
     const photoUrl = renewalData?.customerPhotoUrl ?? cust?.photoUrl;
     const signatureUrl = renewalData?.customerSignatureUrl ?? cust?.signatureUrl;
+
+    if (isPaymentRenewal) {
+      // FORMAT 1A: Loan Renewal Receipt (A5 Landscape, B&W minimal format for Interest-Only & Part-Principal Renewal)
+      const doc = new PDFDocument({
+        size: [595.28, 419.53],
+        margin: 0,
+      });
+      const bufferPromise = this.streamToBuffer(doc);
+
+      const pageW = 595.28;
+      const pageH = 419.53;
+      const margin = 14;
+      const x0 = margin;
+      const y0 = margin;
+      const iw = pageW - margin * 2;
+      const ih = pageH - margin * 2;
+
+      let y = y0 + 2;
+
+      // Header: RADHIKA JEWELLERS with flanking rules + dark pill LOAN RENEWAL RECEIPT
+      doc.fillColor('#000000').font('Helvetica-Bold').fontSize(17)
+        .text('RADHIKA JEWELLERS', x0, y, { width: iw, align: 'center', lineBreak: false });
+      doc.moveTo(x0 + 18, y + 10).lineTo(x0 + 170, y + 10).strokeColor('#000000').lineWidth(0.7).stroke();
+      doc.moveTo(x0 + iw - 170, y + 10).lineTo(x0 + iw - 18, y + 10).strokeColor('#000000').lineWidth(0.7).stroke();
+      y += 22;
+
+      const pillW = 210;
+      const pillX = x0 + (iw - pillW) / 2;
+      doc.roundedRect(pillX, y, pillW, 18, 4).fill('#111827');
+      doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(10.5)
+        .text('LOAN RENEWAL RECEIPT', pillX, y + 4, { width: pillW, align: 'center', lineBreak: false });
+      y += 24;
+
+      // Meta Strip
+      doc.roundedRect(x0, y, iw, 22, 4).strokeColor('#000000').lineWidth(0.6).stroke();
+      const boxLabel = loan.packet?.storageLocation?.locker || loan.packet?.storageLocation?.label || '—';
+      const renewalNo = `RNW-${loan.loanCode}`;
+      const metaText =
+        `Renewal No.: ${renewalNo}   |   Loan No.: ${loan.loanCode}   |   Renewal Date: ${formatDate(txDate)}   |   Box No.: ${boxLabel}`;
+      doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8.2)
+        .text(metaText, x0 + 8, y + 7, { width: iw - 16, align: 'center', lineBreak: false });
+      y += 29;
+
+      // Borrower Details (Left) + Customer Photo (Right)
+      const gap = 14;
+      const photoW = 132;
+      const leftW = iw - gap - photoW;
+      const bRowH = 19;
+      const bHeaderH = 16;
+      const bRows: Array<[string, string]> = [
+        ['Name', cust?.fullName || '—'],
+        ['Village', cust?.city || '—'],
+        ['Phone No.', cust?.mobile || '—'],
+      ];
+      const borrowerH = bHeaderH + bRows.length * bRowH;
+
+      doc.roundedRect(x0, y, leftW, borrowerH, 4).strokeColor('#000000').lineWidth(0.6).stroke();
+      doc.rect(x0, y, 130, bHeaderH).fillAndStroke('#e5e7eb', '#000000');
+      doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8.5)
+        .text('BORROWER DETAILS', x0 + 8, y + 4, { lineBreak: false });
+
+      bRows.forEach(([label, val], idx) => {
+        const ry = y + bHeaderH + idx * bRowH;
+        if (idx > 0) {
+          doc.moveTo(x0, ry).lineTo(x0 + leftW, ry).strokeColor('#d1d5db').lineWidth(0.4).stroke();
+        }
+        doc.fillColor('#000000').font('Helvetica').fontSize(8.5)
+          .text(label, x0 + 10, ry + 5, { width: 78, lineBreak: false });
+        doc.text(':', x0 + 92, ry + 5, { lineBreak: false });
+        doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#000000')
+          .text(val, x0 + 102, ry + 5, { width: leftW - 110, ellipsis: true, lineBreak: false });
+      });
+
+      const divX = x0 + leftW + gap / 2;
+      doc.moveTo(divX, y + 2).lineTo(divX, y + borrowerH - 2).strokeColor('#4b5563').lineWidth(0.6).stroke();
+
+      const photoX = x0 + leftW + gap;
+      doc.roundedRect(photoX, y, photoW, borrowerH, 4).strokeColor('#000000').lineWidth(0.6).stroke();
+      const photoDrawn = this.drawDataUriImage(doc, photoUrl, photoX + 4, y + 4, photoW - 8, borrowerH - 8);
+      if (!photoDrawn) {
+        doc.font('Helvetica').fontSize(8).fillColor('#374151')
+          .text('Customer\nPhoto', photoX, y + borrowerH / 2 - 10, { width: photoW, align: 'center' });
+      }
+
+      y += borrowerH + 9;
+
+      // Renewal Details Section
+      const rHeaderH = 16;
+      const typeRowH = 23;
+      const tRowH = 19;
+      const tableRowsCount = 5; // header + 4 rows
+      const tableH = tableRowsCount * tRowH;
+      const renewalBoxH = rHeaderH + typeRowH + tableH + 8;
+
+      doc.roundedRect(x0, y, iw, renewalBoxH, 4).strokeColor('#000000').lineWidth(0.6).stroke();
+      doc.rect(x0, y, 130, rHeaderH).fillAndStroke('#e5e7eb', '#000000');
+      doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8.5)
+        .text('RENEWAL DETAILS', x0 + 8, y + 4, { lineBreak: false });
+
+      // Renewal Type row with vector checkboxes
+      const typeY = y + rHeaderH + 4;
+      doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8.5)
+        .text('Renewal Type', x0 + 10, typeY + 3, { lineBreak: false });
+      doc.text(':', x0 + 82, typeY + 3, { lineBreak: false });
+
+      const drawCheckbox = (cx: number, cy: number, checked: boolean) => {
+        doc.roundedRect(cx, cy, 12, 12, 2).strokeColor('#000000').lineWidth(0.8).stroke();
+        if (checked) {
+          doc.moveTo(cx + 2.5, cy + 6.2)
+            .lineTo(cx + 5, cy + 9)
+            .lineTo(cx + 9.5, cy + 3)
+            .strokeColor('#000000')
+            .lineWidth(1.4)
+            .stroke();
+        }
+      };
+
+      const cb1X = x0 + 96;
+      drawCheckbox(cb1X, typeY + 1, isInterestOnlyRenew);
+      doc.fillColor('#000000').font(isInterestOnlyRenew ? 'Helvetica-Bold' : 'Helvetica').fontSize(8.3)
+        .text('Interest Paid (Tenure Extended)', cb1X + 17, typeY + 3, { lineBreak: false });
+
+      const cb2X = x0 + 305;
+      drawCheckbox(cb2X, typeY + 1, isPartialPrincipalRenew);
+      doc.fillColor('#000000').font(isPartialPrincipalRenew ? 'Helvetica-Bold' : 'Helvetica').fontSize(8.3)
+        .text('Part Principal Paid + Interest Paid', cb2X + 17, typeY + 3, { lineBreak: false });
+
+      // Particulars Table
+      const tblX = x0 + 8;
+      const tblY = y + rHeaderH + typeRowH;
+      const tblW = iw - 16;
+      const cWidths = [tblW * 0.27, tblW * 0.22, tblW * 0.27, tblW * 0.24];
+
+      doc.rect(tblX, tblY, tblW, tableH).strokeColor('#000000').lineWidth(0.6).stroke();
+      doc.rect(tblX, tblY, tblW, tRowH).fillAndStroke('#e5e7eb', '#000000');
+
+      const headers = ['Particulars', 'Previous', 'Payment (This Renewal)', 'After Renewal'];
+      let cx = tblX;
+      headers.forEach((h, i) => {
+        if (i > 0) {
+          // Draw vertical divider down to row 3 (before merged New Maturity Date row)
+          doc.moveTo(cx, tblY).lineTo(cx, tblY + tRowH * 4).strokeColor('#4b5563').lineWidth(0.5).stroke();
+        }
+        doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8.3)
+          .text(h, cx + 6, tblY + 5, {
+            width: cWidths[i] - 12,
+            align: i === 0 ? 'left' : 'center',
+            lineBreak: false,
+          });
+        cx += cWidths[i];
+      });
+
+      const principalPayText = principalPaid > 0 ? `Rs. ${principalPaid.toLocaleString('en-IN')}` : '—';
+      const totalPaidText = `Rs. ${(principalPaid + intDeducted).toLocaleString('en-IN')}`;
+      const bodyRows: Array<[string, string, string, string, boolean]> = [
+        ['Principal Amount', `Rs. ${prevPrincipal.toLocaleString('en-IN')}`, principalPayText, `Rs. ${newPrincipal.toLocaleString('en-IN')}`, false],
+        ['Interest Amount', '—', `Rs. ${intDeducted.toLocaleString('en-IN')}`, '—', false],
+        ['Total Paid', '—', totalPaidText, '—', true],
+      ];
+
+      bodyRows.forEach(([col0, col1, col2, col3, isBold], rIdx) => {
+        const ry = tblY + tRowH * (rIdx + 1);
+        doc.moveTo(tblX, ry).lineTo(tblX + tblW, ry).strokeColor('#9ca3af').lineWidth(0.5).stroke();
+        const vals = [col0, col1, col2, col3];
+        let colX = tblX;
+        vals.forEach((v, cIdx) => {
+          doc.fillColor('#000000')
+            .font(isBold && (cIdx === 0 || cIdx === 2) ? 'Helvetica-Bold' : 'Helvetica')
+            .fontSize(8.3)
+            .text(v, colX + 6, ry + 5, {
+              width: cWidths[cIdx] - 12,
+              align: cIdx === 0 ? 'left' : 'center',
+              lineBreak: false,
+            });
+          colX += cWidths[cIdx];
+        });
+      });
+
+      // Row 4: New Maturity Date (merged across cols 1-3)
+      const matY = tblY + tRowH * 4;
+      doc.moveTo(tblX, matY).lineTo(tblX + tblW, matY).strokeColor('#4b5563').lineWidth(0.6).stroke();
+      doc.moveTo(tblX + cWidths[0], matY).lineTo(tblX + cWidths[0], matY + tRowH).strokeColor('#4b5563').lineWidth(0.6).stroke();
+      doc.rect(tblX + cWidths[0], matY, tblW - cWidths[0], tRowH).fill('#f3f4f6');
+      doc.rect(tblX, matY, tblW, tRowH).strokeColor('#000000').lineWidth(0.6).stroke();
+      doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8.3)
+        .text('New Maturity Date', tblX + 6, matY + 5, { width: cWidths[0] - 12, align: 'left', lineBreak: false });
+      doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8.8)
+        .text(formatDate(loan.maturityDate), tblX + cWidths[0] + 6, matY + 5, {
+          width: tblW - cWidths[0] - 12,
+          align: 'center',
+          lineBreak: false,
+        });
+
+      // Bottom Signature Box
+      const sigBoxH = 64;
+      const sigY = y0 + ih - sigBoxH;
+      doc.roundedRect(x0, sigY, iw, sigBoxH, 4).strokeColor('#000000').lineWidth(0.6).stroke();
+      const halfW = iw / 2;
+      doc.moveTo(x0 + halfW, sigY + 6).lineTo(x0 + halfW, sigY + sigBoxH - 6)
+        .strokeColor('#4b5563').lineWidth(0.6).stroke();
+
+      this.drawDataUriImage(doc, signatureUrl, x0 + halfW / 2 - 65, sigY + 4, 130, 32);
+
+      doc.moveTo(x0 + 36, sigY + 40).lineTo(x0 + halfW - 36, sigY + 40)
+        .strokeColor('#000000').lineWidth(0.6).stroke();
+      doc.fillColor('#000000').font('Helvetica').fontSize(8.5)
+        .text('Borrower Signature / Thumb Impression', x0, sigY + 45, {
+          width: halfW,
+          align: 'center',
+          lineBreak: false,
+        });
+
+      doc.moveTo(x0 + halfW + 36, sigY + 40).lineTo(x0 + iw - 36, sigY + 40)
+        .strokeColor('#000000').lineWidth(0.6).stroke();
+      doc.fillColor('#000000').font('Helvetica').fontSize(8.5)
+        .text('Authorized Signatory', x0 + halfW, sigY + 45, {
+          width: halfW,
+          align: 'center',
+          lineBreak: false,
+        });
+
+      doc.end();
+      return bufferPromise;
+    }
 
     if (!isRenew) {
       // FORMAT 2: Direct Extra Money / Principal Revision Slip (A5 Landscape for Custody Packet)
@@ -866,7 +1092,6 @@ export class PdfGeneratorService {
     doc.rect(40, y, 532, 65).strokeColor('#e2e8f0').lineWidth(1).stroke();
 
     const colWidth = 532 / 4;
-    const isPaymentRenewal = isInterestOnlyRenew || isPartialPrincipalRenew;
     const totalPaidByBorrower = intDeducted + principalPaid;
 
     // Col 1: Previous Principal
