@@ -190,3 +190,44 @@
     background: rgba(217, 119, 6, 0.55);
   }
 }
+
+/* The counter desk is intentionally denser than ordinary pages, but its
+   working text and controls must remain comfortably readable at shop distance. */
+.loan-desk {
+  font-size: 15px;
+}
+
+.loan-desk input,
+.loan-desk select,
+.loan-desk button {
+  font-size: 14px;
+}
+
+.loan-desk label,
+.loan-desk table {
+  font-size: 14px;
+}
+
+.loan-summary-card input,
+.loan-summary-card select,
+.loan-desk .customer-directory-search {
+  min-height: 42px;
+}
+
+.collateral-grid input,
+.collateral-grid select {
+  min-height: 34px;
+}
+
+.loan-desk .text-xs {
+  font-size: 14px;
+}
+
+.loan-desk .text-\[11px\] {
+  font-size: 12px;
+}
+
+.loan-desk .text-\[10px\],
+.loan-desk .text-\[9px\] {
+  font-size: 11px;
+}

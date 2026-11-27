@@ -4,6 +4,7 @@ import type { Loan, LoanStatus } from "./types";
 export interface LoanListItem {
   id: string;
   loanCode: string;
+  legacyPledgeNo: string | null;
   status: LoanStatus;
   principalAmount: number | null;
   interestRate: number | null;
@@ -198,6 +199,7 @@ export interface CounterOriginationDto {
   customerGuardianName?: string;
   customerCity?: string;
   legacyPledgeNo?: string;
+  serialOverridePin?: string;
   customerPhotoUrl?: string;
   customerSignatureUrl?: string;
   principalAmount: number;
@@ -218,6 +220,8 @@ export interface CounterOriginationResponse {
   loanId: string;
   loanCode: string;
   legacyPledgeNo?: string | null;
+  customerId: string;
+  customerName: string;
   packetCode: string;
   storageLocation: string;
   principalAmount: number;
@@ -234,6 +238,27 @@ export async function counterOriginateLoan(
   return apiFetch<CounterOriginationResponse>("/loans/counter-origination", {
     method: "POST",
     body: JSON.stringify(data),
+  });
+}
+
+export function getNextLoanSerial(): Promise<{ serial: string }> {
+  return apiFetch<{ serial: string }>("/loans/next-serial");
+}
+
+export function verifyLoanSerialPin(pin: string): Promise<{ verified: boolean }> {
+  return apiFetch<{ verified: boolean }>("/loans/serial-override/verify", {
+    method: "POST",
+    body: JSON.stringify({ pin }),
+  });
+}
+
+export function updateLoanBox(
+  id: string,
+  boxLabel: string,
+): Promise<{ success: boolean; box: string }> {
+  return apiFetch<{ success: boolean; box: string }>(`/loans/${id}/box`, {
+    method: "POST",
+    body: JSON.stringify({ boxLabel }),
   });
 }
 

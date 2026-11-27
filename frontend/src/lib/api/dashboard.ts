@@ -62,6 +62,23 @@ export interface DashboardSummary {
     pledged: CollateralBucket;
     released: CollateralBucket;
   };
+  riskRadar: {
+    count: number;
+    totalShortfall: number;
+    rateUpdatedAt: string | null;
+    items: Array<{
+      loanId: string;
+      loanCode: string;
+      serialNumber: string | null;
+      customerId: string;
+      customerName: string;
+      principalOutstanding: number;
+      interestDue: number;
+      totalDue: number;
+      currentValuation: number;
+      shortfall: number;
+    }>;
+  };
   recentLoans: RecentLoanItem[];
   recentCustomers: RecentCustomerItem[];
 }
