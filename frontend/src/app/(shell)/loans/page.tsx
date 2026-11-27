@@ -6,6 +6,7 @@ import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { getLoans, type ListLoansParams } from '@/lib/api/loans';
 import { LoanStatusBadge } from '@/components/shared/StatusBadge';
+import { formatExactLoanDuration } from '@/lib/utils';
 import {
     Coins,
     Search,
@@ -30,8 +31,8 @@ import { format } from 'date-fns';
 const STATUS_FILTERS = [
     { label: 'All Loans', value: 'ALL', hinglish: 'Sabhi' },
     { label: 'Active', value: 'ACTIVE', hinglish: 'Chalu' },
-    { label: 'Overdue', value: 'OVERDUE', hinglish: 'Muddat Paar' },
-    { label: 'Closed', value: 'CLOSED', hinglish: 'Chukta' },
+    { label: 'Overdue', value: 'OVERDUE' },
+    { label: 'Closed', value: 'CLOSED' },
     { label: 'Draft', value: 'DRAFT', hinglish: 'Kacha' },
     { label: 'Hold', value: 'HOLD', hinglish: 'Roka Hua' },
 ];
@@ -127,17 +128,17 @@ function LoansContent() {
     const getHeaderTitle = () => {
         switch (statusFilter) {
             case 'ACTIVE':
-                return { title: 'Active Loans', sub: 'Chalu Rinn • Currently open & active gold loans' };
+                return { title: 'Active Loans', sub: 'Currently open & active gold loans' };
             case 'OVERDUE':
-                return { title: 'Overdue Loans', sub: 'Muddat Paar Rinn • Loans past maturity date requiring follow-up or renewal' };
+                return { title: 'Overdue Loans', sub: 'Loans past maturity date requiring follow-up or renewal' };
             case 'CLOSED':
-                return { title: 'Closed Loans', sub: 'Chukta Rinn • Settled, redeemed, and closed historical gold loans' };
+                return { title: 'Closed Loans', sub: 'Settled, redeemed, and closed historical gold loans' };
             case 'HOLD':
-                return { title: 'Loans on Hold', sub: 'Roke Gaye Rinn • Flagged or disputed loan records' };
+                return { title: 'Loans on Hold', sub: 'Flagged or disputed loan records' };
             case 'DRAFT':
-                return { title: 'Draft Loans', sub: 'Kacha Draft • Incomplete origination workflows' };
+                return { title: 'Draft Loans', sub: 'Incomplete origination workflows' };
             default:
-                return { title: 'Loans Portfolio', sub: 'Kul Rinn Bahi • Complete ledger of active, overdue, and historical loans' };
+                return { title: 'Loans Portfolio', sub: 'Complete ledger of active, overdue, and historical loans' };
         }
     };
 
@@ -241,12 +242,12 @@ function LoansContent() {
                     <table className="w-full text-left text-xs">
                         <thead className="bg-gray-50/80 text-gray-500 font-semibold border-b border-gray-100 uppercase tracking-wider text-[11px]">
                             <tr>
-                                <th className="px-5 py-3.5">Loan Reference <span className="text-[10px] text-gray-400 font-normal lowercase">(khata)</span></th>
-                                <th className="px-5 py-3.5">Borrower <span className="text-[10px] text-gray-400 font-normal lowercase">(grahak)</span></th>
-                                <th className="px-5 py-3.5 text-right">Principal <span className="text-[10px] text-gray-400 font-normal lowercase">(mool)</span></th>
-                                <th className="px-5 py-3.5">Collateral <span className="text-[10px] text-gray-400 font-normal lowercase">(girvi gehne)</span></th>
-                                <th className="px-5 py-3.5">Status <span className="text-[10px] text-gray-400 font-normal lowercase">(sthiti)</span></th>
-                                <th className="px-5 py-3.5">Sanction Date <span className="text-[10px] text-gray-400 font-normal lowercase">(tareekh)</span></th>
+                                <th className="px-5 py-3.5">Loan Reference</th>
+                                <th className="px-5 py-3.5">Borrower</th>
+                                <th className="px-5 py-3.5 text-right">Principal</th>
+                                <th className="px-5 py-3.5">Collateral</th>
+                                <th className="px-5 py-3.5">Status</th>
+                                <th className="px-5 py-3.5">Sanction Date</th>
                                 <th className="px-5 py-3.5 text-right">Action</th>
                             </tr>
                         </thead>
@@ -269,14 +270,14 @@ function LoansContent() {
                                         {/* Loan Reference */}
                                         <td className="px-5 py-3.5">
                                             <Link
-                                                href={`/loans/${loan.id}`}
+                                                href={`/loans/${loan.loanCode || loan.id}`}
                                                 className="font-bold text-gray-900 group-hover:text-amber-700 transition flex items-center gap-1.5 font-mono text-xs"
                                             >
                                                 <Coins className="w-3.5 h-3.5 text-amber-500" />
                                                 {loan.loanCode}
                                             </Link>
                                             <span className="text-[10px] text-gray-400 block mt-0.5">
-                                                Created {format(new Date(loan.createdAt), 'dd MMM yyyy')}
+                                                Serial {loan.legacyPledgeNo || '—'} · Created {format(new Date(loan.createdAt), 'dd MMM yyyy')}
                                             </span>
                                         </td>
 
@@ -329,15 +330,20 @@ function LoansContent() {
 
                                         {/* Sanction Date */}
                                         <td className="px-5 py-3.5 text-gray-500">
-                                            {loan.sanctionedDate
-                                                ? format(new Date(loan.sanctionedDate), 'dd MMM yyyy')
-                                                : format(new Date(loan.createdAt), 'dd MMM yyyy')}
+                                            <span>
+                                                {loan.sanctionedDate
+                                                    ? format(new Date(loan.sanctionedDate), 'dd MMM yyyy')
+                                                    : format(new Date(loan.createdAt), 'dd MMM yyyy')}
+                                            </span>
+                                            <span className="block text-[11px] font-semibold text-amber-800 mt-0.5">
+                                                {formatExactLoanDuration(loan.sanctionedDate || loan.createdAt)}
+                                            </span>
                                         </td>
 
                                         {/* Actions */}
                                         <td className="px-5 py-3.5 text-right">
                                             <Link
-                                                href={`/loans/${loan.id}`}
+                                                href={`/loans/${loan.loanCode || loan.id}`}
                                                 className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 hover:text-amber-800 bg-amber-50 group-hover:bg-amber-100/80 px-2.5 py-1 rounded-lg transition"
                                             >
                                                 Details <ArrowUpRight className="w-3 h-3" />

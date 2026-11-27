@@ -1,6 +1,7 @@
 'use client';
 
-import { use, useState } from 'react';
+import { use, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getLoan } from '@/lib/api/loans';
 import { addJewelleryPhoto } from '@/lib/api/jewellery';
@@ -36,6 +37,7 @@ function fmt(n?: number | null) {
 
 export default function LoanProfilePage({ params }: { params: Promise<{ id: string }> }) {
     const { id } = use(params);
+    const router = useRouter();
     const qc = useQueryClient();
     const [activeItemForPhoto, setActiveItemForPhoto] = useState<{ id: string; code: string } | null>(null);
     const [enlargedPhoto, setEnlargedPhoto] = useState<{ url: string; title: string; angle?: string } | null>(null);
@@ -48,10 +50,16 @@ export default function LoanProfilePage({ params }: { params: Promise<{ id: stri
     });
 
     const { data: quote } = useQuery({
-        queryKey: ['settlement-quote', id],
-        queryFn: () => getSettlementQuote(id),
+        queryKey: ['settlement-quote', loan?.id],
+        queryFn: () => getSettlementQuote(loan!.id),
         enabled: !!loan && loan.status !== 'DRAFT',
     });
+
+    useEffect(() => {
+        if (loan?.loanCode && id !== loan.loanCode) {
+            router.replace(`/loans/${loan.loanCode}`);
+        }
+    }, [loan?.loanCode, id, router]);
 
     if (isLoading) {
         return (
@@ -121,7 +129,7 @@ export default function LoanProfilePage({ params }: { params: Promise<{ id: stri
                             target="_blank"
                             rel="noopener noreferrer"
                             className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs sm:text-sm font-semibold text-amber-900 hover:bg-amber-100 transition-colors inline-flex items-center gap-1.5"
-                            title="Print Pledge Agreement (Girvi Pawn Ticket)"
+                            title="Print Pledge Agreement (Pawn Ticket)"
                         >
                             <Printer className="w-4 h-4 text-amber-700" />
                             <span>Print Agreement</span>
@@ -141,7 +149,7 @@ export default function LoanProfilePage({ params }: { params: Promise<{ id: stri
                         <RoleGate roles={['OWNER', 'MANAGER']}>
                             {(loan.status === 'DRAFT' || loan.status === 'APPROVED') && (
                                 <Link
-                                    href={`/loans/${loan.id}/disburse`}
+                                    href={`/loans/${loan.loanCode || loan.id}/disburse`}
                                     className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700 transition-colors"
                                 >
                                     Disburse Loan
@@ -149,7 +157,7 @@ export default function LoanProfilePage({ params }: { params: Promise<{ id: stri
                             )}
                             {loan.status === 'ACTIVE' && (
                                 <Link
-                                    href={`/closures/${loan.id}`}
+                                    href={`/closures/${loan.loanCode || loan.id}`}
                                     className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 transition-colors"
                                 >
                                     Close Loan
@@ -208,7 +216,7 @@ export default function LoanProfilePage({ params }: { params: Promise<{ id: stri
 
                         <div className="flex items-center gap-2">
                             <Link
-                                href={`/payments/new?loanId=${loan.id}`}
+                                href={`/payments/new?loanId=${loan.loanCode || loan.id}`}
                                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 shadow-xs transition-colors"
                             >
                                 <CreditCard className="w-3.5 h-3.5" />
@@ -216,7 +224,7 @@ export default function LoanProfilePage({ params }: { params: Promise<{ id: stri
                             </Link>
                             {loan.status === 'ACTIVE' && (
                                 <Link
-                                    href={`/closures/${loan.id}`}
+                                    href={`/closures/${loan.loanCode || loan.id}`}
                                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-600 text-amber-800 text-xs font-semibold hover:bg-amber-100/60 transition-colors"
                                 >
                                     Settle & Close
@@ -300,312 +308,130 @@ export default function LoanProfilePage({ params }: { params: Promise<{ id: stri
                 </div>
             )}
 
-            <details id="loan-records" className="rounded-xl border border-slate-200 bg-white open:pb-5">
-                <summary className="cursor-pointer list-none px-5 py-4 text-sm font-semibold text-slate-800 hover:bg-slate-50">
-                    More records: appraisal, packet, paperwork and complete payment history
+            <details id="loan-records" className="rounded-2xl border border-slate-200 bg-white shadow-xs open:pb-5">
+                <summary className="cursor-pointer list-none px-5 py-3.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 rounded-2xl">
+                    Photos, paperwork, packet &amp; full payment history
                 </summary>
-                <div className="space-y-6 px-5">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {/* Jewellery */}
-                <div className="bg-white rounded-xl border border-gray-200 p-6">
-                    <div className="flex items-center justify-between mb-4">
-                        <h2 className="text-base font-semibold text-gray-900 flex items-center gap-2">
-                            <Gem className="w-4 h-4" /> Collateral
-                        </h2>
-                        <RoleGate roles={['OWNER', 'MANAGER', 'APPRAISER']}>
-                            <Link
-                                href={`/jewellery/new?loanId=${loan.id}`}
-                                className="text-sm font-medium text-amber-600 hover:text-amber-700"
-                            >
-                                + Add Item
-                            </Link>
-                        </RoleGate>
-                    </div>
-                    {!loan.jewelleryItems?.length ? (
-                        <p className="text-sm text-gray-400">No jewellery items added yet.</p>
-                    ) : (
-                        <div className="space-y-3">
-                            {loan.jewelleryItems.map(item => (
-                                <div key={item.id} className="rounded-xl border border-gray-200 bg-gray-50/50 p-4 space-y-3">
-                                    <div className="flex items-start justify-between">
-                                        <div>
-                                            <div className="flex items-center gap-2">
-                                                <p className="text-sm font-bold text-gray-900">{item.itemCode}</p>
-                                                <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800">
-                                                    {item.category}
-                                                </span>
-                                            </div>
-                                            <p className="text-xs text-gray-500 mt-0.5">{item.description}</p>
-                                        </div>
-                                        <div className="text-right">
-                                            <p className="text-sm font-bold text-gray-900">{fmt(item.valuation)}</p>
-                                            <p className="text-xs text-gray-500">{item.netWeight}g · {item.purityKarat}</p>
-                                        </div>
-                                    </div>
-
-                                    {/* Item Photo Gallery & Add Photo Trigger */}
-                                    <div className="pt-2 border-t border-gray-100 flex flex-wrap items-center gap-2">
-                                        {item.photos && item.photos.length > 0 ? (
-                                            item.photos.map((photo) => (
-                                                <div
-                                                    key={photo.id}
-                                                    onClick={() => setEnlargedPhoto({
-                                                        url: photo.fileUrl,
-                                                        title: `${item.itemCode} (${item.category})`,
-                                                        angle: photo.angle
-                                                    })}
-                                                    className="group relative w-14 h-14 rounded-lg overflow-hidden border border-gray-200 bg-black cursor-pointer shadow-xs hover:border-amber-400 transition-all flex items-center justify-center flex-shrink-0"
-                                                >
-                                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                                    <img
-                                                        src={photo.fileUrl}
-                                                        alt={photo.angle}
-                                                        className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                                                    />
-                                                    <span className="absolute bottom-0 inset-x-0 bg-black/70 text-white text-[8px] text-center font-medium capitalize truncate py-0.5">
-                                                        {photo.angle}
-                                                    </span>
-                                                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity">
-                                                        <Maximize2 className="w-3 h-3" />
-                                                    </div>
-                                                </div>
-                                            ))
-                                        ) : (
-                                            <span className="text-xs text-gray-400 italic">No item photos attached</span>
-                                        )}
-
-                                        <RoleGate roles={['OWNER', 'MANAGER', 'APPRAISER', 'STAFF']}>
-                                            <button
-                                                type="button"
-                                                onClick={() => setActiveItemForPhoto({ id: item.id, code: item.itemCode })}
-                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-dashed border-amber-300 hover:border-amber-500 bg-amber-50/60 hover:bg-amber-100 text-amber-700 text-xs font-bold transition-colors ml-auto"
-                                            >
-                                                <Camera className="w-3.5 h-3.5" />
-                                                + Add Photo
-                                            </button>
-                                        </RoleGate>
-                                    </div>
-                                </div>
-                            ))}
-                            <div className="text-right text-xs font-semibold text-gray-600 pt-1">
-                                Total weight: {loan.jewelleryItems.reduce((s, i) => s + i.netWeight, 0).toFixed(2)}g net ·{' '}
-                                Total value: {fmt(loan.jewelleryItems.reduce((s, i) => s + i.valuation, 0))}
-                            </div>
-                        </div>
-                    )}
-                </div>
-
-                {/* Appraisal + Packet */}
-                <div className="space-y-4">
-                    <div className="bg-white rounded-xl border border-gray-200 p-6">
-                        <h2 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
-                            <FileText className="w-4 h-4" /> Appraisal
-                        </h2>
-                        {!latestAppraisal ? (
-                            <div className="flex items-center justify-between">
-                                <p className="text-sm text-gray-400">No appraisal yet.</p>
-                                <RoleGate roles={['OWNER', 'MANAGER', 'APPRAISER']}>
-                                    <Link
-                                        href={`/jewellery/appraisals/new?loanId=${loan.id}`}
-                                        className="text-sm font-medium text-amber-600 hover:text-amber-700"
-                                    >
-                                        Create Appraisal
-                                    </Link>
-                                </RoleGate>
-                            </div>
-                        ) : (
-                            <div className="space-y-2">
-                                <div className="flex items-center justify-between">
-                                    <AppraisalStatusBadge status={latestAppraisal.status} />
-                                    <p className="text-xs text-gray-500">{format(new Date(latestAppraisal.createdAt), 'd MMM yyyy')}</p>
-                                </div>
-                                {latestAppraisal.goldRateValue && (
-                                    <p className="text-sm text-gray-600">
-                                        Gold rate: ₹{latestAppraisal.goldRateValue.toLocaleString('en-IN')}/g ({latestAppraisal.goldRateSource})
-                                    </p>
-                                )}
-                                <RoleGate roles={['OWNER', 'MANAGER', 'APPRAISER']}>
-                                    <div className="flex gap-2 pt-2">
-                                        {latestAppraisal.status === 'DRAFT' && (
-                                            <Link
-                                                href={`/jewellery/appraisals/${latestAppraisal.id}/confirm`}
-                                                className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 transition-colors"
-                                            >
-                                                Confirm Appraisal
-                                            </Link>
-                                        )}
-                                        <RoleGate roles={['OWNER', 'MANAGER']}>
-                                            {latestAppraisal.status === 'APPRAISER_CONFIRMED' && (
-                                                <Link
-                                                    href={`/jewellery/appraisals/${latestAppraisal.id}/approve`}
-                                                    className="rounded-lg bg-green-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-700 transition-colors"
-                                                >
-                                                    Approve & Lock
-                                                </Link>
-                                            )}
-                                        </RoleGate>
-                                    </div>
-                                </RoleGate>
-                            </div>
-                        )}
-                    </div>
-
-                    <div className="bg-white rounded-xl border border-gray-200 p-6">
-                        <h2 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
-                            <Package className="w-4 h-4" /> Packet
-                        </h2>
-                        {!loan.packet ? (
-                            <div className="flex items-center justify-between">
-                                <p className="text-sm text-gray-400">No packet created yet.</p>
-                                <RoleGate roles={['OWNER', 'MANAGER', 'STAFF']}>
-                                    <Link
-                                        href={`/packets/new?loanId=${loan.id}`}
-                                        className="text-sm font-medium text-amber-600 hover:text-amber-700"
-                                    >
-                                        Create Packet
-                                    </Link>
-                                </RoleGate>
-                            </div>
-                        ) : (
-                            <div className="space-y-2">
-                                <div className="flex items-center justify-between">
-                                    <p className="text-sm font-semibold text-gray-900">{loan.packet.packetCode}</p>
-                                    <PacketStatusBadge status={loan.packet.status} />
-                                </div>
-                                {loan.packet.storageLocation && (
-                                    <p className="text-sm text-gray-600">📍 {loan.packet.storageLocation.label}</p>
-                                )}
-                                <Link
-                                    href={`/packets/${loan.packet.id}`}
-                                    className="text-sm text-amber-600 hover:text-amber-700"
-                                >
-                                    View packet details →
-                                </Link>
-                            </div>
-                        )}
-                    </div>
-                </div>
-            </div>
-
-            {/* Paperwork & Legal Documents */}
-            <div className="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h2 className="text-base font-semibold text-gray-900 flex items-center gap-2">
-                            <FileCheck2 className="w-5 h-5 text-amber-600" /> Paperwork & Physical Documents
-                        </h2>
-                        <p className="text-xs text-gray-500 mt-0.5">
-                            Jewellery annexures and printable receipts for the firm records
-                        </p>
-                    </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {/* Pledge Agreement Card */}
-                    <div className="rounded-xl border border-amber-200/80 bg-amber-50/30 p-4 flex flex-col justify-between space-y-3">
-                        <div>
-                            <div className="flex items-center justify-between">
-                                <span className="text-xs font-bold uppercase tracking-wider text-amber-900">Pawn Ticket / Girvi Pawti</span>
-                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800">
-                                    Official Agreement
-                                </span>
-                            </div>
-                            <h3 className="text-sm font-bold text-gray-900 mt-1">Pledge Agreement PDF</h3>
-                            <p className="text-xs text-gray-500 mt-0.5">
-                                Statutory gold pledge contract with interest terms, borrower declaration, and dual signatures.
-                            </p>
-                        </div>
-                        <div className="pt-2 border-t border-amber-100/80 flex items-center gap-2">
+                <div className="space-y-4 px-5 pt-2">
+                    {/* Quick Paperwork, Appraisal & Packet Strip */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3">
+                        <div className="flex flex-wrap items-center gap-2">
                             <a
                                 href={getPledgeAgreementPdfUrl(loan.id)}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-xs transition-colors"
+                                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-700"
                             >
-                                <Printer className="w-3.5 h-3.5" />
-                                Print Agreement
-                            </a>
-                            <a
-                                href={getPledgeAgreementPdfUrl(loan.id)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-700 text-xs font-medium transition-colors"
-                            >
-                                <ExternalLink className="w-3 h-3 text-gray-500" />
-                                View
-                            </a>
-                        </div>
-                    </div>
-
-                    {/* Jewellery Annexure Card */}
-                    <div className="rounded-xl border border-gray-200 bg-gray-50/50 p-4 flex flex-col justify-between space-y-3">
-                        <div>
-                            <div className="flex items-center justify-between">
-                                <span className="text-xs font-bold uppercase tracking-wider text-gray-700">Schedule A</span>
-                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-gray-200 text-gray-800">
-                                    Collateral List
-                                </span>
-                            </div>
-                            <h3 className="text-sm font-bold text-gray-900 mt-1">Jewellery Annexure PDF</h3>
-                            <p className="text-xs text-gray-500 mt-0.5">
-                                Detailed ornament list with gross/net weights, purity karat, hallmark stamps, and photos.
-                            </p>
-                        </div>
-                        <div className="pt-2 border-t border-gray-200/80 flex items-center gap-2">
-                            <a
-                                href={getJewelleryAnnexurePdfUrl(loan.id)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-900 text-white text-xs font-semibold shadow-xs transition-colors"
-                            >
-                                <Printer className="w-3.5 h-3.5" />
-                                Print Schedule
+                                <Printer className="w-3.5 h-3.5" /> Pledge Agreement PDF
                             </a>
                             <a
                                 href={getJewelleryAnnexurePdfUrl(loan.id)}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-200 hover:bg-white text-gray-700 text-xs font-medium transition-colors"
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
                             >
-                                <ExternalLink className="w-3 h-3 text-gray-500" />
-                                View
+                                <FileCheck2 className="w-3.5 h-3.5 text-slate-500" /> Jewellery Annexure PDF
                             </a>
-                        </div>
-                    </div>
-
-                    {/* Closure / Release Voucher Card (if closed) */}
-                    {loan.status === 'CLOSED' && (
-                        <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 flex flex-col justify-between space-y-3">
-                            <div>
-                                <div className="flex items-center justify-between">
-                                    <span className="text-xs font-bold uppercase tracking-wider text-emerald-900">Gold Release</span>
-                                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                                        Settlement
-                                    </span>
-                                </div>
-                                <h3 className="text-sm font-bold text-emerald-950 mt-1">Closure Voucher PDF</h3>
-                                <p className="text-xs text-emerald-700 mt-0.5">
-                                    Permanent release receipt acknowledging physical packet handover and zero outstanding.
-                                </p>
-                            </div>
-                            <div className="pt-2 border-t border-emerald-100 flex items-center gap-2">
+                            {loan.status === 'CLOSED' && (
                                 <a
                                     href={getClosureReceiptPdfUrl(loan.id)}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-xs transition-colors"
+                                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-800"
                                 >
-                                    <Printer className="w-3.5 h-3.5" />
-                                    Print Release Voucher
+                                    <Printer className="w-3.5 h-3.5" /> Closure Voucher PDF
                                 </a>
-                            </div>
+                            )}
                         </div>
-                    )}
-                </div>
-            </div>
 
-            {/* Payments */}
-            <div className="bg-white rounded-xl border border-gray-200 p-6">
+                        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                            {latestAppraisal && (
+                                <span className="inline-flex items-center gap-1.5">
+                                    <AppraisalStatusBadge status={latestAppraisal.status} />
+                                    {latestAppraisal.goldRateValue ? (
+                                        <span className="font-mono text-slate-500">₹{latestAppraisal.goldRateValue.toLocaleString('en-IN')}/g</span>
+                                    ) : null}
+                                </span>
+                            )}
+                            {loan.packet && (
+                                <Link
+                                    href={`/packets/${loan.packet.id}`}
+                                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono font-semibold text-slate-700 hover:border-amber-300 hover:text-amber-800"
+                                >
+                                    <Package className="w-3.5 h-3.5 text-slate-400" />
+                                    {loan.packet.packetCode}
+                                    {loan.packet.storageLocation?.locker ? ` · ${loan.packet.storageLocation.locker}` : ''}
+                                </Link>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        {/* Ornament Photos & Add Item */}
+                        <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                            <div className="flex items-center justify-between">
+                                <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                                    <Camera className="w-4 h-4 text-slate-500" /> Ornament photos
+                                </h2>
+                                <RoleGate roles={['OWNER', 'MANAGER', 'APPRAISER']}>
+                                    <Link
+                                        href={`/jewellery/new?loanId=${loan.loanCode || loan.id}`}
+                                        className="text-xs font-semibold text-amber-700 hover:text-amber-800"
+                                    >
+                                        + Add Item
+                                    </Link>
+                                </RoleGate>
+                            </div>
+                            {!loan.jewelleryItems?.length ? (
+                                <p className="text-sm text-slate-400">No jewellery items added yet.</p>
+                            ) : (
+                                <div className="space-y-2.5">
+                                    {loan.jewelleryItems.map(item => (
+                                        <div key={item.id} className="rounded-lg border border-slate-100 bg-slate-50/60 p-3 flex flex-wrap items-center justify-between gap-2">
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-semibold text-slate-900 truncate">{item.description || item.itemCode}</p>
+                                                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                                    {item.photos && item.photos.length > 0 ? (
+                                                        item.photos.map((photo) => (
+                                                            <div
+                                                                key={photo.id}
+                                                                onClick={() => setEnlargedPhoto({
+                                                                    url: photo.fileUrl,
+                                                                    title: item.description || item.itemCode,
+                                                                    angle: photo.angle
+                                                                })}
+                                                                className="group relative w-12 h-12 rounded-lg overflow-hidden border border-slate-200 bg-black cursor-pointer hover:border-amber-400 transition-all"
+                                                            >
+                                                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                                <img
+                                                                    src={photo.fileUrl}
+                                                                    alt={photo.angle}
+                                                                    className="w-full h-full object-cover"
+                                                                />
+                                                            </div>
+                                                        ))
+                                                    ) : (
+                                                        <span className="text-xs text-slate-400">No photos</span>
+                                                    )}
+                                                </div>
+                                            </div>
+                                            <RoleGate roles={['OWNER', 'MANAGER', 'APPRAISER', 'STAFF']}>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setActiveItemForPhoto({ id: item.id, code: item.itemCode })}
+                                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:border-amber-400 text-slate-700 text-xs font-semibold transition-colors"
+                                                >
+                                                    <Camera className="w-3.5 h-3.5" /> Add Photo
+                                                </button>
+                                            </RoleGate>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Complete Payment History */}
+                        <div className="rounded-xl border border-slate-200 bg-white p-4">
                 <div className="flex items-center justify-between mb-4">
                     <h2 className="text-base font-semibold text-gray-900 flex items-center gap-2">
                         <CreditCard className="w-4 h-4" /> Payments
@@ -613,7 +439,7 @@ export default function LoanProfilePage({ params }: { params: Promise<{ id: stri
                     <RoleGate roles={['OWNER', 'MANAGER', 'CASHIER']}>
                         {['ACTIVE', 'OVERDUE', 'NOTICE'].includes(loan.status) && (
                             <Link
-                                href={`/payments/new?loanId=${loan.id}`}
+                                href={`/payments/new?loanId=${loan.loanCode || loan.id}`}
                                 className="text-sm font-medium text-amber-600 hover:text-amber-700"
                             >
                                 + Receive Payment
@@ -662,7 +488,8 @@ export default function LoanProfilePage({ params }: { params: Promise<{ id: stri
                         </table>
                     </div>
                 )}
-            </div>
+                        </div>
+                    </div>
                 </div>
             </details>
 

@@ -5,27 +5,44 @@
  * Client-side validation: the four components must sum to `amount` before submit is allowed.
  */
 
+import * as React from 'react';
+import { useState } from 'react';
+import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+    AlertTriangle,
+    ArrowLeft,
+    Banknote,
+    Building2,
+    CheckCircle2,
+    CreditCard,
+    Smartphone,
+    Sparkles,
+} from 'lucide-react';
 import { createPaymentSchema, type CreatePaymentDto } from '@/lib/schemas';
 import { createPayment } from '@/lib/api/payments';
 import { getSettlementQuote } from '@/lib/api/interest';
-import { ArrowLeft, AlertTriangle, Calculator, Sparkles, CheckCircle2 } from 'lucide-react';
-import Link from 'next/link';
-import * as React from 'react';
-import { useState } from 'react';
 
-const inputCls = 'w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent disabled:bg-gray-50';
+const inputCls =
+    'w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-amber-500 focus:bg-white focus:outline-none disabled:opacity-60';
 
 function fmt(n: number) {
-    return `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    return `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
+
+const MODES = [
+    { value: 'CASH', label: 'Cash', icon: Banknote },
+    { value: 'UPI', label: 'UPI', icon: Smartphone },
+    { value: 'BANK_TRANSFER', label: 'Bank', icon: Building2 },
+    { value: 'OTHER', label: 'Other', icon: CreditCard },
+] as const;
 
 export default function NewPaymentPage() {
     return (
-        <React.Suspense fallback={<div className="p-8 text-gray-500">Loading form...</div>}>
+        <React.Suspense fallback={<div className="p-8 text-sm text-slate-500">Loading payment desk…</div>}>
             <NewPaymentPageContent />
         </React.Suspense>
     );
@@ -48,6 +65,7 @@ function NewPaymentPageContent() {
         resolver: zodResolver(createPaymentSchema),
         defaultValues: {
             loanId: initialLoanId,
+            mode: 'CASH',
             principalComponent: 0,
             interestComponent: 0,
             penaltyComponent: 0,
@@ -56,22 +74,28 @@ function NewPaymentPageContent() {
     });
 
     const loanId = useWatch({ control, name: 'loanId' });
+    const mode = useWatch({ control, name: 'mode' });
 
-    // Fetch real-time settlement quote whenever loanId is present
     const { data: quote, isLoading: quoteLoading } = useQuery({
         queryKey: ['settlement-quote', loanId],
         queryFn: () => getSettlementQuote(loanId),
-        enabled: !!loanId && loanId.length > 5,
+        enabled: !!loanId && loanId.length > 3,
     });
 
-    // Watch all component fields for live total
     const [amount, principal, interest, penalty, other] = useWatch({
         control,
         name: ['amount', 'principalComponent', 'interestComponent', 'penaltyComponent', 'otherCharges'],
     });
 
-    const componentSum = (principal ?? 0) + (interest ?? 0) + (penalty ?? 0) + (other ?? 0);
-    const sumMatchesTotal = amount ? Math.abs(componentSum - amount) < 0.01 : false;
+    const validAmount = Number.isFinite(amount) && amount > 0 ? amount : 0;
+    const safePrincipal = Number.isFinite(principal) ? principal : 0;
+    const safeInterest = Number.isFinite(interest) ? interest : 0;
+    const safePenalty = Number.isFinite(penalty) ? penalty : 0;
+    const safeOther = Number.isFinite(other) ? other : 0;
+
+    const componentSum = safePrincipal + safeInterest + safePenalty + safeOther;
+    const sumMatchesTotal = validAmount > 0 && Math.abs(componentSum - validAmount) < 0.01;
+    const remainingPrincipal = quote ? Math.max(0, quote.principalOutstanding - safePrincipal) : null;
 
     const handlePayInterestOnly = () => {
         if (!quote) return;
@@ -97,8 +121,8 @@ function NewPaymentPageContent() {
     };
 
     const handleAutoAllocate = () => {
-        if (!quote || !amount || amount <= 0) return;
-        let rem = amount;
+        if (!quote || validAmount <= 0) return;
+        let rem = validAmount;
 
         const otherAlloc = Math.min(rem, quote.otherChargesDue);
         rem -= otherAlloc;
@@ -121,214 +145,282 @@ function NewPaymentPageContent() {
     const mutation = useMutation({
         mutationFn: (data: CreatePaymentDto) => createPayment(data as Record<string, unknown>),
         onSuccess: () => {
-            qc.invalidateQueries({ queryKey: ['loan', loanId] });
-            qc.invalidateQueries({ queryKey: ['payments', loanId] });
-            qc.invalidateQueries({ queryKey: ['settlement-quote', loanId] });
+            qc.invalidateQueries({ queryKey: ['loan'] });
+            qc.invalidateQueries({ queryKey: ['payments'] });
+            qc.invalidateQueries({ queryKey: ['settlement-quote'] });
             router.push(`/loans/${loanId}`);
         },
         onError: (err: Error) => setServerError(err.message),
     });
 
     return (
-        <div className="p-8 max-w-xl mx-auto">
-            <Link href={loanId ? `/loans/${loanId}` : '/loans'}
-                className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-gray-800 mb-6 group">
-                <ArrowLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
-                Back to Loan
-            </Link>
-
-            <h1 className="text-2xl font-bold text-gray-900 mb-8">Receive Payment</h1>
+        <div className="mx-auto max-w-5xl p-4 lg:p-6">
+            <div className="mb-4 flex items-center justify-between">
+                <div>
+                    <Link
+                        href={loanId ? `/loans/${loanId}` : '/loans'}
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900"
+                    >
+                        <ArrowLeft className="h-3.5 w-3.5" /> Back to Loan
+                    </Link>
+                    <h1 className="mt-1 text-xl font-bold tracking-tight text-slate-950">Receive Payment</h1>
+                </div>
+            </div>
 
             <form
                 onSubmit={handleSubmit((data) => {
                     setServerError(null);
                     mutation.mutate(data);
                 })}
-                className="space-y-6"
+                className="grid grid-cols-1 gap-5 lg:grid-cols-12"
             >
-                <div className="bg-white rounded-xl border border-gray-200 p-6 space-y-5">
-                    <h2 className="text-base font-semibold text-gray-900 border-b border-gray-100 pb-3">Loan & Amount</h2>
+                {/* Left: Main Entry */}
+                <div className="space-y-4 lg:col-span-7">
+                    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div>
+                                <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                    Loan No. *
+                                </label>
+                                <input
+                                    type="text"
+                                    placeholder="GL-2026-000001"
+                                    className={`${inputCls} font-mono font-semibold`}
+                                    disabled={isSubmitting}
+                                    {...register('loanId')}
+                                />
+                                {errors.loanId && <p className="mt-1 text-xs text-rose-600">{errors.loanId.message}</p>}
+                            </div>
 
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1.5">Loan ID *</label>
-                        <input type="text" className={inputCls} {...register('loanId')}
-                            placeholder="Enter loan UUID (visible on loan profile page)" />
-                        {errors.loanId && <p className="mt-1 text-xs text-red-600">{errors.loanId.message}</p>}
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1.5">Total Amount (₹) *</label>
-                            <input type="number" step="0.01" className={inputCls} disabled={isSubmitting}
-                                {...register('amount', { valueAsNumber: true })} />
-                            {errors.amount && <p className="mt-1 text-xs text-red-600">{errors.amount.message}</p>}
-                        </div>
-
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1.5">Payment Mode *</label>
-                            <select className={inputCls} disabled={isSubmitting} {...register('mode')}>
-                                <option value="">Select…</option>
-                                <option value="CASH">Cash (Rokad)</option>
-                                <option value="UPI">UPI (Online)</option>
-                                <option value="BANK_TRANSFER">Bank Transfer (Khata Transfer)</option>
-                                <option value="OTHER">Other (Anya)</option>
-                            </select>
-                            {errors.mode && <p className="mt-1 text-xs text-red-600">{errors.mode.message}</p>}
-                        </div>
-                    </div>
-
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1.5">Transaction Ref / UPI ID</label>
-                        <input type="text" className={inputCls} disabled={isSubmitting} {...register('transactionRef')} />
-                    </div>
-                </div>
-
-                {/* Real-time Settlement Status & Auto-Allocation Bar */}
-                {loanId && quote && (
-                    <div className="bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-white rounded-xl border border-amber-200 p-5 space-y-4">
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                                <div className="w-7 h-7 rounded-lg bg-amber-600 text-white flex items-center justify-center shadow-2xs">
-                                    <Calculator className="w-4 h-4" />
+                            <div>
+                                <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                    Payment Mode *
+                                </label>
+                                <div className="grid grid-cols-4 gap-1.5">
+                                    {MODES.map((m) => {
+                                        const Icon = m.icon;
+                                        const active = mode === m.value;
+                                        return (
+                                            <button
+                                                key={m.value}
+                                                type="button"
+                                                onClick={() => setValue('mode', m.value, { shouldValidate: true })}
+                                                className={`flex h-[38px] items-center justify-center gap-1 rounded-lg border text-xs font-semibold transition ${
+                                                    active
+                                                        ? 'border-slate-900 bg-slate-900 text-white'
+                                                        : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                                                }`}
+                                            >
+                                                <Icon className="h-3.5 w-3.5" />
+                                                {m.label}
+                                            </button>
+                                        );
+                                    })}
                                 </div>
-                                <div>
-                                    <p className="text-sm font-bold text-gray-900">Current Loan Payoff / Due Summary</p>
-                                    <p className="text-[11px] text-gray-500 font-medium">
-                                        {quote.daysElapsed} days active · {quote.interestRate}% p.a.
-                                        {quote.isOverdue && <span className="text-red-600 font-bold ml-1.5">({quote.overdueDays}d overdue)</span>}
-                                    </p>
+                                {errors.mode && <p className="mt-1 text-xs text-rose-600">{errors.mode.message}</p>}
+                            </div>
+                        </div>
+
+                        {(mode === 'UPI' || mode === 'BANK_TRANSFER') && (
+                            <div>
+                                <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                    Transaction Ref / UPI ID
+                                </label>
+                                <input
+                                    type="text"
+                                    placeholder="UTR / Reference number"
+                                    className={inputCls}
+                                    disabled={isSubmitting}
+                                    {...register('transactionRef')}
+                                />
+                            </div>
+                        )}
+
+                        <div className="border-t border-slate-100 pt-4">
+                            <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                Total Amount (₹) *
+                            </label>
+                            <div className="relative">
+                                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-bold text-amber-700">₹</span>
+                                <input
+                                    type="number"
+                                    step="0.01"
+                                    placeholder="0.00"
+                                    className="w-full rounded-xl border border-amber-300 bg-amber-50/40 py-2.5 pl-8 pr-4 font-mono text-lg font-bold text-slate-950 focus:border-amber-500 focus:bg-white focus:outline-none"
+                                    disabled={isSubmitting}
+                                    {...register('amount', { valueAsNumber: true })}
+                                />
+                            </div>
+                            {errors.amount && <p className="mt-1 text-xs text-rose-600">{errors.amount.message}</p>}
+
+                            {quote && (
+                                <div className="mt-3 flex flex-wrap items-center gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={handlePayInterestOnly}
+                                        className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                                    >
+                                        Interest Only ({fmt(quote.interestDue + quote.penaltyDue + quote.otherChargesDue)})
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={handleFullSettlement}
+                                        className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-700"
+                                    >
+                                        Full Settlement ({fmt(quote.totalDue)})
+                                    </button>
+                                    {validAmount > 0 && (
+                                        <button
+                                            type="button"
+                                            onClick={handleAutoAllocate}
+                                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
+                                        >
+                                            <Sparkles className="h-3 w-3" /> Auto-Allocate
+                                        </button>
+                                    )}
                                 </div>
-                            </div>
-                            <div className="text-right">
-                                <p className="text-xs text-gray-500 font-medium">Total Settlement Payoff</p>
-                                <p className="text-base font-extrabold text-amber-700">{fmt(quote.totalDue)}</p>
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-3 gap-2.5 text-center text-xs">
-                            <div className="bg-white/80 rounded-lg p-2 border border-amber-100/80">
-                                <p className="text-[11px] text-gray-500">Principal Bal</p>
-                                <p className="font-bold text-gray-900 mt-0.5">{fmt(quote.principalOutstanding)}</p>
-                            </div>
-                            <div className="bg-white/80 rounded-lg p-2 border border-amber-100/80">
-                                <p className="text-[11px] text-gray-500">Net Interest Due</p>
-                                <p className="font-bold text-amber-700 mt-0.5">{fmt(quote.interestDue)}</p>
-                            </div>
-                            <div className="bg-white/80 rounded-lg p-2 border border-amber-100/80">
-                                <p className="text-[11px] text-gray-500">Penalty Due</p>
-                                <p className={`font-bold mt-0.5 ${quote.penaltyDue > 0 ? 'text-red-600' : 'text-gray-900'}`}>
-                                    {fmt(quote.penaltyDue)}
-                                </p>
-                            </div>
-                        </div>
-
-                        {/* Quick Allocation Action Buttons */}
-                        <div className="pt-2 border-t border-amber-200/60 flex flex-wrap items-center gap-2">
-                            <button
-                                type="button"
-                                onClick={handlePayInterestOnly}
-                                className="px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-800 text-xs font-semibold hover:bg-amber-50 transition-colors shadow-2xs"
-                            >
-                                Pay Interest Only ({fmt(quote.interestDue + quote.penaltyDue + quote.otherChargesDue)})
-                            </button>
-                            <button
-                                type="button"
-                                onClick={handleFullSettlement}
-                                className="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 transition-colors shadow-2xs"
-                            >
-                                Full Settlement ({fmt(quote.totalDue)})
-                            </button>
-                            {amount && amount > 0 && (
-                                <button
-                                    type="button"
-                                    onClick={handleAutoAllocate}
-                                    className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition-colors shadow-2xs inline-flex items-center gap-1"
-                                >
-                                    <Sparkles className="w-3 h-3" />
-                                    Auto-Allocate {fmt(amount)}
-                                </button>
                             )}
                         </div>
                     </div>
-                )}
 
-                {/* Component breakdown */}
-                <div className="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
-                    <h2 className="text-base font-semibold text-gray-900 border-b border-gray-100 pb-3">
-                        Breakdown
-                        <span className="ml-2 text-xs font-normal text-gray-500">(must sum to total amount)</span>
-                    </h2>
-
-                    <div className="grid grid-cols-2 gap-4">
-                        {[
-                            { label: 'Principal Component (Mool) ₹', field: 'principalComponent' as const },
-                            { label: 'Interest Component (Byaj) ₹', field: 'interestComponent' as const },
-                            { label: 'Penalty Component (Harjana) ₹', field: 'penaltyComponent' as const },
-                            { label: 'Other Charges (Anya Shulk) ₹', field: 'otherCharges' as const },
-                        ].map(({ label, field }) => (
-                            <div key={field}>
-                                <label className="block text-sm font-medium text-gray-700 mb-1.5">{label}</label>
-                                <input type="number" step="0.01" defaultValue={0} className={inputCls} disabled={isSubmitting}
-                                    {...register(field, { valueAsNumber: true })} />
-                            </div>
-                        ))}
-                    </div>
-
-                    {/* Live sum indicator */}
-                    <div className={`rounded-lg px-4 py-3 border ${!amount ? 'bg-gray-50 border-gray-200'
-                        : sumMatchesTotal ? 'bg-green-50 border-green-200'
-                            : 'bg-red-50 border-red-200'
-                        }`}>
-                        <div className="flex items-center justify-between text-sm">
-                            <span className="text-gray-600">Component total:</span>
-                            <span className={`font-semibold ${!amount ? 'text-gray-700' : sumMatchesTotal ? 'text-green-700' : 'text-red-700'}`}>
-                                {fmt(componentSum)}
+                    {/* Allocation Breakdown */}
+                    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+                        <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                            <h2 className="text-sm font-bold text-slate-900">Allocation breakdown</h2>
+                            <span
+                                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                    validAmount === 0
+                                        ? 'bg-slate-100 text-slate-600'
+                                        : sumMatchesTotal
+                                            ? 'bg-emerald-100 text-emerald-800'
+                                            : 'bg-rose-100 text-rose-800'
+                                }`}
+                            >
+                                {sumMatchesTotal && <CheckCircle2 className="h-3.5 w-3.5" />}
+                                {validAmount === 0
+                                    ? `Total: ${fmt(componentSum)}`
+                                    : sumMatchesTotal
+                                        ? 'Balanced'
+                                        : `Diff: ${fmt(Math.abs(componentSum - validAmount))}`}
                             </span>
                         </div>
-                        {amount && !sumMatchesTotal && (
-                            <div className="flex items-start gap-2 mt-2">
-                                <AlertTriangle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
-                                <p className="text-xs text-red-700">
-                                    Components sum to {fmt(componentSum)} but total is {fmt(amount)}.
-                                    Difference: {fmt(Math.abs(componentSum - amount))}.
-                                    Adjust the fields above before submitting.
-                                </p>
+
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            {[
+                                { label: 'Principal', field: 'principalComponent' as const },
+                                { label: 'Interest', field: 'interestComponent' as const },
+                                { label: 'Penalty', field: 'penaltyComponent' as const },
+                                { label: 'Other', field: 'otherCharges' as const },
+                            ].map(({ label, field }) => (
+                                <div key={field}>
+                                    <label className="mb-1 block text-xs font-medium text-slate-600">{label} (₹)</label>
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        defaultValue={0}
+                                        className={`${inputCls} font-mono`}
+                                        disabled={isSubmitting}
+                                        {...register(field, { valueAsNumber: true })}
+                                    />
+                                </div>
+                            ))}
+                        </div>
+
+                        <div>
+                            <label className="mb-1 block text-xs font-medium text-slate-600">Notes (optional)</label>
+                            <input
+                                type="text"
+                                placeholder="Receipt remarks…"
+                                className={inputCls}
+                                disabled={isSubmitting}
+                                {...register('notes')}
+                            />
+                        </div>
+
+                        {serverError && (
+                            <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5">
+                                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                                <p className="text-xs font-medium text-rose-800">{serverError}</p>
                             </div>
                         )}
-                        {amount && sumMatchesTotal && (
-                            <p className="text-xs text-green-700 mt-1">✓ Components match total amount</p>
+
+                        <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-3">
+                            <Link
+                                href={loanId ? `/loans/${loanId}` : '/loans'}
+                                className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                            >
+                                Cancel
+                            </Link>
+                            <button
+                                type="submit"
+                                disabled={isSubmitting || (validAmount > 0 && !sumMatchesTotal)}
+                                className="rounded-lg bg-slate-900 px-5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                {isSubmitting ? 'Recording…' : 'Record Payment'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Right: Payoff Summary */}
+                <div className="lg:col-span-5">
+                    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+                        <div>
+                            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                                Current Loan Payoff
+                            </p>
+                            {quoteLoading ? (
+                                <div className="mt-2 h-8 w-36 animate-pulse rounded bg-slate-100" />
+                            ) : quote ? (
+                                <>
+                                    <p className="mt-1 font-mono text-2xl font-bold text-slate-950">
+                                        {fmt(quote.totalDue)}
+                                    </p>
+                                    <p className="mt-0.5 text-xs text-slate-500">
+                                        {quote.daysElapsed} days elapsed · {quote.interestRate}% p.a.
+                                    </p>
+                                </>
+                            ) : (
+                                <p className="mt-2 text-sm text-slate-400">Enter a loan number to view payoff.</p>
+                            )}
+                        </div>
+
+                        {quote && (
+                            <>
+                                <div className="divide-y divide-slate-100 border-t border-slate-100 text-sm">
+                                    <div className="flex items-center justify-between py-2.5">
+                                        <span className="text-slate-500">Principal balance</span>
+                                        <span className="font-mono font-semibold text-slate-900">{fmt(quote.principalOutstanding)}</span>
+                                    </div>
+                                    <div className="flex items-center justify-between py-2.5">
+                                        <span className="text-slate-500">Interest due</span>
+                                        <span className="font-mono font-semibold text-amber-700">{fmt(quote.interestDue)}</span>
+                                    </div>
+                                    <div className="flex items-center justify-between py-2.5">
+                                        <span className="text-slate-500">Penalty due</span>
+                                        <span className={`font-mono font-semibold ${quote.penaltyDue > 0 ? 'text-rose-600' : 'text-slate-900'}`}>
+                                            {fmt(quote.penaltyDue)}
+                                        </span>
+                                    </div>
+                                    {quote.otherChargesDue > 0 && (
+                                        <div className="flex items-center justify-between py-2.5">
+                                            <span className="text-slate-500">Other charges</span>
+                                            <span className="font-mono font-semibold text-slate-900">{fmt(quote.otherChargesDue)}</span>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                                    <div className="flex items-center justify-between text-xs">
+                                        <span className="font-semibold text-slate-600">Principal after payment</span>
+                                        <span className="font-mono text-sm font-bold text-slate-950">
+                                            {fmt(remainingPrincipal ?? quote.principalOutstanding)}
+                                        </span>
+                                    </div>
+                                </div>
+                            </>
                         )}
                     </div>
-                </div>
-
-                <div className="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
-                    <h2 className="text-base font-semibold text-gray-900 border-b border-gray-100 pb-3">Notes</h2>
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1.5">Notes (optional)</label>
-                        <input type="text" className={inputCls} disabled={isSubmitting} {...register('notes')} />
-                    </div>
-                </div>
-
-                {serverError && (
-                    <div className="flex items-start gap-2 rounded-lg bg-red-50 border border-red-200 px-4 py-3">
-                        <AlertTriangle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
-                        <p className="text-sm text-red-700">{serverError}</p>
-                    </div>
-                )}
-
-                <div className="flex gap-3 justify-end">
-                    <Link href={loanId ? `/loans/${loanId}` : '/loans'}
-                        className="rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
-                        Cancel
-                    </Link>
-                    <button
-                        type="submit"
-                        disabled={isSubmitting || (!!amount && !sumMatchesTotal)}
-                        className="rounded-lg bg-green-600 px-5 py-2.5 text-sm font-semibold text-white
-                       hover:bg-green-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
-                    >
-                        {isSubmitting ? 'Recording…' : 'Record Payment'}
-                    </button>
                 </div>
             </form>
         </div>
