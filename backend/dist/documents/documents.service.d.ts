@@ -13,8 +13,6 @@ export declare class DocumentsService {
     getLoanFullDetails(loanId: string): Promise<{
         customer: {
             id: string;
-            status: import("@prisma/client").$Enums.RecordLifecycle;
-            createdById: string;
             createdAt: Date;
             updatedAt: Date;
             customerCode: string;
@@ -32,33 +30,80 @@ export declare class DocumentsService {
             signatureUrl: string | null;
             kycStatus: import("@prisma/client").$Enums.VerificationStatus;
             biometricStatus: import("@prisma/client").$Enums.BiometricStatus;
+            status: import("@prisma/client").$Enums.RecordLifecycle;
+            createdById: string;
             legacySourceRef: string | null;
         };
-        scheme: {
+        packet: ({
+            storageLocation: {
+                id: string;
+                branch: string;
+                safe: string;
+                locker: string;
+                shelf: string;
+                position: string;
+                label: string;
+            } | null;
+        } & {
             id: string;
+            createdAt: Date;
+            updatedAt: Date;
+            status: import("@prisma/client").$Enums.PacketStatus;
+            createdById: string;
+            loanId: string;
+            releasedAt: Date | null;
+            packetCode: string;
+            storageLocationId: string | null;
+            sealedAt: Date | null;
+            storedAt: Date | null;
+        }) | null;
+        documents: ({
+            versions: {
+                id: string;
+                createdAt: Date;
+                reason: string | null;
+                createdById: string;
+                fileUrl: string;
+                documentId: string;
+                versionNumber: number;
+                scannedSignedCopyUrl: string | null;
+            }[];
+        } & {
+            id: string;
+            createdAt: Date;
+            updatedAt: Date;
+            status: import("@prisma/client").$Enums.DocumentStatus;
+            documentCode: string;
+            loanId: string;
+            type: import("@prisma/client").$Enums.DocumentType;
+            currentVersion: number;
+            verificationCode: string;
+        })[];
+        scheme: {
+            name: string;
+            id: string;
+            active: boolean;
             interestRate: number;
             interestType: import("@prisma/client").$Enums.InterestType;
-            name: string;
             ltvThreshold: number | null;
-            active: boolean;
             config: import("@prisma/client/runtime/library").JsonValue | null;
         } | null;
         jewelleryItems: ({
             photos: {
                 id: string;
+                fileUrl: string;
                 jewelleryItemId: string;
                 angle: string;
-                fileUrl: string;
                 capturedById: string;
                 capturedAt: Date;
             }[];
         } & {
             id: string;
-            status: import("@prisma/client").$Enums.JewelleryStatus;
             createdAt: Date;
             updatedAt: Date;
-            itemCode: string;
+            status: import("@prisma/client").$Enums.JewelleryStatus;
             loanId: string;
+            itemCode: string;
             category: string;
             metalType: import("@prisma/client").$Enums.MetalType;
             description: string;
@@ -78,10 +123,10 @@ export declare class DocumentsService {
         })[];
         appraisals: {
             id: string;
-            status: import("@prisma/client").$Enums.AppraisalStatus;
-            approvedById: string | null;
             createdAt: Date;
             updatedAt: Date;
+            approvedById: string | null;
+            status: import("@prisma/client").$Enums.AppraisalStatus;
             loanId: string;
             appraiserId: string;
             notes: string | null;
@@ -92,13 +137,13 @@ export declare class DocumentsService {
         }[];
         payments: {
             id: string;
-            otherCharges: number;
             createdAt: Date;
-            paymentDate: Date;
             loanId: string;
+            otherCharges: number;
             notes: string | null;
             paymentCode: string;
             amount: number;
+            paymentDate: Date;
             mode: import("@prisma/client").$Enums.PaymentMode;
             principalComponent: number;
             interestComponent: number;
@@ -110,67 +155,25 @@ export declare class DocumentsService {
         }[];
         ledgerEntries: {
             id: string;
-            createdById: string;
             createdAt: Date;
-            loanId: string;
-            amount: number;
-            type: import("@prisma/client").$Enums.LedgerEntryType;
-            balanceAfter: number;
             reason: string | null;
+            createdById: string;
+            loanId: string;
+            type: import("@prisma/client").$Enums.LedgerEntryType;
+            amount: number;
+            balanceAfter: number;
             relatedPaymentId: string | null;
         }[];
-        packet: ({
-            storageLocation: {
-                id: string;
-                branch: string;
-                safe: string;
-                locker: string;
-                shelf: string;
-                position: string;
-                label: string;
-            } | null;
-        } & {
-            id: string;
-            status: import("@prisma/client").$Enums.PacketStatus;
-            createdById: string;
-            createdAt: Date;
-            updatedAt: Date;
-            loanId: string;
-            releasedAt: Date | null;
-            packetCode: string;
-            storageLocationId: string | null;
-            sealedAt: Date | null;
-            storedAt: Date | null;
-        }) | null;
-        documents: ({
-            versions: {
-                id: string;
-                createdById: string;
-                createdAt: Date;
-                fileUrl: string;
-                reason: string | null;
-                documentId: string;
-                versionNumber: number;
-                scannedSignedCopyUrl: string | null;
-            }[];
-        } & {
-            id: string;
-            status: import("@prisma/client").$Enums.DocumentStatus;
-            createdAt: Date;
-            updatedAt: Date;
-            loanId: string;
-            type: import("@prisma/client").$Enums.DocumentType;
-            documentCode: string;
-            currentVersion: number;
-            verificationCode: string;
-        })[];
     } & {
         id: string;
-        loanCode: string;
-        legacyPledgeNo: string | null;
-        customerId: string;
-        schemeId: string | null;
+        createdAt: Date;
+        updatedAt: Date;
+        approvedById: string | null;
         status: import("@prisma/client").$Enums.LoanStatus;
+        createdById: string;
+        customerId: string;
+        loanCode: string;
+        schemeId: string | null;
         principalAmount: number | null;
         interestRate: number | null;
         interestType: import("@prisma/client").$Enums.InterestType | null;
@@ -180,49 +183,34 @@ export declare class DocumentsService {
         maturityDate: Date | null;
         holdReason: import("@prisma/client").$Enums.HoldReason | null;
         holdNotes: string | null;
-        createdById: string;
-        approvedById: string | null;
-        createdAt: Date;
-        updatedAt: Date;
+        legacyPledgeNo: string | null;
     }>;
     findByLoan(loanId: string): Promise<({
         versions: {
             id: string;
-            createdById: string;
             createdAt: Date;
-            fileUrl: string;
             reason: string | null;
+            createdById: string;
+            fileUrl: string;
             documentId: string;
             versionNumber: number;
             scannedSignedCopyUrl: string | null;
         }[];
     } & {
         id: string;
-        status: import("@prisma/client").$Enums.DocumentStatus;
         createdAt: Date;
         updatedAt: Date;
+        status: import("@prisma/client").$Enums.DocumentStatus;
+        documentCode: string;
         loanId: string;
         type: import("@prisma/client").$Enums.DocumentType;
-        documentCode: string;
         currentVersion: number;
         verificationCode: string;
     })[]>;
     getDocumentById(documentId: string): Promise<{
-        versions: {
-            id: string;
-            createdById: string;
-            createdAt: Date;
-            fileUrl: string;
-            reason: string | null;
-            documentId: string;
-            versionNumber: number;
-            scannedSignedCopyUrl: string | null;
-        }[];
         loan: {
             customer: {
                 id: string;
-                status: import("@prisma/client").$Enums.RecordLifecycle;
-                createdById: string;
                 createdAt: Date;
                 updatedAt: Date;
                 customerCode: string;
@@ -240,24 +228,49 @@ export declare class DocumentsService {
                 signatureUrl: string | null;
                 kycStatus: import("@prisma/client").$Enums.VerificationStatus;
                 biometricStatus: import("@prisma/client").$Enums.BiometricStatus;
+                status: import("@prisma/client").$Enums.RecordLifecycle;
+                createdById: string;
                 legacySourceRef: string | null;
             };
-            scheme: {
+            packet: ({
+                storageLocation: {
+                    id: string;
+                    branch: string;
+                    safe: string;
+                    locker: string;
+                    shelf: string;
+                    position: string;
+                    label: string;
+                } | null;
+            } & {
                 id: string;
+                createdAt: Date;
+                updatedAt: Date;
+                status: import("@prisma/client").$Enums.PacketStatus;
+                createdById: string;
+                loanId: string;
+                releasedAt: Date | null;
+                packetCode: string;
+                storageLocationId: string | null;
+                sealedAt: Date | null;
+                storedAt: Date | null;
+            }) | null;
+            scheme: {
+                name: string;
+                id: string;
+                active: boolean;
                 interestRate: number;
                 interestType: import("@prisma/client").$Enums.InterestType;
-                name: string;
                 ltvThreshold: number | null;
-                active: boolean;
                 config: import("@prisma/client/runtime/library").JsonValue | null;
             } | null;
             jewelleryItems: {
                 id: string;
-                status: import("@prisma/client").$Enums.JewelleryStatus;
                 createdAt: Date;
                 updatedAt: Date;
-                itemCode: string;
+                status: import("@prisma/client").$Enums.JewelleryStatus;
                 loanId: string;
+                itemCode: string;
                 category: string;
                 metalType: import("@prisma/client").$Enums.MetalType;
                 description: string;
@@ -275,36 +288,16 @@ export declare class DocumentsService {
                 appraisalRemarks: string | null;
                 releasedAt: Date | null;
             }[];
-            packet: ({
-                storageLocation: {
-                    id: string;
-                    branch: string;
-                    safe: string;
-                    locker: string;
-                    shelf: string;
-                    position: string;
-                    label: string;
-                } | null;
-            } & {
-                id: string;
-                status: import("@prisma/client").$Enums.PacketStatus;
-                createdById: string;
-                createdAt: Date;
-                updatedAt: Date;
-                loanId: string;
-                releasedAt: Date | null;
-                packetCode: string;
-                storageLocationId: string | null;
-                sealedAt: Date | null;
-                storedAt: Date | null;
-            }) | null;
         } & {
             id: string;
-            loanCode: string;
-            legacyPledgeNo: string | null;
-            customerId: string;
-            schemeId: string | null;
+            createdAt: Date;
+            updatedAt: Date;
+            approvedById: string | null;
             status: import("@prisma/client").$Enums.LoanStatus;
+            createdById: string;
+            customerId: string;
+            loanCode: string;
+            schemeId: string | null;
             principalAmount: number | null;
             interestRate: number | null;
             interestType: import("@prisma/client").$Enums.InterestType | null;
@@ -314,19 +307,26 @@ export declare class DocumentsService {
             maturityDate: Date | null;
             holdReason: import("@prisma/client").$Enums.HoldReason | null;
             holdNotes: string | null;
-            createdById: string;
-            approvedById: string | null;
-            createdAt: Date;
-            updatedAt: Date;
+            legacyPledgeNo: string | null;
         };
+        versions: {
+            id: string;
+            createdAt: Date;
+            reason: string | null;
+            createdById: string;
+            fileUrl: string;
+            documentId: string;
+            versionNumber: number;
+            scannedSignedCopyUrl: string | null;
+        }[];
     } & {
         id: string;
-        status: import("@prisma/client").$Enums.DocumentStatus;
         createdAt: Date;
         updatedAt: Date;
+        status: import("@prisma/client").$Enums.DocumentStatus;
+        documentCode: string;
         loanId: string;
         type: import("@prisma/client").$Enums.DocumentType;
-        documentCode: string;
         currentVersion: number;
         verificationCode: string;
     }>;
@@ -353,23 +353,23 @@ export declare class DocumentsService {
     private recordDocumentGeneration;
     markPrinted(documentId: string, user: AuthenticatedUser): Promise<{
         id: string;
-        status: import("@prisma/client").$Enums.DocumentStatus;
         createdAt: Date;
         updatedAt: Date;
+        status: import("@prisma/client").$Enums.DocumentStatus;
+        documentCode: string;
         loanId: string;
         type: import("@prisma/client").$Enums.DocumentType;
-        documentCode: string;
         currentVersion: number;
         verificationCode: string;
     }>;
     markSigned(documentId: string, user: AuthenticatedUser): Promise<{
         id: string;
-        status: import("@prisma/client").$Enums.DocumentStatus;
         createdAt: Date;
         updatedAt: Date;
+        status: import("@prisma/client").$Enums.DocumentStatus;
+        documentCode: string;
         loanId: string;
         type: import("@prisma/client").$Enums.DocumentType;
-        documentCode: string;
         currentVersion: number;
         verificationCode: string;
     }>;
