@@ -67,234 +67,195 @@ let PdfGeneratorService = class PdfGeneratorService {
         }
     }
     async generatePledgeAgreement(loan) {
-        const doc = new PDFDocument({ margin: 40, size: 'A4' });
+        const margin = 14.17;
+        const pageW = 595.28;
+        const pageH = 419.53;
+        const doc = new PDFDocument({
+            size: [pageW, pageH],
+            margins: { top: margin, bottom: margin, left: margin, right: margin },
+            autoFirstPage: true,
+        });
         const bufferPromise = this.streamToBuffer(doc);
-        this.drawHeader(doc, 'SANCTION LETTER & PLEDGE AGREEMENT (GIRVI PAWN TICKET)', `DOC-${loan.loanCode}`);
-        let y = 125;
-        doc.rect(40, y, 260, 105).strokeColor('#e5e7eb').lineWidth(1).stroke();
-        doc.rect(40, y, 260, 18).fill('#f3f4f6');
-        doc.fillColor('#111827').fontSize(9).font('Helvetica-Bold').text('LOAN & SANCTION DETAILS', 48, y + 5);
-        doc.fontSize(8).font('Helvetica').fillColor('#374151');
-        doc.text(`Loan Code: `, 48, y + 25).font('Helvetica-Bold').text(loan.loanCode, 115, y + 25);
-        doc.font('Helvetica').text(`Sanction Date: `, 48, y + 40).text(formatDate(loan.sanctionedDate), 115, y + 40);
-        doc.text(`Maturity Date: `, 48, y + 55).text(formatDate(loan.maturityDate), 115, y + 55);
-        doc.text(`Scheme: `, 48, y + 70).text(loan.scheme?.name ?? 'Standard Gold Loan', 115, y + 70);
-        doc.text(`Vault Box: `, 48, y + 85).font('Helvetica-Bold').fillColor('#b45309')
-            .text(loan.packet?.storageLocation?.label ?? 'Box-Assigned', 115, y + 85);
-        const cust = loan.customer;
-        doc.rect(312, y, 260, 105).strokeColor('#e5e7eb').lineWidth(1).stroke();
-        doc.rect(312, y, 260, 18).fill('#f3f4f6');
-        doc.fillColor('#111827').fontSize(9).font('Helvetica-Bold').text('BORROWER (PLEDGER) DETAILS', 320, y + 5);
-        const hasPhoto = Boolean(cust.photoUrl && cust.photoUrl.length > 50);
-        doc.fontSize(8).font('Helvetica').fillColor('#374151');
-        doc.text(`Customer Code: `, 320, y + 25).font('Helvetica-Bold').text(cust.customerCode, 395, y + 25);
-        doc.font('Helvetica').text(`Full Name: `, 320, y + 40).font('Helvetica-Bold').text(cust.fullName.slice(0, 18), 395, y + 40);
-        doc.font('Helvetica').text(`Father/Spouse: `, 320, y + 55).text((cust.guardianName || 'N/A').slice(0, 16), 395, y + 55);
-        doc.text(`Mobile: `, 320, y + 70).text(cust.mobile || 'Not on Record', 395, y + 70);
-        const addr = [cust.address, cust.city, cust.state].filter(Boolean).join(', ') || 'N/A';
-        doc.text(`Gaon / Addr: `, 320, y + 85).text(addr.slice(0, 20), 395, y + 85);
-        if (hasPhoto && cust.photoUrl.startsWith('data:image/')) {
-            try {
-                const base64 = cust.photoUrl.split(';base64,').pop();
-                if (base64) {
-                    const imgBuf = Buffer.from(base64, 'base64');
-                    doc.rect(508, y + 24, 58, 72).strokeColor('#cbd5e1').lineWidth(0.75).stroke();
-                    doc.image(imgBuf, 509, y + 25, { fit: [56, 70], align: 'center', valign: 'center' });
-                }
+        const x0 = margin + 8;
+        const iw = pageW - (margin + 8) * 2;
+        const cust = loan.customer ?? {};
+        doc.rect(margin, margin, pageW - margin * 2, pageH - margin * 2)
+            .strokeColor('#000000')
+            .lineWidth(0.75)
+            .stroke();
+        let y = margin + 8;
+        doc.fillColor('#000000').font('Helvetica-Bold').fontSize(17)
+            .text('RADHIKA JEWELLERS', x0, y, { width: iw, align: 'center' });
+        y += 22;
+        doc.moveTo(x0, y).lineTo(x0 + iw, y).strokeColor('#000000').lineWidth(0.75).stroke();
+        y += 6;
+        const subW = 165;
+        const subX = x0 + (iw - subW) / 2;
+        doc.rect(subX, y, subW, 18).fill('#e5e7eb');
+        doc.fillColor('#000000').font('Helvetica-Bold').fontSize(10.5)
+            .text('PLEDGE AGREEMENT', subX, y + 4, { width: subW, align: 'center' });
+        y += 24;
+        const metaH = 22;
+        doc.rect(x0, y, iw, metaH).strokeColor('#000000').lineWidth(0.6).stroke();
+        const boxRaw = loan.packet?.storageLocation?.locker || loan.packet?.storageLocation?.label || '—';
+        const boxNum = String(boxRaw).replace(/^Box\s*/i, '').trim() || '—';
+        const metaCols = [
+            { label: 'Pledge No.: ', value: loan.loanCode || '—', w: iw * 0.31 },
+            { label: 'Date: ', value: formatDate(loan.sanctionedDate || loan.createdAt), w: iw * 0.24 },
+            { label: 'Serial No.: ', value: loan.legacyPledgeNo || '—', w: iw * 0.24 },
+            { label: 'Box No.: ', value: boxNum, w: iw * 0.21 },
+        ];
+        let mx = x0;
+        metaCols.forEach((col, idx) => {
+            if (idx > 0) {
+                doc.moveTo(mx, y + 4).lineTo(mx, y + metaH - 4).strokeColor('#4b5563').lineWidth(0.5).stroke();
             }
-            catch { }
-        }
-        y += 115;
-        doc.rect(40, y, 532, 50).fill('#fafaf9').strokeColor('#d6d3d1').lineWidth(1).stroke();
+            doc.font('Helvetica').fontSize(8.5).fillColor('#111827')
+                .text(col.label, mx + 8, y + 6, { continued: true, lineBreak: false })
+                .font('Helvetica-Bold').fillColor('#000000')
+                .text(col.value, { lineBreak: false });
+            mx += col.w;
+        });
+        y += metaH + 8;
+        const photoW = 112;
+        const gap = 12;
+        const leftW = iw - photoW - gap;
+        const rowH = 17;
+        const borrowerH = 18 + rowH * 5;
+        doc.rect(x0, y, leftW, borrowerH).strokeColor('#000000').lineWidth(0.6).stroke();
+        doc.rect(x0, y, leftW, 18).fillAndStroke('#e5e7eb', '#000000');
+        doc.fillColor('#000000').font('Helvetica-Bold').fontSize(9)
+            .text('BORROWER DETAILS', x0 + 8, y + 5, { lineBreak: false });
         const pAmt = loan.principalAmount || 0;
         const rate = loan.interestRate || 0;
         const rateMonthly = (rate / 12).toFixed(2);
-        doc.fillColor('#1c1917').fontSize(8).font('Helvetica')
-            .text('SANCTIONED AMOUNT', 55, y + 8)
-            .text('INTEREST RATE', 200, y + 8)
-            .text('MONTHLY RATE', 340, y + 8)
-            .text('INTEREST TYPE', 460, y + 8);
-        doc.fillColor('#047857').fontSize(13).font('Helvetica-Bold')
-            .text(`Rs. ${pAmt.toLocaleString('en-IN')}`, 55, y + 22);
-        doc.fillColor('#1f2937').fontSize(11).font('Helvetica-Bold')
-            .text(`${rate}% p.a.`, 200, y + 24)
-            .text(`${rateMonthly}% p.m.`, 340, y + 24)
-            .fontSize(9).text(loan.interestType?.replace('_', ' ') || 'SIMPLE', 460, y + 25);
-        doc.fillColor('#4b5563').fontSize(7.5).font('Helvetica-Oblique')
-            .text(`Amount in Words: ${numberToIndianWords(pAmt)}`, 55, y + 38);
-        y += 60;
-        const items = loan.jewelleryItems || [];
-        const totalGross = items.reduce((acc, it) => acc + (it.grossWeight || 0), 0);
-        const totalNet = items.reduce((acc, it) => acc + (it.netWeight || 0), 0);
-        const totalVal = items.reduce((acc, it) => acc + (it.valuation || 0), 0);
-        const itemDescriptions = items.map((it) => it.description || it.category).join(', ') || 'Gold Ornaments';
-        doc.rect(40, y, 532, 42).fill('#f8fafc').strokeColor('#e2e8f0').lineWidth(1).stroke();
-        doc.fillColor('#334155').fontSize(8).font('Helvetica-Bold')
-            .text('PLEDGED COLLATERAL SUMMARY (Details in Schedule A):', 48, y + 5);
-        doc.fontSize(8).font('Helvetica').fillColor('#b45309')
-            .text(`Articles: ${itemDescriptions.slice(0, 60)}`, 48, y + 17);
-        doc.fontSize(8).font('Helvetica').fillColor('#1e293b')
-            .text(`Items: ${items.length}`, 48, y + 29)
-            .text(`Gross: ${totalGross.toFixed(3)}g`, 140, y + 29)
-            .text(`Net Pure: ${totalNet.toFixed(3)}g (${items[0]?.purityKarat || '22K'})`, 250, y + 29)
-            .text(`Valuation: Rs. ${totalVal.toLocaleString('en-IN')}`, 410, y + 29);
-        y += 50;
-        doc.rect(40, y, 532, 175).strokeColor('#e5e7eb').lineWidth(1).stroke();
-        doc.rect(40, y, 532, 16).fill('#f3f4f6');
-        doc.fillColor('#111827').fontSize(8).font('Helvetica-Bold').text('TERMS, CONDITIONS & STATUTORY DECLARATION', 48, y + 4);
-        const terms = [
-            '1. OWNERSHIP DECLARATION: The borrower declares that they are the sole, absolute, lawful owner of the pledged gold/silver ornaments, and the same are free from any previous lien, family dispute, or criminal proceeding.',
-            '2. INTEREST & REPAYMENT: Interest is calculated on a monthly simple basis as specified above. Interest must be serviced regularly. Minimum loan tenure is 7 days and maximum period is up to the maturity date specified.',
-            '3. CUSTODY & INSURANCE: Pledged articles are stored in a secured bank-grade dual-custody vault under fireproof and insured safe custody. Packet seal is intact and tagged with physical box index.',
-            '4. DEFAULT & AUCTION: If the principal and interest are not repaid within 30 days after the maturity date, the lender reserves the right to issue a 14-day legal notice and auction the pledged collateral through an approved public auctioneer to recover the dues in accordance with the Maharashtra Pawn Brokers Act.',
-            '5. REDEMPTION PROCEDURE: The physical collateral shall be returned only upon full payment of principal and interest to the borrower in person after biometrics/photo verification and surrender of this original pledge ticket.',
-            '6. REPRINT/DUPLICATE: In case of loss of this original receipt, immediate written intimation with police complaint and indemnity bond is required before any duplicate receipt or redemption is processed.'
+        const village = [cust.city, cust.address].filter(Boolean).join(', ') || '—';
+        const borrowerRows = [
+            ['Name', cust.fullName || '—'],
+            ['Village', village],
+            ['Phone No.', cust.mobile || '—'],
+            ['Loan Amount', `Rs. ${pAmt.toLocaleString('en-IN')} (${numberToIndianWords(pAmt)})`],
+            ['Monthly Interest', `${rateMonthly}% p.m.`],
         ];
-        let termY = y + 22;
-        doc.fontSize(6.5).font('Helvetica').fillColor('#4b5563');
-        for (const t of terms) {
-            doc.text(t, 48, termY, { width: 516, lineGap: 1.5 });
-            termY += doc.heightOfString(t, { width: 516, lineGap: 1.5 }) + 3.5;
+        borrowerRows.forEach(([label, val], idx) => {
+            const ry = y + 18 + idx * rowH;
+            if (idx > 0) {
+                doc.moveTo(x0, ry).lineTo(x0 + leftW, ry).strokeColor('#9ca3af').lineWidth(0.4).stroke();
+            }
+            doc.font('Helvetica').fontSize(8.5).fillColor('#111827')
+                .text(label, x0 + 8, ry + 4.5, { width: 85, lineBreak: false })
+                .text(':', x0 + 94, ry + 4.5, { lineBreak: false });
+            doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#000000')
+                .text(val, x0 + 104, ry + 4.5, { width: leftW - 112, ellipsis: true, lineBreak: false });
+        });
+        const divX = x0 + leftW + gap / 2;
+        doc.moveTo(divX, y + 4).lineTo(divX, y + borrowerH - 4).strokeColor('#9ca3af').lineWidth(0.5).stroke();
+        const photoX = x0 + leftW + gap;
+        doc.rect(photoX, y, photoW, borrowerH).strokeColor('#000000').lineWidth(0.6).stroke();
+        let photoDrawn = false;
+        if (cust.photoUrl && typeof cust.photoUrl === 'string' && cust.photoUrl.startsWith('data:image/')) {
+            try {
+                const base64 = cust.photoUrl.split(';base64,').pop();
+                if (base64) {
+                    doc.image(Buffer.from(base64, 'base64'), photoX + 4, y + 4, {
+                        fit: [photoW - 8, borrowerH - 8],
+                        align: 'center',
+                        valign: 'center',
+                    });
+                    photoDrawn = true;
+                }
+            }
+            catch {
+                photoDrawn = false;
+            }
         }
-        y += 190;
-        doc.rect(40, y, 532, 95).strokeColor('#d1d5db').lineWidth(1).stroke();
-        if (cust.signatureUrl && cust.signatureUrl.startsWith('data:image/')) {
+        if (!photoDrawn) {
+            doc.font('Helvetica-Bold').fontSize(8).fillColor('#4b5563')
+                .text('CUSTOMER\nPHOTO', photoX, y + borrowerH / 2 - 10, { width: photoW, align: 'center' });
+        }
+        y += borrowerH + 8;
+        doc.rect(x0, y, iw, 17).fillAndStroke('#e5e7eb', '#000000');
+        doc.fillColor('#000000').font('Helvetica-Bold').fontSize(9)
+            .text('ORNAMENT DETAILS', x0 + 8, y + 4.5, { lineBreak: false });
+        y += 17 + 4;
+        const sigBoxH = 62;
+        const sigY = pageH - margin - 8 - sigBoxH;
+        const items = loan.jewelleryItems || [];
+        const maxTableH = sigY - y - 8;
+        const headerH = 18;
+        const availableRowsH = Math.max(20, maxTableH - headerH);
+        const displayItems = items.length > 0 ? items : [{ description: '—', quantity: null, grossWeight: 0, netWeight: 0, purityKarat: '—' }];
+        const itemRowH = Math.min(20, Math.max(13, Math.floor(availableRowsH / displayItems.length)));
+        const maxVisibleRows = Math.max(1, Math.floor(availableRowsH / itemRowH));
+        const visibleItems = displayItems.slice(0, maxVisibleRows);
+        const cols = [
+            { title: 'Ornament', w: iw * 0.40, align: 'left' },
+            { title: 'Qty', w: iw * 0.12, align: 'center' },
+            { title: 'Gross Wt.', w: iw * 0.17, align: 'center' },
+            { title: 'Net Wt.', w: iw * 0.17, align: 'center' },
+            { title: 'Purity', w: iw * 0.14, align: 'center' },
+        ];
+        const tableH = headerH + visibleItems.length * itemRowH;
+        doc.rect(x0, y, iw, tableH).strokeColor('#000000').lineWidth(0.6).stroke();
+        doc.rect(x0, y, iw, headerH).fillAndStroke('#f3f4f6', '#000000');
+        let cx = x0;
+        cols.forEach((col, i) => {
+            if (i > 0) {
+                doc.moveTo(cx, y).lineTo(cx, y + tableH).strokeColor('#4b5563').lineWidth(0.5).stroke();
+            }
+            doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8.5)
+                .text(col.title, cx + 6, y + 4.5, { width: col.w - 12, align: col.align, lineBreak: false });
+            cx += col.w;
+        });
+        visibleItems.forEach((it, rIdx) => {
+            const ry = y + headerH + rIdx * itemRowH;
+            if (rIdx > 0) {
+                doc.moveTo(x0, ry).lineTo(x0 + iw, ry).strokeColor('#d1d5db').lineWidth(0.4).stroke();
+            }
+            const isOverflowSummary = rIdx === maxVisibleRows - 1 && displayItems.length > maxVisibleRows;
+            const desc = isOverflowSummary
+                ? `${it.description || it.category || 'Ornament'} (+${displayItems.length - maxVisibleRows} more)`
+                : (it.description || it.category || '—');
+            const qtyStr = it.quantity ? String(it.quantity) : '—';
+            const grossStr = it.grossWeight ? `${Number(it.grossWeight).toFixed(3)} g` : '0.000 g';
+            const netStr = it.netWeight ? `${Number(it.netWeight).toFixed(3)} g` : '0.000 g';
+            const purityStr = it.purityKarat || '—';
+            const vals = [desc, qtyStr, grossStr, netStr, purityStr];
+            let vx = x0;
+            vals.forEach((val, cIdx) => {
+                doc.font(cIdx === 0 ? 'Helvetica-Bold' : 'Helvetica').fontSize(8.5).fillColor('#000000')
+                    .text(val, vx + 6, ry + (itemRowH - 9) / 2, {
+                    width: cols[cIdx].w - 12,
+                    align: cols[cIdx].align,
+                    ellipsis: true,
+                    lineBreak: false,
+                });
+                vx += cols[cIdx].w;
+            });
+        });
+        doc.rect(x0, sigY, iw, sigBoxH).strokeColor('#000000').lineWidth(0.6).stroke();
+        const midX = x0 + iw / 2;
+        doc.moveTo(midX, sigY + 10).lineTo(midX, sigY + sigBoxH - 10).strokeColor('#000000').lineWidth(0.5).stroke();
+        if (cust.signatureUrl && typeof cust.signatureUrl === 'string' && cust.signatureUrl.startsWith('data:image/')) {
             try {
                 const base64 = cust.signatureUrl.split(';base64,').pop();
                 if (base64) {
-                    const sigBuf = Buffer.from(base64, 'base64');
-                    doc.image(sigBuf, 65, y + 20, { fit: [110, 42], align: 'center', valign: 'center' });
+                    doc.image(Buffer.from(base64, 'base64'), x0 + 55, sigY + 5, {
+                        fit: [150, 34],
+                        align: 'center',
+                        valign: 'center',
+                    });
                 }
             }
             catch { }
         }
-        doc.fillColor('#374151').fontSize(7.5).font('Helvetica');
-        doc.lineCap('butt').moveTo(55, y + 65).lineTo(185, y + 65).strokeColor('#9ca3af').stroke();
-        doc.text("Borrower Signature / Thumb Impression", 55, y + 70, { width: 130, align: 'center' });
-        doc.fontSize(6.5).fillColor('#6b7280').text(`Name: ${cust.fullName.slice(0, 22)}`, 55, y + 80, { width: 130, align: 'center' });
-        doc.lineCap('butt').moveTo(240, y + 65).lineTo(370, y + 65).strokeColor('#9ca3af').stroke();
-        doc.fontSize(7.5).fillColor('#374151').text("Assaying Valuer / Appraiser", 240, y + 70, { width: 130, align: 'center' });
-        doc.fontSize(6.5).fillColor('#6b7280').text("Assessed & Weighed in presence", 240, y + 80, { width: 130, align: 'center' });
-        doc.lineCap('butt').moveTo(425, y + 65).lineTo(555, y + 65).strokeColor('#9ca3af').stroke();
-        doc.fontSize(7.5).fillColor('#374151').text("Authorized Signatory & Seal", 425, y + 70, { width: 130, align: 'center' });
-        doc.fontSize(6.5).fillColor('#6b7280').text("For Radhika Jewellers / Silveransh", 425, y + 80, { width: 130, align: 'center' });
-        doc.fontSize(6.5).fillColor('#9ca3af')
-            .text(`Generated on: ${new Date().toLocaleString('en-IN')} | System Ver: ERP-V2.1 | Secure Verification Token: ${loan.id.slice(0, 8).toUpperCase()}`, 40, 785, { align: 'center' });
-        doc.addPage({ margin: 40, size: 'A4' });
-        doc.rect(40, 30, 532, 20).fill('#0f172a');
-        doc.fillColor('#ffffff').fontSize(8.5).font('Helvetica-Bold')
-            .text('REVERSE SIDE — POUCH CUSTODY SLIP (PANNI CHITTHI) & COUNTER LEDGER', 40, 36, { align: 'center' });
-        doc.fontSize(7).font('Helvetica-Oblique').fillColor('#64748b')
-            .text('Fold along the dashed lines below: the top-left box forms the exterior Panni Chitthi visible through the pouch.', 40, 54, { align: 'center' });
-        doc.save();
-        doc.strokeColor('#94a3b8').lineWidth(0.75).dash(4, { space: 4 });
-        doc.moveTo(298, 70).lineTo(298, 800).stroke();
-        doc.moveTo(40, 275).lineTo(572, 275).stroke();
-        doc.moveTo(40, 545).lineTo(572, 545).stroke();
-        doc.restore();
-        const chitX = 40;
-        const chitY = 70;
-        const chitW = 250;
-        const chitH = 195;
-        doc.rect(chitX, chitY, chitW, chitH).fill('#ffffff').strokeColor('#0f172a').lineWidth(1.75).stroke();
-        doc.rect(chitX, chitY, chitW, 36).fill('#1e293b');
-        doc.fillColor('#f8fafc').fontSize(8).font('Helvetica-Bold')
-            .text('RADHIKA JEWELLERS / SILVERANSH', chitX + 8, chitY + 7);
-        doc.fontSize(6.5).font('Helvetica').fillColor('#cbd5e1')
-            .text('Gold Pouch Custody Chitthi', chitX + 8, chitY + 20);
-        const boxLabel = loan.packet?.storageLocation?.label ?? `BOX-${loan.loanCode.slice(-4)}`;
-        const refTagWidth = 100;
-        doc.rect(chitX + chitW - refTagWidth - 4, chitY + 4, refTagWidth, 28).fill('#f59e0b');
-        doc.fillColor('#000000').fontSize(10.5).font('Helvetica-Bold')
-            .text(`REF: ${boxLabel}`, chitX + chitW - refTagWidth - 4, chitY + 12, { width: refTagWidth, align: 'center' });
-        let cY = chitY + 44;
-        doc.fillColor('#64748b').fontSize(7).font('Helvetica').text('NAME:', chitX + 8, cY);
-        doc.fillColor('#0f172a').fontSize(9.5).font('Helvetica-Bold')
-            .text(cust.fullName.toUpperCase().slice(0, 24), chitX + 50, cY - 1);
-        cY += 17;
-        doc.fillColor('#64748b').fontSize(7).font('Helvetica').text('PHONE:', chitX + 8, cY);
-        doc.fillColor('#1e293b').fontSize(8.5).font('Helvetica-Bold')
-            .text(cust.mobile || 'N/A', chitX + 50, cY);
-        const gaon = cust.city || cust.address?.split(',')[0] || 'Local';
-        doc.fillColor('#64748b').fontSize(7).font('Helvetica').text('GAON:', chitX + 140, cY);
-        doc.fillColor('#1e293b').fontSize(8.5).font('Helvetica-Bold')
-            .text(gaon.slice(0, 16), chitX + 175, cY);
-        cY += 16;
-        doc.moveTo(chitX + 6, cY).lineTo(chitX + chitW - 6, cY).strokeColor('#e2e8f0').lineWidth(0.75).stroke();
-        cY += 6;
-        doc.fillColor('#64748b').fontSize(7).font('Helvetica').text('ITEMS:', chitX + 8, cY);
-        doc.fillColor('#b45309').fontSize(9).font('Helvetica-Bold')
-            .text(itemDescriptions.slice(0, 38), chitX + 50, cY, { width: 192 });
-        cY += doc.heightOfString(itemDescriptions.slice(0, 38), { width: 192 }) + 3;
-        doc.fillColor('#64748b').fontSize(7).font('Helvetica').text('WEIGHT:', chitX + 8, cY);
-        doc.fillColor('#1e293b').fontSize(8).font('Helvetica-Bold')
-            .text(`Gross: ${totalGross.toFixed(3)}g  |  Net: ${totalNet.toFixed(3)}g (${items[0]?.purityKarat || '22K'})`, chitX + 50, cY);
-        cY += 16;
-        doc.moveTo(chitX + 6, cY).lineTo(chitX + chitW - 6, cY).strokeColor('#e2e8f0').lineWidth(0.75).stroke();
-        cY += 6;
-        doc.fillColor('#64748b').fontSize(7).font('Helvetica').text('AMOUNT:', chitX + 8, cY + 2);
-        doc.fillColor('#047857').fontSize(11.5).font('Helvetica-Bold')
-            .text(`Rs. ${pAmt.toLocaleString('en-IN')}`, chitX + 52, cY);
-        doc.fillColor('#64748b').fontSize(7).font('Helvetica').text('DATE:', chitX + 150, cY + 2);
-        doc.fillColor('#1e293b').fontSize(8.5).font('Helvetica-Bold')
-            .text(formatDate(loan.sanctionedDate), chitX + 180, cY + 1);
-        doc.rect(chitX, chitY + chitH - 16, chitW, 16).fill('#f1f5f9');
-        doc.fillColor('#475569').fontSize(6.5).font('Helvetica-Bold')
-            .text(`LOAN: ${loan.loanCode}  |  POUCH EXTERIOR FACE  |  RATE: ${loan.interestRate || 3}% p.m.`, chitX, chitY + chitH - 11, { width: chitW, align: 'center' });
-        const diagX = 308;
-        const diagY = 70;
-        doc.rect(diagX, diagY, 264, chitH).fill('#fafaf9').strokeColor('#e2e8f0').lineWidth(1).stroke();
-        doc.fillColor('#451a03').fontSize(8).font('Helvetica-Bold')
-            .text('HOW TO FOLD FOR CLEAR PANNI:', diagX + 12, diagY + 12);
-        doc.fontSize(7).font('Helvetica').fillColor('#78350f')
-            .text('1. Place this A4 sheet face-down on counter.', diagX + 12, diagY + 28)
-            .text('2. Fold bottom half upwards along the middle dashed line.', diagX + 12, diagY + 42)
-            .text('3. Fold left-to-right so the Panni Chitthi box is facing OUT.', diagX + 12, diagY + 56)
-            .text('4. Slide folded sheet into clear plastic pouch along with gold.', diagX + 12, diagY + 70)
-            .text('5. The REF number on top right will be visible through the pouch!', diagX + 12, diagY + 84);
-        doc.rect(diagX + 12, diagY + 105, 240, 78).fill('#ffffff').strokeColor('#cbd5e1').lineWidth(1).stroke();
-        doc.fillColor('#1e293b').fontSize(7.5).font('Helvetica-Bold')
-            .text('VAULT COLLATERAL VERIFICATION SEAL:', diagX + 20, diagY + 114);
-        doc.fontSize(7).font('Helvetica').fillColor('#475569')
-            .text(`Storage Safe / Locker Box: ${boxLabel}`, diagX + 20, diagY + 128)
-            .text(`Collateral Count: ${items.length} Ornaments sealed in panni`, diagX + 20, diagY + 140)
-            .text(`Borrower: ${cust.fullName} (${cust.customerCode})`, diagX + 20, diagY + 152)
-            .text(`Authorized by: Radhika Jewellers Custody Desk`, diagX + 20, diagY + 164);
-        let tableY = 290;
-        doc.rect(40, tableY, 532, 20).fill('#1e293b');
-        doc.fillColor('#ffffff').fontSize(8).font('Helvetica-Bold')
-            .text('MONTHLY INTEREST (BYAAJ) PAYMENT RECORD — COUNTER CARD', 48, tableY + 6);
-        tableY += 20;
-        const colHeaders = ['Mth', 'Due Date', 'Byaaj (Rs.)', 'Date Paid', 'Amount Paid', 'Receipt / Mode', 'Sign & Seal'];
-        const colWidths = [32, 70, 75, 75, 80, 100, 100];
-        doc.rect(40, tableY, 532, 16).fill('#f1f5f9').strokeColor('#cbd5e1').stroke();
-        let curX = 40;
-        for (let i = 0; i < colHeaders.length; i++) {
-            doc.fillColor('#334155').fontSize(7).font('Helvetica-Bold')
-                .text(colHeaders[i], curX + 4, tableY + 4, { width: colWidths[i] - 8, align: i === 0 ? 'center' : 'left' });
-            curX += colWidths[i];
-        }
-        tableY += 16;
-        const monthlyInt = Math.round((pAmt * ((loan.interestRate || 30) / 100)) / 12);
-        const startD = loan.sanctionedDate ? new Date(loan.sanctionedDate) : new Date();
-        for (let m = 1; m <= 12; m++) {
-            const rowBg = m % 2 === 0 ? '#f8fafc' : '#ffffff';
-            doc.rect(40, tableY, 532, 20).fill(rowBg).strokeColor('#e2e8f0').lineWidth(0.5).stroke();
-            const dueDate = new Date(startD);
-            dueDate.setMonth(dueDate.getMonth() + m);
-            curX = 40;
-            doc.fillColor('#64748b').fontSize(7).font('Helvetica-Bold').text(`#${m}`, curX, tableY + 6, { width: colWidths[0], align: 'center' });
-            curX += colWidths[0];
-            doc.fillColor('#334155').fontSize(7).font('Helvetica').text(formatDate(dueDate), curX + 4, tableY + 6);
-            curX += colWidths[1];
-            doc.fillColor('#0f172a').fontSize(7.5).font('Helvetica-Bold').text(`Rs. ${monthlyInt.toLocaleString('en-IN')}`, curX + 4, tableY + 6);
-            curX += colWidths[2];
-            curX += colWidths[3];
-            curX += colWidths[4];
-            curX += colWidths[5];
-            curX += colWidths[6];
-            tableY += 20;
-        }
+        const lineY = sigY + sigBoxH - 22;
+        doc.moveTo(x0 + 36, lineY).lineTo(midX - 36, lineY).strokeColor('#000000').lineWidth(0.6).stroke();
+        doc.font('Helvetica').fontSize(8.5).fillColor('#000000')
+            .text('Borrower Signature / Thumb Impression', x0 + 10, lineY + 5, { width: iw / 2 - 20, align: 'center', lineBreak: false });
+        doc.moveTo(midX + 36, lineY).lineTo(x0 + iw - 36, lineY).strokeColor('#000000').lineWidth(0.6).stroke();
+        doc.font('Helvetica').fontSize(8.5).fillColor('#000000')
+            .text('Authorized Signatory', midX + 10, lineY + 5, { width: iw / 2 - 20, align: 'center', lineBreak: false });
         doc.end();
         return bufferPromise;
     }
@@ -501,11 +462,25 @@ let PdfGeneratorService = class PdfGeneratorService {
         doc.fontSize(7.5).font('Helvetica').fillColor('#78350f')
             .text('I hereby confirm and acknowledge that I have received all my pledged gold/silver ornaments listed above in full, correct weight, and undamaged condition. The sealed packet was opened and weighed in my presence. The loan account stands fully closed with zero dues, and I have no further claims whatsoever against Radhika Jewellers / Silveransh regarding this pledge.', 48, y + 20, { width: 516, lineGap: 2 });
         y += 85;
+        const sigUrl = loan.customer?.signatureUrl;
+        if (sigUrl && sigUrl.startsWith('data:image/')) {
+            try {
+                const base64Data = sigUrl.split(',')[1];
+                if (base64Data) {
+                    doc.image(Buffer.from(base64Data, 'base64'), 65, y + 6, {
+                        fit: [150, 44],
+                        align: 'center',
+                    });
+                }
+            }
+            catch {
+            }
+        }
         doc.lineCap('butt').moveTo(55, y + 55).lineTo(225, y + 55).strokeColor('#9ca3af').stroke();
         doc.fontSize(8).fillColor('#1f2937').font('Helvetica-Bold')
             .text("Customer Physical Receipt Signature", 55, y + 60, { width: 170, align: 'center' });
-        doc.fontSize(7).fillColor('#6b7280').font('Helvetica')
-            .text(`Signed by: ${loan.customer?.fullName}`, 55, y + 72, { width: 170, align: 'center' });
+        doc.fontSize(7).fillColor('#059669').font('Helvetica-Bold')
+            .text(`Signature & Identity Confirmed · ${loan.customer?.fullName}`, 55, y + 72, { width: 170, align: 'center' });
         doc.lineCap('butt').moveTo(385, y + 55).lineTo(555, y + 55).strokeColor('#9ca3af').stroke();
         doc.fontSize(8).fillColor('#1f2937').font('Helvetica-Bold')
             .text("Authorized Release Officer Signature", 385, y + 60, { width: 170, align: 'center' });
