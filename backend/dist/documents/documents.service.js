@@ -179,14 +179,18 @@ let DocumentsService = class DocumentsService {
             interestDeducted,
             netDisbursed,
             previousPrincipal,
+            transactionDate: latestAudit?.timestamp ?? lastDisbursement?.createdAt ?? new Date(),
+            customerPhotoUrl: auditNew.customerPhotoUrl ?? loan.customer?.photoUrl ?? null,
+            customerSignatureUrl: auditNew.customerSignatureUrl ?? loan.customer?.signatureUrl ?? null,
         };
         const buffer = await this.pdfGenerator.generateRenewalReceipt(loan, renewalData);
+        const docPrefix = inferredMode === 'RENEW_WITH_INTEREST_DEDUCTED' ? 'RENEWAL_RECEIPT' : 'EXTRA_MONEY_SLIP';
         if (user) {
-            await this.recordDocumentGeneration(loan.id, 'RENEWAL', `renewal-voucher-${loan.loanCode}.pdf`, user);
+            await this.recordDocumentGeneration(loan.id, 'RENEWAL', `${docPrefix.toLowerCase()}-${loan.loanCode}.pdf`, user);
         }
         return {
             buffer,
-            filename: `RENEWAL_VOUCHER_${loan.loanCode}.pdf`,
+            filename: `${docPrefix}_${loan.loanCode}.pdf`,
         };
     }
     async recordDocumentGeneration(loanId, type, fileName, user) {
