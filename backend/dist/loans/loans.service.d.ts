@@ -353,6 +353,7 @@ export declare class LoansService {
             mode: TopUpMode;
             previousPrincipal: number;
             topupAmount: number;
+            principalPaid: number;
             interestDeducted: number;
             netDisbursed: number;
             newPrincipal: number;
