@@ -78,8 +78,9 @@ export function getClosureReceiptPdfUrl(loanId: string): string {
   return withAuthToken(`${API_BASE_URL}/documents/closure-receipt/${loanId}/pdf`);
 }
 
-export function getRenewalReceiptPdfUrl(loanId: string): string {
-  return withAuthToken(`${API_BASE_URL}/documents/renewal-receipt/${loanId}/pdf`);
+export function getRenewalReceiptPdfUrl(loanId: string, entryId?: string): string {
+  const base = withAuthToken(`${API_BASE_URL}/documents/renewal-receipt/${loanId}/pdf`);
+  return entryId ? `${base}&entryId=${encodeURIComponent(entryId)}` : base;
 }
 
 /**
