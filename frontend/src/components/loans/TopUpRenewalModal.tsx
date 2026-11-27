@@ -53,8 +53,9 @@ export function TopUpRenewalModal({
         enabled: isOpen && !!loan?.id,
     });
 
-    const [mode, setMode] = useState<TopUpMode>('RENEW_WITH_INTEREST_DEDUCTED');
+    const [mode, setMode] = useState<TopUpMode>('RENEW_INTEREST_ONLY');
     const [topupAmount, setTopupAmount] = useState<number>(2000);
+    const [principalPaid, setPrincipalPaid] = useState<number>(0);
     const [netInHand, setNetInHand] = useState<number>(1100);
     const [paymentMode, setPaymentMode] = useState<'CASH' | 'UPI' | 'BANK_TRANSFER'>('CASH');
     const [notes, setNotes] = useState<string>('');
@@ -68,14 +69,26 @@ export function TopUpRenewalModal({
 
     const currentPrincipal = loan?.principalAmount || 0;
     const interestAccrued = quote?.interestDue ?? Math.round(currentPrincipal * 0.03 * 3);
+    const isPaymentRenewal = mode === 'RENEW_INTEREST_ONLY' || mode === 'RENEW_PARTIAL_PRINCIPAL';
 
     const totalValuation = useMemo(() => {
         return (loan?.jewelleryItems || []).reduce((acc: number, item: any) => acc + (item.valuation || 0), 0);
     }, [loan]);
 
     const maxLtvAmount = totalValuation > 0 ? Math.round(totalValuation * 0.75) : currentPrincipal * 1.5;
-    const newPrincipal = currentPrincipal + (topupAmount || 0);
-    const isLtvExceeded = totalValuation > 0 && newPrincipal > maxLtvAmount;
+    const newPrincipal =
+        mode === 'RENEW_INTEREST_ONLY'
+            ? currentPrincipal
+            : mode === 'RENEW_PARTIAL_PRINCIPAL'
+              ? Math.max(0, currentPrincipal - (principalPaid || 0))
+              : currentPrincipal + (topupAmount || 0);
+    const isLtvExceeded = !isPaymentRenewal && totalValuation > 0 && newPrincipal > maxLtvAmount;
+    const totalToCollect =
+        mode === 'RENEW_INTEREST_ONLY'
+            ? interestAccrued
+            : mode === 'RENEW_PARTIAL_PRINCIPAL'
+              ? interestAccrued + (principalPaid || 0)
+              : 0;
 
     const handleTopupChange = (val: number) => {
         setTopupAmount(val);
@@ -97,9 +110,12 @@ export function TopUpRenewalModal({
 
     const handleModeSwitch = (newMode: TopUpMode) => {
         setMode(newMode);
-        if (newMode === 'RENEW_WITH_INTEREST_DEDUCTED') {
+        setErrorMsg(null);
+        if (newMode === 'RENEW_PARTIAL_PRINCIPAL' && principalPaid <= 0) {
+            setPrincipalPaid(Math.round(currentPrincipal / 2));
+        } else if (newMode === 'RENEW_WITH_INTEREST_DEDUCTED') {
             setNetInHand(Math.max(0, topupAmount - interestAccrued));
-        } else {
+        } else if (newMode === 'DIRECT_TOPUP') {
             setNetInHand(topupAmount);
         }
     };
@@ -110,8 +126,9 @@ export function TopUpRenewalModal({
             setCustomerSignature(null);
             setCompletedResult(null);
             setErrorMsg(null);
+            setPrincipalPaid(Math.round((loan?.principalAmount || 0) / 2));
         }
-    }, [isOpen]);
+    }, [isOpen, loan?.principalAmount]);
 
     useEffect(() => {
         if (quote?.interestDue != null && mode === 'RENEW_WITH_INTEREST_DEDUCTED') {
@@ -123,9 +140,10 @@ export function TopUpRenewalModal({
         mutationFn: () =>
             topupLoan(loan.id, {
                 mode,
-                topupAmount,
-                interestDeducted: mode === 'RENEW_WITH_INTEREST_DEDUCTED' ? interestAccrued : 0,
-                netDisbursed: netInHand,
+                topupAmount: isPaymentRenewal ? 0 : topupAmount,
+                principalPaid: mode === 'RENEW_PARTIAL_PRINCIPAL' ? principalPaid : 0,
+                interestDeducted: mode === 'DIRECT_TOPUP' ? 0 : interestAccrued,
+                netDisbursed: isPaymentRenewal ? 0 : netInHand,
                 paymentMode,
                 notes,
                 customerPhotoUrl: customerPhoto || undefined,
@@ -201,12 +219,18 @@ export function TopUpRenewalModal({
                             </div>
                             <div>
                                 <h3 className="text-lg font-bold text-slate-950">
-                                    {completedResult.summary.mode === 'RENEW_WITH_INTEREST_DEDUCTED'
-                                        ? 'Loan Renewed with Extra Money'
-                                        : 'Direct Extra Money Disbursed'}
+                                    {completedResult.summary.mode === 'RENEW_INTEREST_ONLY'
+                                        ? 'Loan Renewed (Interest Paid)'
+                                        : completedResult.summary.mode === 'RENEW_PARTIAL_PRINCIPAL'
+                                          ? 'Loan Renewed (Interest & Partial Principal Paid)'
+                                          : completedResult.summary.mode === 'RENEW_WITH_INTEREST_DEDUCTED'
+                                            ? 'Loan Renewed with Extra Money'
+                                            : 'Direct Extra Money Disbursed'}
                                 </h3>
                                 <p className="mt-0.5 text-xs text-slate-500">
-                                    Ledger updated. Collateral remains pledged in vault.
+                                    {completedResult.summary.mode === 'DIRECT_TOPUP'
+                                        ? 'Principal updated. Original pledge date retained; collateral remains in vault.'
+                                        : 'Start date reset to today. Collateral remains pledged in vault.'}
                                 </p>
                             </div>
 
@@ -215,20 +239,45 @@ export function TopUpRenewalModal({
                                     <span>Previous Principal</span>
                                     <span className="font-mono font-semibold text-slate-900">{fmt(completedResult.summary.previousPrincipal)}</span>
                                 </div>
-                                <div className="flex justify-between text-emerald-700">
-                                    <span>Extra Money Added</span>
-                                    <span className="font-mono font-semibold">+{fmt(completedResult.summary.topupAmount)}</span>
-                                </div>
-                                {completedResult.summary.interestDeducted > 0 && (
-                                    <div className="flex justify-between text-amber-700">
-                                        <span>Interest Deducted</span>
-                                        <span className="font-mono font-semibold">-{fmt(completedResult.summary.interestDeducted)}</span>
+                                {completedResult.summary.topupAmount > 0 && (
+                                    <div className="flex justify-between text-emerald-700">
+                                        <span>Extra Money Added</span>
+                                        <span className="font-mono font-semibold">+{fmt(completedResult.summary.topupAmount)}</span>
                                     </div>
                                 )}
-                                <div className="flex justify-between border-t border-slate-200 pt-2 font-bold text-slate-950">
-                                    <span>Net Cash Handed Over</span>
-                                    <span className="font-mono text-base text-emerald-700">{fmt(completedResult.summary.netDisbursed)}</span>
-                                </div>
+                                {(completedResult.summary.principalPaid ?? 0) > 0 && (
+                                    <div className="flex justify-between text-emerald-700">
+                                        <span>Principal Paid</span>
+                                        <span className="font-mono font-semibold">-{fmt(completedResult.summary.principalPaid)}</span>
+                                    </div>
+                                )}
+                                {completedResult.summary.interestDeducted > 0 && (
+                                    <div className="flex justify-between text-amber-700">
+                                        <span>
+                                            {completedResult.summary.mode === 'RENEW_WITH_INTEREST_DEDUCTED'
+                                                ? 'Interest Deducted'
+                                                : 'Interest Paid'}
+                                        </span>
+                                        <span className="font-mono font-semibold">
+                                            {completedResult.summary.mode === 'RENEW_WITH_INTEREST_DEDUCTED' ? '-' : ''}
+                                            {fmt(completedResult.summary.interestDeducted)}
+                                        </span>
+                                    </div>
+                                )}
+                                {completedResult.summary.mode === 'RENEW_INTEREST_ONLY' ||
+                                completedResult.summary.mode === 'RENEW_PARTIAL_PRINCIPAL' ? (
+                                    <div className="flex justify-between border-t border-slate-200 pt-2 font-bold text-slate-950">
+                                        <span>Total Collected</span>
+                                        <span className="font-mono text-base text-emerald-700">
+                                            {fmt((completedResult.summary.interestDeducted || 0) + (completedResult.summary.principalPaid || 0))}
+                                        </span>
+                                    </div>
+                                ) : (
+                                    <div className="flex justify-between border-t border-slate-200 pt-2 font-bold text-slate-950">
+                                        <span>Net Cash Handed Over</span>
+                                        <span className="font-mono text-base text-emerald-700">{fmt(completedResult.summary.netDisbursed)}</span>
+                                    </div>
+                                )}
                                 <div className="flex justify-between font-bold text-slate-950">
                                     <span>New Principal</span>
                                     <span className="font-mono text-base">{fmt(completedResult.summary.newPrincipal)}</span>
@@ -243,7 +292,7 @@ export function TopUpRenewalModal({
                                     className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700"
                                 >
                                     <Printer className="h-4 w-4" />{' '}
-                                    {completedResult.summary.mode === 'RENEW_WITH_INTEREST_DEDUCTED'
+                                    {completedResult.summary.mode !== 'DIRECT_TOPUP'
                                         ? 'Print Renewal Receipt'
                                         : 'Print Extra Money Slip'}
                                 </a>
@@ -261,21 +310,63 @@ export function TopUpRenewalModal({
                             {/* Left Column: Mode + Calculator + Payment */}
                             <div className="space-y-4 lg:col-span-7">
                                 {/* Mode Selector */}
-                                <div className="grid grid-cols-2 gap-3">
+                                <div className="grid grid-cols-2 gap-2.5">
                                     <button
                                         type="button"
-                                        onClick={() => handleModeSwitch('RENEW_WITH_INTEREST_DEDUCTED')}
-                                        className={`rounded-xl border-2 p-3.5 text-left transition ${
-                                            mode === 'RENEW_WITH_INTEREST_DEDUCTED'
+                                        onClick={() => handleModeSwitch('RENEW_INTEREST_ONLY')}
+                                        className={`rounded-xl border-2 p-3 text-left transition ${
+                                            mode === 'RENEW_INTEREST_ONLY'
                                                 ? 'border-emerald-500 bg-emerald-50/50'
                                                 : 'border-slate-200 bg-white hover:border-slate-300'
                                         }`}
                                     >
                                         <div className="flex items-center justify-between">
                                             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                                                <Sparkles className="h-3 w-3" /> Recommended
+                                                <Sparkles className="h-3 w-3" /> Renew · Interest Only
                                             </span>
-                                            {mode === 'RENEW_WITH_INTEREST_DEDUCTED' && <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
+                                            {mode === 'RENEW_INTEREST_ONLY' && <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
+                                        </div>
+                                        <p className="mt-1.5 text-sm font-bold text-slate-950">Pay Interest & Reset Date</p>
+                                        <p className="mt-0.5 text-[11px] text-slate-500">
+                                            Collect {fmt(interestAccrued)} interest · Same principal ({fmt(currentPrincipal)})
+                                        </p>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => handleModeSwitch('RENEW_PARTIAL_PRINCIPAL')}
+                                        className={`rounded-xl border-2 p-3 text-left transition ${
+                                            mode === 'RENEW_PARTIAL_PRINCIPAL'
+                                                ? 'border-sky-500 bg-sky-50/50'
+                                                : 'border-slate-200 bg-white hover:border-slate-300'
+                                        }`}
+                                    >
+                                        <div className="flex items-center justify-between">
+                                            <span className="inline-flex items-center rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800">
+                                                Renew · Reduce Principal
+                                            </span>
+                                            {mode === 'RENEW_PARTIAL_PRINCIPAL' && <CheckCircle2 className="h-4 w-4 text-sky-600" />}
+                                        </div>
+                                        <p className="mt-1.5 text-sm font-bold text-slate-950">Part Principal + Interest</p>
+                                        <p className="mt-0.5 text-[11px] text-slate-500">
+                                            Collect full interest + part principal · New date & lower principal
+                                        </p>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => handleModeSwitch('RENEW_WITH_INTEREST_DEDUCTED')}
+                                        className={`rounded-xl border-2 p-3 text-left transition ${
+                                            mode === 'RENEW_WITH_INTEREST_DEDUCTED'
+                                                ? 'border-indigo-500 bg-indigo-50/50'
+                                                : 'border-slate-200 bg-white hover:border-slate-300'
+                                        }`}
+                                    >
+                                        <div className="flex items-center justify-between">
+                                            <span className="inline-flex items-center rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-800">
+                                                Renew + Top-Up
+                                            </span>
+                                            {mode === 'RENEW_WITH_INTEREST_DEDUCTED' && <CheckCircle2 className="h-4 w-4 text-indigo-600" />}
                                         </div>
                                         <p className="mt-1.5 text-sm font-bold text-slate-950">Renew with Extra Money</p>
                                         <p className="mt-0.5 text-[11px] text-slate-500">
@@ -286,7 +377,7 @@ export function TopUpRenewalModal({
                                     <button
                                         type="button"
                                         onClick={() => handleModeSwitch('DIRECT_TOPUP')}
-                                        className={`rounded-xl border-2 p-3.5 text-left transition ${
+                                        className={`rounded-xl border-2 p-3 text-left transition ${
                                             mode === 'DIRECT_TOPUP'
                                                 ? 'border-amber-500 bg-amber-50/50'
                                                 : 'border-slate-200 bg-white hover:border-slate-300'
@@ -307,49 +398,120 @@ export function TopUpRenewalModal({
 
                                 {/* Calculator */}
                                 <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                        <div>
-                                            <label className="mb-1 block text-xs font-semibold text-slate-700">
-                                                Extra Money to Add (₹)
-                                            </label>
-                                            <div className="relative">
-                                                <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-slate-400">₹</span>
-                                                <input
-                                                    type="number"
-                                                    min={100}
-                                                    step={100}
-                                                    value={topupAmount || ''}
-                                                    onChange={(e) => handleTopupChange(Number(e.target.value))}
-                                                    className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-7 pr-3 font-mono text-base font-bold text-slate-950 focus:border-amber-500 focus:outline-none"
-                                                />
+                                    {mode === 'RENEW_INTEREST_ONLY' ? (
+                                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                            <div className="rounded-lg border border-emerald-200 bg-white p-3">
+                                                <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                                                    Interest to Collect
+                                                </span>
+                                                <span className="mt-1 block font-mono text-lg font-bold text-emerald-700">
+                                                    {fmt(interestAccrued)}
+                                                </span>
+                                                <span className="mt-0.5 block text-[11px] text-slate-500">
+                                                    Clears accrued interest & resets start date to Today
+                                                </span>
                                             </div>
-                                            <p className="mt-1 text-[11px] text-slate-500">
-                                                New principal: <span className="font-mono font-semibold text-slate-800">{fmt(newPrincipal)}</span>
-                                            </p>
+                                            <div className="rounded-lg border border-slate-200 bg-white p-3">
+                                                <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                                                    Principal (Unchanged)
+                                                </span>
+                                                <span className="mt-1 block font-mono text-lg font-bold text-slate-900">
+                                                    {fmt(currentPrincipal)}
+                                                </span>
+                                                <span className="mt-0.5 block text-[11px] text-slate-500">
+                                                    New 12-month tenure starts from Today
+                                                </span>
+                                            </div>
                                         </div>
+                                    ) : mode === 'RENEW_PARTIAL_PRINCIPAL' ? (
+                                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                            <div>
+                                                <div className="mb-1 flex items-center justify-between">
+                                                    <label className="text-xs font-semibold text-slate-700">
+                                                        Principal Paid Now (₹)
+                                                    </label>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setPrincipalPaid(Math.round(currentPrincipal / 2))}
+                                                        className="text-[11px] font-semibold text-sky-700 hover:underline"
+                                                    >
+                                                        Half ({fmt(Math.round(currentPrincipal / 2))})
+                                                    </button>
+                                                </div>
+                                                <div className="relative">
+                                                    <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-slate-400">₹</span>
+                                                    <input
+                                                        type="number"
+                                                        min={100}
+                                                        max={Math.max(100, currentPrincipal - 1)}
+                                                        step={100}
+                                                        value={principalPaid || ''}
+                                                        onChange={(e) => setPrincipalPaid(Number(e.target.value))}
+                                                        className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-7 pr-3 font-mono text-base font-bold text-slate-950 focus:border-sky-500 focus:outline-none"
+                                                    />
+                                                </div>
+                                                <p className="mt-1 text-[11px] text-slate-500">
+                                                    New principal: <span className="font-mono font-semibold text-slate-800">{fmt(newPrincipal)}</span>
+                                                </p>
+                                            </div>
 
-                                        <div>
-                                            <label className="mb-1 block text-xs font-semibold text-slate-700">
-                                                Cash in Hand (₹)
-                                            </label>
-                                            <div className="relative">
-                                                <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-slate-400">₹</span>
-                                                <input
-                                                    type="number"
-                                                    min={100}
-                                                    step={100}
-                                                    value={netInHand || ''}
-                                                    onChange={(e) => handleNetInHandChange(Number(e.target.value))}
-                                                    className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-7 pr-3 font-mono text-base font-bold text-emerald-700 focus:border-emerald-500 focus:outline-none"
-                                                />
+                                            <div className="rounded-lg border border-sky-200 bg-white p-3">
+                                                <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                                                    Full Interest + Part Principal
+                                                </span>
+                                                <span className="mt-1 block font-mono text-lg font-bold text-sky-700">
+                                                    {fmt(totalToCollect)}
+                                                </span>
+                                                <span className="mt-0.5 block text-[11px] text-slate-500">
+                                                    Interest {fmt(interestAccrued)} + Principal {fmt(principalPaid)} · Date resets Today
+                                                </span>
                                             </div>
-                                            <p className="mt-1 text-[11px] text-slate-500">
-                                                {mode === 'RENEW_WITH_INTEREST_DEDUCTED'
-                                                    ? `After ${fmt(interestAccrued)} interest deduction`
-                                                    : 'Full amount handed over'}
-                                            </p>
                                         </div>
-                                    </div>
+                                    ) : (
+                                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                            <div>
+                                                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                                                    Extra Money to Add (₹)
+                                                </label>
+                                                <div className="relative">
+                                                    <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-slate-400">₹</span>
+                                                    <input
+                                                        type="number"
+                                                        min={100}
+                                                        step={100}
+                                                        value={topupAmount || ''}
+                                                        onChange={(e) => handleTopupChange(Number(e.target.value))}
+                                                        className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-7 pr-3 font-mono text-base font-bold text-slate-950 focus:border-amber-500 focus:outline-none"
+                                                    />
+                                                </div>
+                                                <p className="mt-1 text-[11px] text-slate-500">
+                                                    New principal: <span className="font-mono font-semibold text-slate-800">{fmt(newPrincipal)}</span>
+                                                </p>
+                                            </div>
+
+                                            <div>
+                                                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                                                    Cash in Hand (₹)
+                                                </label>
+                                                <div className="relative">
+                                                    <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-slate-400">₹</span>
+                                                    <input
+                                                        type="number"
+                                                        min={100}
+                                                        step={100}
+                                                        value={netInHand || ''}
+                                                        onChange={(e) => handleNetInHandChange(Number(e.target.value))}
+                                                        className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-7 pr-3 font-mono text-base font-bold text-emerald-700 focus:border-emerald-500 focus:outline-none"
+                                                    />
+                                                </div>
+                                                <p className="mt-1 text-[11px] text-slate-500">
+                                                    {mode === 'RENEW_WITH_INTEREST_DEDUCTED'
+                                                        ? `After ${fmt(interestAccrued)} interest deduction`
+                                                        : 'Full amount handed over'}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    )}
 
                                     {isLtvExceeded && (
                                         <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
@@ -463,8 +625,12 @@ export function TopUpRenewalModal({
                                 {/* Action Summary */}
                                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-3">
                                     <div className="flex items-center justify-between">
-                                        <span className="text-xs font-medium text-slate-600">Net Cash to Disburse</span>
-                                        <span className="font-mono text-lg font-bold text-emerald-700">{fmt(netInHand)}</span>
+                                        <span className="text-xs font-medium text-slate-600">
+                                            {isPaymentRenewal ? 'Total to Collect' : 'Net Cash to Disburse'}
+                                        </span>
+                                        <span className="font-mono text-lg font-bold text-emerald-700">
+                                            {isPaymentRenewal ? fmt(totalToCollect) : fmt(netInHand)}
+                                        </span>
                                     </div>
                                     <div className="flex gap-2">
                                         <button
@@ -476,7 +642,14 @@ export function TopUpRenewalModal({
                                         </button>
                                         <button
                                             type="button"
-                                            disabled={mutation.isPending || topupAmount <= 0 || !customerPhoto || !customerSignature}
+                                            disabled={
+                                                mutation.isPending ||
+                                                !customerPhoto ||
+                                                !customerSignature ||
+                                                (mode === 'RENEW_PARTIAL_PRINCIPAL' &&
+                                                    (principalPaid <= 0 || principalPaid >= currentPrincipal)) ||
+                                                (!isPaymentRenewal && topupAmount <= 0)
+                                            }
                                             onClick={() => mutation.mutate()}
                                             className="inline-flex flex-[2] items-center justify-center gap-1.5 rounded-lg bg-slate-900 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50"
                                         >
@@ -488,7 +661,9 @@ export function TopUpRenewalModal({
                                             ) : (
                                                 <>
                                                     <Coins className="h-3.5 w-3.5" />
-                                                    Disburse {fmt(netInHand)}
+                                                    {isPaymentRenewal
+                                                        ? `Renew & Collect ${fmt(totalToCollect)}`
+                                                        : `Disburse ${fmt(netInHand)}`}
                                                 </>
                                             )}
                                         </button>
