@@ -1,104 +1,65 @@
 'use client';
 
-/**
- * 9-step loan closure wizard.
- * Each step gates on the previous completing successfully.
- * Distinct amber/red visual treatment per FRONTEND_PRD.md §82.
- *
- * NOTE: This is provisional — the backend has no single closure-orchestration
- * endpoint yet. Each step calls individual existing endpoints. This wizard's
- * step-gating enforces the sequence client-side only and will need rework
- * once the backend closure orchestration module is built.
- */
-
+import * as React from 'react';
 import { use, useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getLoan, getClosureChecklist, closeLoan } from '@/lib/api/loans';
-import { verifyBiometric, biometricFallback } from '@/lib/api/biometric';
-import { createPayment } from '@/lib/api/payments';
-import { retrievePacket, releasePacket } from '@/lib/api/packets';
-import { createPaymentSchema, type CreatePaymentDto } from '@/lib/schemas';
-import { useForm, useWatch } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { RoleGate } from '@/components/shared/RoleGate';
-import { ArrowLeft, Shield, AlertTriangle, Check, Printer, FileCheck2, Calculator, Sparkles, Lock, ShieldCheck, CheckCircle2, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
+import {
+    AlertTriangle,
+    ArrowLeft,
+    Banknote,
+    Building2,
+    Camera,
+    CheckCircle2,
+    Fingerprint,
+    Gem,
+    Package,
+    Printer,
+    RefreshCw,
+    Smartphone,
+    UnlockKeyhole,
+} from 'lucide-react';
+import { getLoan, getClosureChecklist, closeLoan } from '@/lib/api/loans';
+import { verifyBiometric } from '@/lib/api/biometric';
+import { createPayment } from '@/lib/api/payments';
+import { retrievePacket } from '@/lib/api/packets';
 import { getClosureReceiptPdfUrl } from '@/lib/api/documents';
 import { getSettlementQuote } from '@/lib/api/interest';
-import { getSession } from '@/lib/auth/session';
-
-type Step =
-    | 'identify'
-    | 'verify_customer'
-    | 'fingerprint'
-    | 'payment'
-    | 'retrieve'
-    | 'jewellery'
-    | 'release'
-    | 'acknowledgement'
-    | 'closed';
-
-const STEP_LABELS: Record<Step, string> = {
-    identify: '1. Loan Identification',
-    verify_customer: '2. Customer Verification',
-    fingerprint: '3. Fingerprint Verification',
-    payment: '4. Final Settlement',
-    retrieve: '5. Packet Retrieval',
-    jewellery: '6. Jewellery Verification',
-    release: '7. Gold Release',
-    acknowledgement: '8. Customer Acknowledgement',
-    closed: '9. Loan Closed',
-};
-
-const STEP_ORDER: Step[] = [
-    'identify', 'verify_customer', 'fingerprint', 'payment',
-    'retrieve', 'jewellery', 'release', 'acknowledgement', 'closed',
-];
-
-const inputCls = 'w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent disabled:bg-gray-50';
+import { LoanStatusBadge } from '@/components/shared/StatusBadge';
+import { SignaturePad } from '@/components/shared/SignaturePad';
+import { PhotoCaptureModal } from '@/components/shared/PhotoCaptureModal';
+import { formatExactLoanDuration } from '@/lib/utils';
 
 function fmt(n?: number | null) {
     if (n == null) return '—';
-    return `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    return `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-function StepSidebar({ current }: { current: Step }) {
-    const currentIdx = STEP_ORDER.indexOf(current);
-    return (
-        <div className="w-56 flex-shrink-0">
-            <div className="space-y-1">
-                {STEP_ORDER.map((step, i) => {
-                    const done = i < currentIdx;
-                    const active = step === current;
-                    return (
-                        <div key={step} className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs ${active ? 'bg-amber-100 text-amber-800 font-semibold'
-                                : done ? 'text-green-700'
-                                    : 'text-gray-400'
-                            }`}>
-                            <div className={`w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 ${active ? 'bg-amber-500 text-white'
-                                    : done ? 'bg-green-500 text-white'
-                                        : 'bg-gray-200 text-gray-400'
-                                }`}>
-                                {done ? <Check className="w-2.5 h-2.5" /> : <span className="text-[10px]">{i + 1}</span>}
-                            </div>
-                            {STEP_LABELS[step].replace(/^\d+\. /, '')}
-                        </div>
-                    );
-                })}
-            </div>
-        </div>
-    );
-}
+const PAY_MODES = [
+    { value: 'CASH', label: 'Cash', icon: Banknote },
+    { value: 'UPI', label: 'UPI', icon: Smartphone },
+    { value: 'BANK_TRANSFER', label: 'Bank', icon: Building2 },
+] as const;
 
-export default function ClosureWizardPage({ params }: { params: Promise<{ loanId: string }> }) {
+export default function LoanClosurePage({ params }: { params: Promise<{ loanId: string }> }) {
     const { loanId } = use(params);
     const qc = useQueryClient();
-    const [step, setStep] = useState<Step>('identify');
+
+    const [paymentMode, setPaymentMode] = useState<'CASH' | 'UPI' | 'BANK_TRANSFER'>('CASH');
+    const [transactionRef, setTransactionRef] = useState('');
+    const [isPaying, setIsPaying] = useState(false);
+    const [isRetrieving, setIsRetrieving] = useState(false);
+    const [isVerifyingBio, setIsVerifyingBio] = useState(false);
     const [bioResult, setBioResult] = useState<string | null>(null);
-    const [bioFallback, setBioFallback] = useState(false);
+    const [ownerOverride, setOwnerOverride] = useState(false);
+    const [jewelleryVerified, setJewelleryVerified] = useState(false);
+    const [releaseSignature, setReleaseSignature] = useState<string | null>(null);
+    const [releasePhoto, setReleasePhoto] = useState<string | null>(null);
+    const [isPhotoOpen, setIsPhotoOpen] = useState(false);
     const [closureNotes, setClosureNotes] = useState('');
     const [isClosing, setIsClosing] = useState(false);
+    const [closedSuccess, setClosedSuccess] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     const { data: loan, isLoading } = useQuery({
@@ -107,760 +68,528 @@ export default function ClosureWizardPage({ params }: { params: Promise<{ loanId
     });
 
     const { data: checklist, refetch: refetchChecklist } = useQuery({
-        queryKey: ['closure-checklist', loanId],
-        queryFn: () => getClosureChecklist(loanId),
-        enabled: !!loanId,
-    });
-
-    const outstanding = loan?.ledgerEntries?.length
-        ? loan.ledgerEntries[loan.ledgerEntries.length - 1].balanceAfter
-        : loan?.principalAmount ?? 0;
-
-    const {
-        register, handleSubmit, control, setValue,
-        formState: { isSubmitting: paymentSubmitting },
-    } = useForm<CreatePaymentDto>({
-        resolver: zodResolver(createPaymentSchema),
-        defaultValues: { loanId, principalComponent: 0, interestComponent: 0, penaltyComponent: 0, otherCharges: 0 },
+        queryKey: ['closure-checklist', loan?.id || loanId],
+        queryFn: () => getClosureChecklist(loan?.id || loanId),
+        enabled: !!(loan?.id || loanId),
     });
 
     const { data: quote } = useQuery({
-        queryKey: ['settlement-quote', loanId],
-        queryFn: () => getSettlementQuote(loanId),
-        enabled: !!loanId,
+        queryKey: ['settlement-quote', loan?.id || loanId],
+        queryFn: () => getSettlementQuote(loan?.id || loanId),
+        enabled: !!(loan?.id || loanId) && loan?.status !== 'CLOSED',
     });
 
-    const fillSettlementValues = () => {
-        if (!quote) return;
-        setValue('amount', quote.totalDue, { shouldValidate: true });
-        setValue('principalComponent', quote.principalOutstanding, { shouldValidate: true });
-        setValue('interestComponent', quote.interestDue, { shouldValidate: true });
-        setValue('penaltyComponent', quote.penaltyDue, { shouldValidate: true });
-        setValue('otherCharges', quote.otherChargesDue, { shouldValidate: true });
+    const refreshAll = async () => {
+        await Promise.all([
+            qc.invalidateQueries({ queryKey: ['loan'] }),
+            qc.invalidateQueries({ queryKey: ['loans'] }),
+            qc.invalidateQueries({ queryKey: ['closure-checklist'] }),
+            qc.invalidateQueries({ queryKey: ['settlement-quote'] }),
+        ]);
+        await refetchChecklist();
     };
 
-    const [payAmt, payPrincipal, payInterest, payPenalty, payOther] = useWatch({
-        control,
-        name: ['amount', 'principalComponent', 'interestComponent', 'penaltyComponent', 'otherCharges'],
-    });
-    const componentSum = (payPrincipal ?? 0) + (payInterest ?? 0) + (payPenalty ?? 0) + (payOther ?? 0);
-    const sumOk = payAmt ? Math.abs(componentSum - payAmt) < 0.01 : false;
-
-    async function advance() {
-        refetchChecklist();
-        setStep(s => STEP_ORDER[STEP_ORDER.indexOf(s) + 1] as Step);
-    }
-    async function doVerify() {
+    const handleSettleBalance = async () => {
+        if (!loan || !quote) return;
         setError(null);
-        if (!loan?.customer?.id) return;
+        setIsPaying(true);
         try {
-            const r = await verifyBiometric(loan.customer.id, loanId);
-            setBioResult(r.result);
-            refetchChecklist();
-            if (r.result === 'MATCH') { setTimeout(advance, 1000); }
-        } catch (e: any) { setError(e.message); }
-    }
+            await createPayment({
+                loanId: loan.id,
+                amount: quote.totalDue,
+                mode: paymentMode,
+                principalComponent: quote.principalOutstanding,
+                interestComponent: quote.interestDue,
+                penaltyComponent: quote.penaltyDue,
+                otherCharges: quote.otherChargesDue,
+                transactionRef: transactionRef.trim() || undefined,
+                notes: 'Final settlement at loan closure',
+            });
+            await refreshAll();
+        } catch (e: any) {
+            setError(e?.message || 'Failed to record final settlement');
+        } finally {
+            setIsPaying(false);
+        }
+    };
 
-    async function doRetrieve() {
-        setError(null);
+    const handleRetrievePacket = async () => {
         if (!loan?.packet?.id) return;
+        setError(null);
+        setIsRetrieving(true);
         try {
-            await retrievePacket(loan.packet.id, 'Loan closure — packet retrieved for release');
-            await Promise.all([
-                qc.invalidateQueries({ queryKey: ['loan', loanId] }),
-                qc.invalidateQueries({ queryKey: ['closure-checklist', loanId] }),
-            ]);
-            advance();
-        } catch (e: any) { setError(e.message); }
-    }
+            await retrievePacket(loan.packet.id, 'Retrieved from vault for loan closure');
+            await refreshAll();
+        } catch (e: any) {
+            setError(e?.message || 'Failed to retrieve packet');
+        } finally {
+            setIsRetrieving(false);
+        }
+    };
 
-    async function doRelease() {
+    const handleBiometricVerify = async () => {
+        if (!loan?.customer?.id) return;
+        setError(null);
+        setIsVerifyingBio(true);
+        try {
+            const res = await verifyBiometric(loan.customer.id, loan.id);
+            setBioResult(res.result);
+            await refreshAll();
+        } catch (e: any) {
+            setError(e?.message || 'Biometric verification failed');
+        } finally {
+            setIsVerifyingBio(false);
+        }
+    };
+
+    const handleCloseLoan = async () => {
+        if (!loan) return;
         setError(null);
         setIsClosing(true);
         try {
-            await closeLoan(loanId, {
+            await closeLoan(loan.id, {
                 verifiedJewelleryCount: true,
-                notes: closureNotes || 'Full loan closure and physical gold handover to borrower',
-                biometricOverrideReason: bioFallback ? 'Owner-confirmed manual identity override' : undefined,
+                customerSignatureUrl: releaseSignature || undefined,
+                customerPhotoUrl: releasePhoto || undefined,
+                notes: closureNotes.trim() || 'Full loan closure and gold handover',
+                biometricOverrideReason:
+                    !checklist?.biometricVerified && ownerOverride
+                        ? 'Owner-confirmed customer identity at counter'
+                        : undefined,
             });
-            await Promise.all([
-                qc.invalidateQueries({ queryKey: ['loan', loanId] }),
-                qc.invalidateQueries({ queryKey: ['closure-checklist', loanId] }),
-            ]);
-            advance();
+            await refreshAll();
+            setClosedSuccess(true);
         } catch (e: any) {
-            setError(e.message);
+            setError(e?.message || 'Failed to close loan');
         } finally {
             setIsClosing(false);
         }
-    }
+    };
 
     if (isLoading) {
-        return <div className="p-8"><div className="h-64 bg-gray-100 rounded-xl animate-pulse" /></div>;
+        return (
+            <div className="mx-auto max-w-5xl p-6">
+                <div className="h-64 animate-pulse rounded-2xl bg-slate-100" />
+            </div>
+        );
     }
 
     if (!loan) {
-        return <div className="p-8 text-sm text-red-700">Loan not found.</div>;
+        return (
+            <div className="mx-auto max-w-5xl p-6 text-sm text-rose-700">
+                Loan not found.
+            </div>
+        );
+    }
+
+    const backHref = `/loans/${loan.loanCode || loan.id}`;
+    const boxLabel = loan.packet?.storageLocation?.locker || loan.packet?.storageLocation?.label;
+    const isSettled = checklist?.isSettled ?? false;
+    const packetRetrieved = checklist?.packetRetrieved ?? false;
+    const identityOk = Boolean(checklist?.biometricVerified || bioResult === 'MATCH' || ownerOverride);
+    const canFinalize = isSettled && packetRetrieved && identityOk && jewelleryVerified && Boolean(releaseSignature) && loan.status !== 'CLOSED';
+    const items = loan.jewelleryItems ?? [];
+    const totalNetWt = items.reduce((s, i) => s + i.netWeight, 0);
+
+    if (closedSuccess || loan.status === 'CLOSED') {
+        return (
+            <div className="mx-auto max-w-2xl p-6">
+                <div className="rounded-2xl border border-emerald-200 bg-white p-8 text-center shadow-xs space-y-5">
+                    <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                        <CheckCircle2 className="h-9 w-9" />
+                    </div>
+                    <div>
+                        <h1 className="text-xl font-bold text-slate-950">Loan Closed &amp; Gold Released</h1>
+                        <p className="mt-1 text-sm text-slate-500">
+                            <span className="font-mono font-semibold text-slate-700">{loan.loanCode}</span> · {loan.customer?.fullName}
+                        </p>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-left text-sm space-y-2">
+                        <div className="flex justify-between">
+                            <span className="text-slate-500">Status</span>
+                            <span className="font-semibold text-emerald-700">CLOSED · ZERO BALANCE</span>
+                        </div>
+                        <div className="flex justify-between">
+                            <span className="text-slate-500">Ornaments Released</span>
+                            <span className="font-semibold text-slate-900">{items.length} item(s) · {totalNetWt.toFixed(2)} g</span>
+                        </div>
+                        {loan.packet && (
+                            <div className="flex justify-between">
+                                <span className="text-slate-500">Packet</span>
+                                <span className="font-mono font-semibold text-slate-900">{loan.packet.packetCode}</span>
+                            </div>
+                        )}
+                    </div>
+                    <div className="flex flex-wrap justify-center gap-3">
+                        <a
+                            href={getClosureReceiptPdfUrl(loan.id)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-amber-700"
+                        >
+                            <Printer className="h-4 w-4" /> Print Closure Report (PDF)
+                        </a>
+                        <Link
+                            href={backHref}
+                            className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                            Back to Loan
+                        </Link>
+                    </div>
+                </div>
+            </div>
+        );
     }
 
     return (
-        <div className="p-8 max-w-5xl mx-auto">
-            {/* Warning header */}
-            <div className="rounded-xl bg-amber-600 text-white px-6 py-4 mb-6 flex items-center justify-between gap-4 shadow-sm">
-                <div className="flex items-center gap-3">
-                    <Shield className="w-6 h-6 flex-shrink-0 text-amber-200" />
-                    <div>
-                        <p className="font-bold flex items-center gap-2">
-                            <span>LOAN CLOSURE & GOLD RELEASE WORKFLOW</span>
-                            <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-amber-700/80 text-amber-100 uppercase tracking-wider">
-                                High Risk
+        <div className="mx-auto max-w-5xl p-4 lg:p-6 space-y-4">
+            {/* Clean Header */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <Link
+                        href={backHref}
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900"
+                    >
+                        <ArrowLeft className="h-3.5 w-3.5" /> Back to Loan
+                    </Link>
+                    <div className="mt-1 flex flex-wrap items-center gap-2.5">
+                        <h1 className="text-xl font-bold tracking-tight text-slate-950">Close Loan &amp; Release Gold</h1>
+                        <LoanStatusBadge status={loan.status} maturityDate={loan.maturityDate} />
+                        {boxLabel && (
+                            <span className="rounded-lg border border-amber-300 bg-amber-100 px-2.5 py-0.5 font-mono text-xs font-extrabold text-amber-950">
+                                {boxLabel}
                             </span>
-                        </p>
-                        <p className="text-xs text-amber-100 mt-0.5">
-                            Server-enforced closure transaction: validates zero financial debt, vault packet retrieval, customer biometric verification, and physical jewellery verification.
-                        </p>
+                        )}
                     </div>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                        <span className="font-mono font-semibold text-slate-700">{loan.loanCode}</span>
+                        {' · '}
+                        {loan.customer?.fullName}
+                        {loan.customer?.mobile ? ` (${loan.customer.mobile})` : ''}
+                        {' · '}
+                        Duration: <span className="font-semibold text-amber-800">{formatExactLoanDuration(loan.sanctionedDate || loan.createdAt)}</span>
+                    </p>
                 </div>
-                {checklist && (
-                    <div className="hidden sm:flex items-center gap-2 text-xs">
-                        <span className={`px-2.5 py-1 rounded-full font-semibold border ${
-                            checklist.isSettled ? 'bg-emerald-500/20 border-emerald-300 text-emerald-100' : 'bg-rose-500/20 border-rose-300 text-rose-100'
-                        }`}>
-                            {checklist.isSettled ? '✓ Zero Balance' : `Debt: ₹${checklist.outstandingPrincipal.toLocaleString('en-IN')}`}
-                        </span>
-                        <span className={`px-2.5 py-1 rounded-full font-semibold border ${
-                            checklist.packetRetrieved ? 'bg-emerald-500/20 border-emerald-300 text-emerald-100' : 'bg-amber-500/20 border-amber-300 text-amber-100'
-                        }`}>
-                            {checklist.packetRetrieved ? '✓ Retrieved from Safe' : checklist.packetStatus}
-                        </span>
-                    </div>
-                )}
             </div>
 
-            <Link href={`/loans/${loanId}`} className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-gray-800 mb-6 group">
-                <ArrowLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
-                Back to Loan
-            </Link>
+            {error && (
+                <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                    <span>{error}</span>
+                </div>
+            )}
 
-            <div className="flex gap-8">
-                <StepSidebar current={step} />
-
-                <div className="flex-1 bg-white rounded-xl border border-amber-200 p-6 space-y-5">
-                    {/* Step content */}
-
-                    {/* Step 1: Identify */}
-                    {step === 'identify' && (
-                        <div className="space-y-4">
-                            <h2 className="text-lg font-semibold text-gray-900">Loan Identification</h2>
-                            <div className="grid grid-cols-2 gap-4">
-                                {[
-                                    ['Loan Code', loan.loanCode],
-                                    ['Customer', loan.customer?.fullName],
-                                    ['Mobile', loan.customer?.mobile],
-                                    ['Status', loan.status],
-                                    ['Original Principal', fmt(loan.principalAmount)],
-                                    ['Outstanding', fmt(outstanding)],
-                                    ['Maturity Date', loan.maturityDate ? format(new Date(loan.maturityDate), 'd MMM yyyy') : '—'],
-                                    ['Packet', loan.packet?.packetCode ?? 'No packet'],
-                                ].map(([label, value]) => (
-                                    <div key={label} className="rounded-lg bg-gray-50 px-4 py-3">
-                                        <p className="text-xs text-gray-500">{label}</p>
-                                        <p className="text-sm font-semibold text-gray-900 mt-0.5">{value}</p>
-                                    </div>
-                                ))}
-                            </div>
-                            {loan.status !== 'ACTIVE' && loan.status !== 'OVERDUE' && (
-                                <div className="flex items-start gap-2 rounded-lg bg-red-50 border border-red-200 px-4 py-3">
-                                    <AlertTriangle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
-                                    <p className="text-sm text-red-700">This loan is in status {loan.status} — it may not be eligible for closure. Verify before proceeding.</p>
-                                </div>
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                {/* Left Column: 3 Pre-Release Checks */}
+                <div className="space-y-4 lg:col-span-7">
+                    {/* 1. Final Settlement */}
+                    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
+                        <div className="flex items-center justify-between">
+                            <h2 className="text-sm font-bold text-slate-950">1. Final Settlement</h2>
+                            {isSettled ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                                    <CheckCircle2 className="h-3.5 w-3.5" /> Zero Balance
+                                </span>
+                            ) : (
+                                <span className="font-mono text-sm font-bold text-rose-700">
+                                    Due: {fmt(quote?.totalDue ?? checklist?.outstandingPrincipal)}
+                                </span>
                             )}
-                            <button onClick={advance} className="rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-600 transition-colors">
-                                Confirm Loan Identified →
-                            </button>
                         </div>
-                    )}
 
-                    {/* Step 2: Customer verification */}
-                    {step === 'verify_customer' && (
-                        <div className="space-y-4">
-                            <h2 className="text-lg font-semibold text-gray-900">Customer Verification</h2>
-                            <div className="grid grid-cols-2 gap-4">
-                                {[
-                                    ['Name', loan.customer?.fullName],
-                                    ['Mobile', loan.customer?.mobile],
-                                    ['Customer Code', loan.customer?.customerCode],
-                                    ['KYC Status', loan.customer?.kycStatus],
-                                    ['Biometric', loan.customer?.biometricStatus],
-                                ].map(([label, value]) => (
-                                    <div key={label} className="rounded-lg bg-gray-50 px-4 py-3">
-                                        <p className="text-xs text-gray-500">{label}</p>
-                                        <p className="text-sm font-semibold text-gray-900 mt-0.5">{value ?? '—'}</p>
-                                    </div>
-                                ))}
-                            </div>
-                            <p className="text-sm text-gray-600">
-                                Verify that the person standing in front of you matches the details above. Check a valid photo ID.
-                            </p>
-                            <button onClick={advance} className="rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-600 transition-colors">
-                                Customer Identity Confirmed →
-                            </button>
-                        </div>
-                    )}
-
-                    {/* Step 3: Fingerprint */}
-                    {step === 'fingerprint' && (
-                        <div className="space-y-4">
-                            <h2 className="text-lg font-semibold text-gray-900">Fingerprint Verification</h2>
-                            {bioResult && (
-                                <div className={`rounded-xl border px-5 py-4 ${bioResult === 'MATCH' ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'
-                                    }`}>
-                                    <p className={`text-sm font-bold ${bioResult === 'MATCH' ? 'text-green-800' : 'text-red-800'}`}>
-                                        {bioResult === 'MATCH' ? '✓ Fingerprint Match — proceeding' : `✗ Result: ${bioResult}`}
-                                    </p>
-                                </div>
-                            )}
-                            {error && !bioFallback && (
-                                <div className="flex items-start gap-2 rounded-lg bg-red-50 border border-red-200 px-4 py-3">
-                                    <AlertTriangle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
-                                    <p className="text-sm text-red-700">{error}</p>
-                                </div>
-                            )}
-                            {loan.customer?.biometricStatus !== 'ENROLLED' && (
-                                <div className="rounded-lg bg-yellow-50 border border-yellow-200 px-4 py-3 text-sm text-yellow-800">
-                                    ⚠ Customer is not enrolled for biometric. Use authorized fallback.
-                                </div>
-                            )}
-
-                            {!bioFallback && (
-                                <div className="flex gap-3">
-                                    <button
-                                        onClick={doVerify}
-                                        disabled={loan.customer?.biometricStatus !== 'ENROLLED'}
-                                        className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 transition-colors"
-                                    >
-                                        Scan Fingerprint
-                                    </button>
-                                    <RoleGate roles={['OWNER', 'MANAGER']}>
-                                        <button onClick={() => setBioFallback(true)}
-                                            className="rounded-lg border border-amber-400 px-4 py-2.5 text-sm font-semibold text-amber-700 hover:bg-amber-50 transition-colors">
-                                            Use Authorized Fallback
-                                        </button>
-                                    </RoleGate>
-                                </div>
-                            )}
-
-                            {bioFallback && (
-                                <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-5">
-                                    <p className="text-sm font-semibold text-amber-800">Authorized Manual Override</p>
-                                    <p className="text-xs text-amber-700">
-                                        Fingerprint verification failed 3 times or the device is unavailable. Confirm the customer's identity and record why you are proceeding. This will be recorded in the audit log.
-                                    </p>
+                        {!isSettled && quote && (
+                            <div className="space-y-3 border-t border-slate-100 pt-3">
+                                <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3 text-xs">
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">Reason for override *</label>
-                                        <input type="text" id="fallback-reason" className={inputCls} />
+                                        <span className="block text-slate-500">Principal</span>
+                                        <span className="font-mono font-bold text-slate-900">{fmt(quote.principalOutstanding)}</span>
                                     </div>
-                                    <button
-                                        onClick={async () => {
-                                            const reason = (document.getElementById('fallback-reason') as HTMLInputElement)?.value;
-                                            const approvedById = getSession()?.user.id;
-                                            if (!reason || !approvedById || !loan.customer?.id) return;
-                                            setError(null);
-                                            try {
-                                                await biometricFallback(loan.customer.id, { reason, approvedById, loanId });
-                                                advance();
-                                            } catch (e: any) { setError(e.message); }
-                                        }}
-                                        className="rounded-lg bg-amber-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-700 transition-colors"
-                                    >
-                                        Submit Override & Continue
-                                    </button>
-                                    {error && <p className="text-sm text-red-700">{error}</p>}
+                                    <div>
+                                        <span className="block text-slate-500">Interest</span>
+                                        <span className="font-mono font-bold text-amber-700">{fmt(quote.interestDue)}</span>
+                                    </div>
+                                    <div>
+                                        <span className="block text-slate-500">Penalty</span>
+                                        <span className="font-mono font-bold text-slate-900">{fmt(quote.penaltyDue)}</span>
+                                    </div>
                                 </div>
-                            )}
 
-                            {bioResult === 'MATCH' && (
-                                <button onClick={advance} className="rounded-lg bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700 transition-colors">
-                                    Continue →
-                                </button>
-                            )}
-                        </div>
-                    )}
+                                <div className="flex flex-wrap items-center gap-2">
+                                    {PAY_MODES.map((m) => {
+                                        const Icon = m.icon;
+                                        const active = paymentMode === m.value;
+                                        return (
+                                            <button
+                                                key={m.value}
+                                                type="button"
+                                                onClick={() => setPaymentMode(m.value)}
+                                                className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition ${
+                                                    active
+                                                        ? 'border-slate-900 bg-slate-900 text-white'
+                                                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                                                }`}
+                                            >
+                                                <Icon className="h-3.5 w-3.5" />
+                                                {m.label}
+                                            </button>
+                                        );
+                                    })}
 
-                    {/* Step 4: Payment */}
-                    {step === 'payment' && (
-                        <div className="space-y-4">
-                            <div className="flex items-center justify-between">
-                                <h2 className="text-lg font-semibold text-gray-900">Final Settlement</h2>
-                                {quote && (
+                                    {(paymentMode === 'UPI' || paymentMode === 'BANK_TRANSFER') && (
+                                        <input
+                                            type="text"
+                                            value={transactionRef}
+                                            onChange={(e) => setTransactionRef(e.target.value)}
+                                            placeholder="UTR / Ref No."
+                                            className="h-8 flex-1 min-w-[140px] rounded-lg border border-slate-200 px-2.5 text-xs focus:border-amber-500 focus:outline-none"
+                                        />
+                                    )}
+
                                     <button
                                         type="button"
-                                        onClick={fillSettlementValues}
-                                        className="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 shadow-2xs transition-colors inline-flex items-center gap-1.5"
+                                        disabled={isPaying}
+                                        onClick={handleSettleBalance}
+                                        className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
                                     >
-                                        <Sparkles className="w-3.5 h-3.5" />
-                                        Auto-Fill Full Payoff ({fmt(quote.totalDue)})
+                                        {isPaying ? 'Recording…' : `Settle ${fmt(quote.totalDue)}`}
                                     </button>
-                                )}
-                            </div>
-
-                            <div className="rounded-xl bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-white border border-amber-200 p-4">
-                                <div className="flex items-center gap-2 mb-3">
-                                    <Calculator className="w-4 h-4 text-amber-700" />
-                                    <span className="text-xs font-bold text-gray-900">Calculated Payoff Quote (Reducing Balance)</span>
-                                    {quote && (
-                                        <span className="text-[11px] text-gray-500">
-                                            · {quote.daysElapsed} days active · {quote.interestRate}% p.a.
-                                            {quote.isOverdue && <span className="text-red-600 font-bold ml-1">({quote.overdueDays}d overdue)</span>}
-                                        </span>
-                                    )}
-                                </div>
-                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                                    <div className="bg-white rounded-lg p-2.5 border border-amber-100 shadow-2xs">
-                                        <p className="text-gray-500 text-[11px]">Principal</p>
-                                        <p className="font-bold text-gray-900 mt-0.5">{fmt(quote?.principalOutstanding ?? outstanding)}</p>
-                                    </div>
-                                    <div className="bg-white rounded-lg p-2.5 border border-amber-100 shadow-2xs">
-                                        <p className="text-gray-500 text-[11px]">Accrued Interest</p>
-                                        <p className="font-bold text-amber-700 mt-0.5">{fmt(quote?.interestDue ?? 0)}</p>
-                                    </div>
-                                    <div className="bg-white rounded-lg p-2.5 border border-amber-100 shadow-2xs">
-                                        <p className="text-gray-500 text-[11px]">Overdue Penalty</p>
-                                        <p className={`font-bold mt-0.5 ${(quote?.penaltyDue ?? 0) > 0 ? 'text-red-600' : 'text-gray-900'}`}>
-                                            {fmt(quote?.penaltyDue ?? 0)}
-                                        </p>
-                                    </div>
-                                    <div className="bg-amber-600 text-white rounded-lg p-2.5 shadow-xs">
-                                        <p className="text-amber-100 text-[11px] font-medium">Total Settlement</p>
-                                        <p className="font-extrabold text-sm mt-0.5">{fmt(quote?.totalDue ?? outstanding)}</p>
-                                    </div>
                                 </div>
                             </div>
+                        )}
+                    </section>
 
-                            <form
-                                onSubmit={handleSubmit(async (data) => {
-                                    setError(null);
-                                    try {
-                                        const enteredInterest = Number(data.interestComponent) || 0;
-                                        const calculatedInterest = quote?.interestDue ?? 0;
-                                        if (quote && calculatedInterest > 0 && Math.abs(enteredInterest - calculatedInterest) >= 0.5) {
-                                            const diff = calculatedInterest - enteredInterest;
-                                            const concessionNote = diff > 0 
-                                                ? `Final settlement interest: ₹${enteredInterest} (₹${diff.toFixed(2)} interest concession granted at checkout)`
-                                                : `Final settlement interest: ₹${enteredInterest} (+₹${Math.abs(diff).toFixed(2)} surcharge at checkout)`;
-                                            data.notes = data.notes ? `${data.notes} | ${concessionNote}` : concessionNote;
-                                        }
-                                        await createPayment(data as Record<string, unknown>);
-                                        qc.invalidateQueries({ queryKey: ['loan', loanId] });
-                                        advance();
-                                    } catch (e: any) { setError(e.message); }
-                                })}
-                                className="space-y-4"
-                            >
-                                <input type="hidden" {...register('loanId')} value={loanId} />
-                                
-                                {/* Manual Final Interest Highlight Card */}
-                                <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-4 space-y-3">
-                                    <div className="flex items-center justify-between">
-                                        <div>
-                                            <p className="text-xs font-bold text-amber-900 uppercase tracking-wider flex items-center gap-1.5">
-                                                <span>Final Agreed Interest Received at Counter</span>
-                                                <span className="text-[10px] bg-amber-200 text-amber-900 px-1.5 py-0.5 rounded font-medium">Editable</span>
-                                            </p>
-                                            <p className="text-[11px] text-amber-700 mt-0.5">
-                                                System calculated: <strong className="font-semibold">{fmt(quote?.interestDue ?? 0)}</strong>. You can enter any negotiated or rounded final interest amount below.
-                                            </p>
-                                        </div>
-                                        {quote && (payInterest != null) && (quote.interestDue - payInterest) > 0.5 && (
-                                            <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1 shadow-2xs">
-                                                🏷️ ₹{(quote.interestDue - payInterest).toFixed(2)} Concession
-                                            </span>
-                                        )}
-                                        {quote && (payInterest != null) && (payInterest - quote.interestDue) > 0.5 && (
-                                            <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800 border border-blue-300 flex items-center gap-1 shadow-2xs">
-                                                +₹{(payInterest - quote.interestDue).toFixed(2)} Surcharge
-                                            </span>
-                                        )}
-                                    </div>
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
-                                        <div>
-                                            <label className="block text-xs font-semibold text-gray-800 mb-1">Final Interest Received (₹) *</label>
-                                            <input
-                                                type="number"
-                                                step="0.01"
-                                                className="w-full rounded-lg border-2 border-amber-400 bg-white px-3.5 py-2 text-sm font-bold text-amber-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                                                value={payInterest ?? 0}
-                                                onChange={(e) => {
-                                                    const val = parseFloat(e.target.value) || 0;
-                                                    setValue('interestComponent', val, { shouldValidate: true });
-                                                    const newTot = Math.round(((payPrincipal ?? 0) + val + (payPenalty ?? 0) + (payOther ?? 0)) * 100) / 100;
-                                                    setValue('amount', newTot, { shouldValidate: true });
-                                                }}
-                                            />
-                                        </div>
-                                        <div className="bg-white rounded-lg p-2.5 border border-amber-200 text-xs">
-                                            <p className="text-gray-500 text-[11px]">Auto-Synced Total Settlement</p>
-                                            <p className="font-extrabold text-base text-gray-900 mt-0.5">{fmt(payAmt)}</p>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">Total Payoff Amount (₹) *</label>
-                                        <input 
-                                            type="number" 
-                                            step="0.01" 
-                                            className={inputCls} 
-                                            {...register('amount', { valueAsNumber: true })} 
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">Payment Mode *</label>
-                                        <select className={inputCls} {...register('mode')}>
-                                            <option value="">Select…</option>
-                                            <option value="CASH">Cash</option>
-                                            <option value="UPI">UPI</option>
-                                            <option value="BANK_TRANSFER">Bank Transfer</option>
-                                            <option value="OTHER">Other</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">Principal Component (₹)</label>
-                                        <input 
-                                            type="number" 
-                                            step="0.01" 
-                                            defaultValue={0} 
-                                            className={inputCls} 
-                                            {...register('principalComponent', { 
-                                                valueAsNumber: true,
-                                                onChange: (e) => {
-                                                    const val = parseFloat(e.target.value) || 0;
-                                                    const newTot = Math.round((val + (payInterest ?? 0) + (payPenalty ?? 0) + (payOther ?? 0)) * 100) / 100;
-                                                    setValue('amount', newTot, { shouldValidate: true });
-                                                }
-                                            })} 
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">Penalty Component (₹)</label>
-                                        <input 
-                                            type="number" 
-                                            step="0.01" 
-                                            defaultValue={0} 
-                                            className={inputCls} 
-                                            {...register('penaltyComponent', { 
-                                                valueAsNumber: true,
-                                                onChange: (e) => {
-                                                    const val = parseFloat(e.target.value) || 0;
-                                                    const newTot = Math.round(((payPrincipal ?? 0) + (payInterest ?? 0) + val + (payOther ?? 0)) * 100) / 100;
-                                                    setValue('amount', newTot, { shouldValidate: true });
-                                                }
-                                            })} 
-                                        />
-                                    </div>
-                                    <div className="col-span-2">
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">Other Charges (₹)</label>
-                                        <input 
-                                            type="number" 
-                                            step="0.01" 
-                                            defaultValue={0} 
-                                            className={inputCls} 
-                                            {...register('otherCharges', { 
-                                                valueAsNumber: true,
-                                                onChange: (e) => {
-                                                    const val = parseFloat(e.target.value) || 0;
-                                                    const newTot = Math.round(((payPrincipal ?? 0) + (payInterest ?? 0) + (payPenalty ?? 0) + val) * 100) / 100;
-                                                    setValue('amount', newTot, { shouldValidate: true });
-                                                }
-                                            })} 
-                                        />
-                                    </div>
-                                </div>
-
-                                <div className={`rounded-lg px-4 py-2 border text-sm ${!payAmt ? 'bg-gray-50 border-gray-200'
-                                        : sumOk ? 'bg-green-50 border-green-200 text-green-700'
-                                            : 'bg-red-50 border-red-200 text-red-700'
-                                    }`}>
-                                    Component total: {fmt(componentSum)}
-                                    {payAmt && !sumOk && ` — must equal ${fmt(payAmt)}`}
-                                    {payAmt && sumOk && ' ✓ Verified'}
-                                </div>
-
-                                {error && <p className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
-
-                                <button type="submit" disabled={paymentSubmitting || (!!payAmt && !sumOk)}
-                                    className="rounded-lg bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50 transition-colors flex items-center justify-center gap-2">
-                                    {paymentSubmitting ? 'Recording Settlement Payment…' : 'Record Final Payment & Continue →'}
-                                </button>
-                            </form>
-                        </div>
-                    )}
-
-                    {/* Step 5: Retrieve packet */}
-                    {step === 'retrieve' && (
-                        <div className="space-y-4">
-                            <h2 className="text-lg font-semibold text-gray-900">Packet Retrieval</h2>
-                            {loan.packet ? (
-                                <>
-                                    <div className="rounded-lg bg-gray-50 border border-gray-200 px-5 py-4 space-y-2">
-                                        <div className="flex justify-between">
-                                            <span className="text-sm text-gray-500">Packet</span>
-                                            <span className="text-sm font-semibold">{loan.packet.packetCode}</span>
-                                        </div>
-                                        {loan.packet.storageLocation && (
-                                            <div className="flex justify-between">
-                                                <span className="text-sm text-gray-500">Location</span>
-                                                <span className="text-sm font-mono font-semibold">{loan.packet.storageLocation.label}</span>
-                                            </div>
-                                        )}
-                                    </div>
-                                    <p className="text-sm text-gray-700">
-                                        Physically retrieve the packet from the storage location above before clicking below.
-                                    </p>
-                                    <RoleGate roles={['OWNER', 'MANAGER']} fallback={
-                                        <p className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">Owner access is required to retrieve a packet.</p>
-                                    }>
-                                        <button onClick={doRetrieve}
-                                            className="rounded-lg bg-amber-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-700 transition-colors">
-                                            Confirm Packet Retrieved →
-                                        </button>
-                                    </RoleGate>
-                                </>
+                    {/* 2. Retrieve Vault Packet */}
+                    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <h2 className="text-sm font-bold text-slate-950">2. Safe Vault Packet</h2>
+                                <p className="text-xs text-slate-500 mt-0.5">
+                                    {loan.packet ? (
+                                        <>
+                                            <span className="font-mono font-semibold text-slate-700">{loan.packet.packetCode}</span>
+                                            {boxLabel ? ` · ${boxLabel}` : ''}
+                                        </>
+                                    ) : 'No packet linked'}
+                                </p>
+                            </div>
+                            {packetRetrieved ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                                    <CheckCircle2 className="h-3.5 w-3.5" /> Retrieved
+                                </span>
                             ) : (
-                                <p className="text-sm text-red-700">No packet found for this loan. Cannot proceed with retrieval.</p>
+                                <button
+                                    type="button"
+                                    disabled={isRetrieving || !loan.packet}
+                                    onClick={handleRetrievePacket}
+                                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-900 transition hover:bg-amber-100 disabled:opacity-50"
+                                >
+                                    <Package className="h-3.5 w-3.5" />
+                                    {isRetrieving ? 'Retrieving…' : 'Mark Packet Retrieved'}
+                                </button>
                             )}
-                            {error && <p className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
                         </div>
-                    )}
+                    </section>
 
-                    {/* Step 6: Jewellery verification */}
-                    {step === 'jewellery' && (
-                        <div className="space-y-4">
-                            <h2 className="text-lg font-semibold text-gray-900">Jewellery Verification</h2>
-                            <p className="text-sm text-gray-700 font-medium">
-                                Compare the items listed below against what is physically inside the packet:
-                            </p>
-                            {loan.jewelleryItems?.map((item, i) => (
-                                <div key={item.id} className="rounded-xl border border-gray-200 px-5 py-4">
-                                    <div className="flex items-start justify-between">
-                                        <div>
-                                            <p className="text-sm font-bold text-gray-900">{i + 1}. {item.category}</p>
-                                            <p className="text-sm text-gray-600 mt-0.5">{item.description}</p>
-                                            <p className="text-xs text-gray-500 mt-1">{item.itemCode}</p>
-                                        </div>
-                                        <div className="text-right">
-                                            <p className="text-sm font-semibold text-gray-900">{item.netWeight}g net</p>
-                                            <p className="text-xs text-gray-500">{item.purityKarat} · {item.grossWeight}g gross</p>
-                                        </div>
-                                    </div>
-                                    {item.identifyingMarks && (
-                                        <p className="text-xs text-gray-600 mt-2 italic">Marks: {item.identifyingMarks}</p>
-                                    )}
-                                </div>
-                            ))}
-                            <div className="rounded-xl bg-amber-50 border-2 border-amber-300 p-4">
-                                <p className="text-sm font-bold text-amber-900">
-                                    ⚠ Physical check required before proceeding
-                                </p>
-                                <p className="text-sm text-amber-800 mt-1">
-                                    Count: {loan.jewelleryItems?.length ?? 0} item(s) ·
-                                    Total net weight: {loan.jewelleryItems?.reduce((s, i) => s + i.netWeight, 0).toFixed(2) ?? '0'}g
-                                </p>
+                    {/* 3. Customer Identity & Jewellery Check */}
+                    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
+                        <div className="flex items-center justify-between">
+                            <h2 className="text-sm font-bold text-slate-950">3. Identity &amp; Ornament Check</h2>
+                            {identityOk && jewelleryVerified && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                                    <CheckCircle2 className="h-3.5 w-3.5" /> Verified
+                                </span>
+                            )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+                            {checklist?.biometricVerified || bioResult === 'MATCH' ? (
+                                <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-800">
+                                    <Fingerprint className="h-3.5 w-3.5" /> Biometric Verified
+                                </span>
+                            ) : (
+                                <>
+                                    <button
+                                        type="button"
+                                        disabled={isVerifyingBio}
+                                        onClick={handleBiometricVerify}
+                                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                                    >
+                                        <Fingerprint className="h-3.5 w-3.5 text-blue-600" />
+                                        {isVerifyingBio ? 'Scanning…' : 'Verify Biometric'}
+                                    </button>
+                                    <label className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 cursor-pointer">
+                                        <input
+                                            type="checkbox"
+                                            checked={ownerOverride}
+                                            onChange={(e) => setOwnerOverride(e.target.checked)}
+                                            className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                                        />
+                                        Owner confirmed identity at counter
+                                    </label>
+                                </>
+                            )}
+                        </div>
+
+                        <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 space-y-2">
+                            <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
+                                <span className="inline-flex items-center gap-1.5">
+                                    <Gem className="h-3.5 w-3.5 text-amber-600" />
+                                    Ornaments to Release ({items.length})
+                                </span>
+                                <span className="font-mono">{totalNetWt.toFixed(2)} g net</span>
                             </div>
-                            <button onClick={advance}
-                                className="rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-600 transition-colors">
-                                All Items Verified — Match Confirmed →
-                            </button>
+                            <div className="space-y-1 text-xs text-slate-600">
+                                {items.map((item) => (
+                                    <div key={item.id} className="flex justify-between">
+                                        <span>{item.description || item.itemCode}</span>
+                                        <span className="font-mono">{item.netWeight.toFixed(2)} g</span>
+                                    </div>
+                                ))}
+                            </div>
+                            <label className="mt-2 flex items-center gap-2 border-t border-slate-200/80 pt-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={jewelleryVerified}
+                                    onChange={(e) => setJewelleryVerified(e.target.checked)}
+                                    className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                                />
+                                Physical ornaments &amp; weights verified for handover
+                            </label>
                         </div>
-                    )}
+                    </section>
+                </div>
 
-                    {/* Step 7: Gold release */}
-                    {step === 'release' && (
-                        <div className="space-y-5">
-                            <div className="flex items-center justify-between">
-                                <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
-                                    <Lock className="w-5 h-5 text-amber-600" />
-                                    <span>Gold Release & Permanent Loan Closure</span>
-                                </h2>
-                                <span className="text-xs font-mono bg-red-100 text-red-800 font-semibold px-2.5 py-1 rounded-full">
-                                    Owner Confirmation Required
+                {/* Right Column: Signature, Photo, Release Summary & CTA */}
+                <div className="space-y-4 lg:col-span-5">
+                    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+                        <h2 className="text-sm font-bold text-slate-950">Release Confirmation &amp; Summary</h2>
+
+                        <div className="divide-y divide-slate-100 text-sm">
+                            <div className="flex justify-between py-2">
+                                <span className="text-slate-500">Sanctioned Date</span>
+                                <span className="font-medium text-slate-900">
+                                    {format(new Date(loan.sanctionedDate || loan.createdAt), 'dd MMM yyyy')}
                                 </span>
                             </div>
+                            <div className="flex justify-between py-2">
+                                <span className="text-slate-500">Outstanding</span>
+                                <span className={`font-mono font-bold ${isSettled ? 'text-emerald-700' : 'text-rose-700'}`}>
+                                    {fmt(checklist?.outstandingPrincipal ?? 0)}
+                                </span>
+                            </div>
+                            <div className="flex justify-between py-2">
+                                <span className="text-slate-500">Packet Status</span>
+                                <span className="font-semibold text-slate-900">{checklist?.packetStatus || '—'}</span>
+                            </div>
+                            <div className="flex justify-between py-2">
+                                <span className="text-slate-500">Identity</span>
+                                <span className={`font-semibold ${identityOk ? 'text-emerald-700' : 'text-amber-700'}`}>
+                                    {identityOk ? 'Confirmed' : 'Pending'}
+                                </span>
+                            </div>
+                        </div>
 
-                            {/* Pre-flight Audit Summary */}
-                            <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-4 space-y-3">
-                                <p className="text-xs font-bold text-gray-700 uppercase tracking-wider">
-                                    Pre-Flight Release Verification Checklist
-                                </p>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                                    <div className={`p-3 rounded-lg border flex items-center gap-2.5 ${
-                                        checklist?.isSettled
-                                            ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                                            : 'bg-rose-50 border-rose-200 text-rose-900 font-semibold'
-                                    }`}>
-                                        <CheckCircle2 className={`w-4 h-4 flex-shrink-0 ${checklist?.isSettled ? 'text-emerald-600' : 'text-rose-600'}`} />
-                                        <span>
-                                            {checklist?.isSettled ? 'Zero Balance Confirmed (₹0 Debt)' : `Debt Outstanding: ₹${checklist?.outstandingPrincipal}`}
-                                        </span>
-                                    </div>
-
-                                    <div className={`p-3 rounded-lg border flex items-center gap-2.5 ${
-                                        checklist?.packetRetrieved
-                                            ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                                            : 'bg-amber-50 border-amber-200 text-amber-900 font-semibold'
-                                    }`}>
-                                        <CheckCircle2 className={`w-4 h-4 flex-shrink-0 ${checklist?.packetRetrieved ? 'text-emerald-600' : 'text-amber-600'}`} />
-                                        <span>
-                                            {checklist?.packetRetrieved ? 'Pouch Retrieved from Safe Vault' : `Pouch Status: ${checklist?.packetStatus}`}
-                                        </span>
-                                    </div>
-
-                                    <div className={`p-3 rounded-lg border flex items-center gap-2.5 ${
-                                        checklist?.biometricVerified || bioFallback
-                                            ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                                            : 'bg-rose-50 border-rose-200 text-rose-900 font-semibold'
-                                    }`}>
-                                        <CheckCircle2 className={`w-4 h-4 flex-shrink-0 ${checklist?.biometricVerified || bioFallback ? 'text-emerald-600' : 'text-rose-600'}`} />
-                                        <span>
-                                            {checklist?.biometricVerified ? 'Customer Biometric Matched' : bioFallback ? 'Owner Override Recorded' : 'Biometric Not Verified'}
-                                        </span>
-                                    </div>
-
-                                    <div className="p-3 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-900 flex items-center gap-2.5">
-                                        <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-600" />
-                                        <span>
-                                            Jewellery Verified ({loan.jewelleryItems?.length ?? 0} items · {loan.jewelleryItems?.reduce((s, i) => s + i.netWeight, 0).toFixed(2) ?? '0'}g net)
-                                        </span>
-                                    </div>
-                                </div>
-
-                                {checklist?.blockers && checklist.blockers.length > 0 && !checklist.isSettled && (
-                                    <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs space-y-1">
-                                        <p className="font-bold">Closure Blockers Detected:</p>
-                                        <ul className="list-disc pl-4 space-y-0.5">
-                                            {checklist.blockers.map((b, i) => (
-                                                <li key={i}>{b}</li>
-                                            ))}
-                                        </ul>
+                        {/* Stored signature reference for visual match + Release Photo */}
+                        <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                            <div className="flex items-center gap-3">
+                                {releasePhoto ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                        src={releasePhoto}
+                                        alt="Release customer photo"
+                                        className="h-11 w-11 rounded-lg border border-slate-200 object-cover"
+                                    />
+                                ) : (
+                                    <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white text-slate-400">
+                                        <Camera className="h-4 w-4" />
                                     </div>
                                 )}
+                                <div>
+                                    <p className="text-xs font-semibold text-slate-900">Release Photo</p>
+                                    <p className="text-[11px] text-slate-500">
+                                        {releasePhoto ? 'Photo captured for closure report' : 'Optional handover snapshot'}
+                                    </p>
+                                </div>
                             </div>
+                            <button
+                                type="button"
+                                onClick={() => setIsPhotoOpen(true)}
+                                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                            >
+                                {releasePhoto ? 'Retake' : 'Capture'}
+                            </button>
+                        </div>
 
-                            <div className="rounded-xl bg-amber-50 border-2 border-amber-300 p-4">
-                                <p className="text-sm font-bold text-amber-900">⚠ Irreversible Production Action</p>
-                                <p className="text-xs text-amber-800 mt-1">
-                                    Clicking below permanently updates the database: <strong>Loan Status $\rightarrow$ CLOSED</strong>, <strong>Packet Status $\rightarrow$ RELEASED</strong>, and all pledged collateral items are marked released. Immutable audit log records will be posted.
-                                </p>
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">
-                                    Handover & Closure Notes (Optional)
-                                </label>
-                                <input
-                                    type="text"
-                                    value={closureNotes}
-                                    onChange={(e) => setClosureNotes(e.target.value)}
-                                    placeholder="e.g. Pledged ornaments verified on scale, handed over in good condition"
-                                    className={inputCls}
+                        {loan.customer?.signatureUrl && (
+                            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5">
+                                <p className="mb-1 text-[11px] font-semibold text-slate-500">Signature on file (match below)</p>
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                    src={loan.customer.signatureUrl}
+                                    alt="Signature on file"
+                                    className="h-12 w-full rounded bg-white object-contain border border-slate-100"
                                 />
                             </div>
+                        )}
 
-                            <RoleGate roles={['OWNER', 'MANAGER']} fallback={
-                                <p className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">
-                                    Owner access is required to release the jewellery and close the loan.
-                                </p>
-                            }>
-                                <button
-                                    onClick={doRelease}
-                                    disabled={isClosing || (checklist ? !checklist.isSettled : false)}
-                                    className="rounded-lg bg-red-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-red-700 transition-colors shadow-sm disabled:opacity-50 inline-flex items-center gap-2 cursor-pointer"
-                                >
-                                    {isClosing && <RefreshCw className="w-4 h-4 animate-spin" />}
-                                    <span>{isClosing ? 'Closing Loan in DB...' : 'Authorize Gold Handover & Formally Close Loan'}</span>
-                                </button>
-                            </RoleGate>
-                            {error && <p className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
+                        <div className="rounded-xl border border-slate-200 bg-white p-3">
+                            <SignaturePad
+                                value={releaseSignature}
+                                onChange={setReleaseSignature}
+                                label="Customer Handover Signature *"
+                                height={90}
+                            />
                         </div>
-                    )}
 
-                    {/* Step 8: Acknowledgement */}
-                    {step === 'acknowledgement' && (
-                        <div className="space-y-4">
-                            <h2 className="text-lg font-semibold text-gray-900">Customer Acknowledgement & Release Voucher</h2>
-                            <p className="text-sm text-gray-700">
-                                Generate the official Gold Release & Settlement Voucher. The customer must inspect their ornaments and physically sign this voucher before completing closure.
+                        <div>
+                            <label className="mb-1 block text-xs font-medium text-slate-600">Closure Notes (Optional)</label>
+                            <input
+                                type="text"
+                                value={closureNotes}
+                                onChange={(e) => setClosureNotes(e.target.value)}
+                                placeholder="Handover remarks…"
+                                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-amber-500 focus:bg-white focus:outline-none"
+                            />
+                        </div>
+
+                        <button
+                            type="button"
+                            disabled={!canFinalize || isClosing}
+                            onClick={handleCloseLoan}
+                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            {isClosing ? (
+                                <>
+                                    <RefreshCw className="h-4 w-4 animate-spin" />
+                                    Closing Loan…
+                                </>
+                            ) : (
+                                <>
+                                    <UnlockKeyhole className="h-4 w-4" />
+                                    Close Loan &amp; Release Gold
+                                </>
+                            )}
+                        </button>
+
+                        {!canFinalize && (
+                            <p className="text-center text-[11px] text-slate-500">
+                                Complete settlement, packet retrieval, identity, ornament check, and customer signature to release.
                             </p>
-
-                            <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 space-y-3">
-                                <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-2">
-                                        <FileCheck2 className="w-5 h-5 text-emerald-600" />
-                                        <span className="text-sm font-bold text-emerald-950">Official Gold Release Voucher</span>
-                                    </div>
-                                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-200 text-emerald-900">
-                                        Ready to Print
-                                    </span>
-                                </div>
-                                <p className="text-xs text-emerald-800">
-                                    Contains the settlement confirmation, itemized released jewellery, and physical signature blocks for the customer and owner.
-                                </p>
-                                <div className="pt-1">
-                                    <a
-                                        href={getClosureReceiptPdfUrl(loanId)}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors"
-                                    >
-                                        <Printer className="w-4 h-4" />
-                                        Print Gold Release Voucher (PDF)
-                                    </a>
-                                </div>
-                            </div>
-
-                            <div className="pt-2">
-                                <button
-                                    onClick={advance}
-                                    className="rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-600 transition-colors cursor-pointer"
-                                >
-                                    Customer has verified jewellery & physically signed the release voucher →
-                                </button>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Step 9: Done */}
-                    {step === 'closed' && (
-                        <div className="space-y-4 text-center py-4">
-                            <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center mx-auto">
-                                <Check className="w-8 h-8 text-green-600" />
-                            </div>
-                            <h2 className="text-xl font-bold text-gray-900">Closure Process Complete</h2>
-                            <p className="text-sm text-gray-600">
-                                All closure steps have been completed. The gold ornaments have been safely handed back to the customer.
-                            </p>
-                            <div className="flex items-center justify-center gap-3 pt-2">
-                                <a
-                                    href={getClosureReceiptPdfUrl(loanId)}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 shadow-xs transition-colors"
-                                >
-                                    <Printer className="w-4 h-4 text-amber-600" />
-                                    Print Release Voucher Again
-                                </a>
-                                <Link
-                                    href={`/loans/${loanId}`}
-                                    className="inline-flex items-center gap-2 rounded-lg bg-amber-600 px-5 py-2 text-sm font-semibold text-white hover:bg-amber-700 shadow-xs transition-colors"
-                                >
-                                    Go to Loan Profile
-                                </Link>
-                            </div>
-                        </div>
-                    )}
+                        )}
+                    </div>
                 </div>
             </div>
+
+            <PhotoCaptureModal
+                isOpen={isPhotoOpen}
+                onClose={() => setIsPhotoOpen(false)}
+                onConfirm={(base64) => {
+                    setReleasePhoto(base64);
+                    setIsPhotoOpen(false);
+                }}
+                title="Customer Release Photo"
+                captureTarget="customer"
+            />
         </div>
     );
 }
