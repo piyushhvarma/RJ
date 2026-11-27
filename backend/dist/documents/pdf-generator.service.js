@@ -489,77 +489,198 @@ let PdfGeneratorService = class PdfGeneratorService {
         doc.end();
         return bufferPromise;
     }
+    drawDataUriImage(doc, dataUri, x, y, width, height) {
+        if (!dataUri || typeof dataUri !== 'string' || !dataUri.startsWith('data:image/')) {
+            return false;
+        }
+        try {
+            const base64 = dataUri.split(';base64,').pop();
+            if (!base64)
+                return false;
+            doc.image(Buffer.from(base64, 'base64'), x, y, {
+                fit: [width, height],
+                align: 'center',
+                valign: 'center',
+            });
+            return true;
+        }
+        catch {
+            return false;
+        }
+    }
     async generateRenewalReceipt(loan, renewalData) {
+        const isRenew = renewalData?.mode === 'RENEW_WITH_INTEREST_DEDUCTED';
+        const topupAmt = renewalData?.topupAmount ?? 0;
+        const intDeducted = renewalData?.interestDeducted ?? 0;
+        const netDisbursed = renewalData?.netDisbursed ?? (topupAmt - intDeducted);
+        const newPrincipal = loan.principalAmount ?? 0;
+        const prevPrincipal = renewalData?.previousPrincipal ?? (newPrincipal - topupAmt);
+        const txDate = renewalData?.transactionDate ?? new Date();
+        const cust = loan.customer;
+        const photoUrl = renewalData?.customerPhotoUrl ?? cust?.photoUrl;
+        const signatureUrl = renewalData?.customerSignatureUrl ?? cust?.signatureUrl;
+        if (!isRenew) {
+            const doc = new PDFDocument({
+                size: [595.28, 419.53],
+                margin: 0,
+            });
+            const bufferPromise = this.streamToBuffer(doc);
+            const pageW = 595.28;
+            const pageH = 419.53;
+            const margin = 14;
+            const x0 = margin;
+            const y0 = margin;
+            const iw = pageW - margin * 2;
+            const ih = pageH - margin * 2;
+            doc.rect(x0, y0, iw, ih).strokeColor('#000000').lineWidth(0.9).stroke();
+            let y = y0 + 10;
+            doc.fillColor('#000000').font('Helvetica-Bold').fontSize(15)
+                .text('RADHIKA JEWELLERS', x0, y, { width: iw, align: 'center', lineBreak: false });
+            y += 20;
+            doc.moveTo(x0 + 16, y).lineTo(x0 + iw - 16, y).strokeColor('#000000').lineWidth(0.7).stroke();
+            y += 5;
+            const titleW = 310;
+            const titleX = x0 + (iw - titleW) / 2;
+            doc.rect(titleX, y, titleW, 18).fill('#e5e7eb');
+            doc.fillColor('#000000').font('Helvetica-Bold').fontSize(10.5)
+                .text('ADDITIONAL MONEY & PRINCIPAL REVISION SLIP', titleX, y + 4, {
+                width: titleW,
+                align: 'center',
+                lineBreak: false,
+            });
+            y += 24;
+            doc.rect(x0 + 10, y, iw - 20, 22).strokeColor('#000000').lineWidth(0.6).stroke();
+            const boxLabel = loan.packet?.storageLocation?.label || '—';
+            const pktCode = loan.packet?.packetCode || '—';
+            const metaText = `Pledge No.: ${loan.loanCode}   |   Original Date: ${formatDate(loan.sanctionedDate)} (Unchanged)   |   Slip Date: ${formatDate(txDate)}   |   Packet: ${pktCode} (${boxLabel})`;
+            doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8)
+                .text(metaText, x0 + 16, y + 7, { width: iw - 32, align: 'center', lineBreak: false });
+            y += 30;
+            const gap = 10;
+            const photoW = 115;
+            const leftW = iw - 20 - gap - photoW;
+            const rowH = 22;
+            const rows = [
+                ['Borrower Name', cust?.fullName || '—', true],
+                ['Mobile', cust?.mobile || '—', false],
+                ['Previous Principal', `Rs. ${prevPrincipal.toLocaleString('en-IN')}`, false],
+                ['Extra Money Given (+)', `Rs. ${topupAmt.toLocaleString('en-IN')}`, true],
+                ['New Total Principal', `Rs. ${newPrincipal.toLocaleString('en-IN')} (${numberToIndianWords(newPrincipal)})`, true],
+                ['Interest & Maturity', `${loan.interestRate || 3}% p.m.  |  Maturity: ${formatDate(loan.maturityDate)}`, false],
+            ];
+            const blockH = 18 + rows.length * rowH;
+            doc.rect(x0 + 10, y, leftW, blockH).strokeColor('#000000').lineWidth(0.6).stroke();
+            doc.rect(x0 + 10, y, leftW, 18).fillAndStroke('#e5e7eb', '#000000');
+            doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8.5)
+                .text('PRINCIPAL REVISION PARTICULARS', x0 + 16, y + 5, { lineBreak: false });
+            rows.forEach(([label, val, bold], idx) => {
+                const ry = y + 18 + idx * rowH;
+                if (idx > 0) {
+                    doc.moveTo(x0 + 10, ry).lineTo(x0 + 10 + leftW, ry).strokeColor('#d1d5db').lineWidth(0.4).stroke();
+                }
+                doc.fillColor('#111827').font('Helvetica').fontSize(8.5)
+                    .text(label, x0 + 16, ry + 6, { width: 112, lineBreak: false });
+                doc.text(':', x0 + 130, ry + 6, { lineBreak: false });
+                doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(8.5).fillColor('#000000')
+                    .text(val, x0 + 138, ry + 6, { width: leftW - 144, ellipsis: true, lineBreak: false });
+            });
+            const photoX = x0 + 10 + leftW + gap;
+            doc.rect(photoX, y, photoW, blockH).strokeColor('#000000').lineWidth(0.6).stroke();
+            const photoDrawn = this.drawDataUriImage(doc, photoUrl, photoX + 4, y + 4, photoW - 8, blockH - 8);
+            if (!photoDrawn) {
+                doc.font('Helvetica-Bold').fontSize(8).fillColor('#4b5563')
+                    .text('CUSTOMER\nPHOTO', photoX, y + blockH / 2 - 10, { width: photoW, align: 'center' });
+            }
+            y += blockH + 8;
+            doc.rect(x0 + 10, y, iw - 20, 22).fillAndStroke('#f3f4f6', '#000000');
+            doc.fillColor('#000000').font('Helvetica').fontSize(7.8)
+                .text(`Note: Original pledge date (${formatDate(loan.sanctionedDate)}) and terms remain unchanged. Retain this slip inside custody packet ${pktCode}.`, x0 + 16, y + 7, { width: iw - 32, align: 'center', lineBreak: false });
+            const sigBoxH = 62;
+            const sigY = y0 + ih - 10 - sigBoxH;
+            doc.rect(x0 + 10, sigY, iw - 20, sigBoxH).strokeColor('#000000').lineWidth(0.6).stroke();
+            doc.moveTo(x0 + iw / 2, sigY + 6).lineTo(x0 + iw / 2, sigY + sigBoxH - 6)
+                .strokeColor('#6b7280').lineWidth(0.5).stroke();
+            const halfW = (iw - 20) / 2;
+            this.drawDataUriImage(doc, signatureUrl, x0 + 10 + halfW / 2 - 65, sigY + 4, 130, 32);
+            doc.moveTo(x0 + 35, sigY + 40).lineTo(x0 + 10 + halfW - 25, sigY + 40)
+                .strokeColor('#000000').lineWidth(0.6).stroke();
+            doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8.5)
+                .text('Borrower Signature / Thumb Impression', x0 + 10, sigY + 44, {
+                width: halfW,
+                align: 'center',
+                lineBreak: false,
+            });
+            doc.moveTo(x0 + 10 + halfW + 25, sigY + 40).lineTo(x0 + iw - 35, sigY + 40)
+                .strokeColor('#000000').lineWidth(0.6).stroke();
+            doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8.5)
+                .text('Authorized Signatory', x0 + 10 + halfW, sigY + 44, {
+                width: halfW,
+                align: 'center',
+                lineBreak: false,
+            });
+            doc.end();
+            return bufferPromise;
+        }
         const doc = new PDFDocument({ margin: 40, size: 'A4' });
         const bufferPromise = this.streamToBuffer(doc);
-        const isRenew = renewalData?.mode === 'RENEW_WITH_INTEREST_DEDUCTED';
-        const title = isRenew
-            ? 'PLEDGE RENEWAL & TOP-UP VOUCHER'
-            : 'ADDITIONAL LOAN / TOP-UP VOUCHER';
-        this.drawHeader(doc, title, `RNW-${loan.loanCode}`);
+        this.drawHeader(doc, 'LOAN RENEWAL RECEIPT', `RNW-${loan.loanCode}`);
         let y = 125;
-        const bannerBg = isRenew ? '#ecfdf5' : '#eff6ff';
-        const bannerBorder = isRenew ? '#a7f3d0' : '#bfdbfe';
-        const bannerTextColor = isRenew ? '#065f46' : '#1e40af';
-        const bannerSubColor = isRenew ? '#047857' : '#1d4ed8';
-        doc.rect(40, y, 532, 45).fill(bannerBg).strokeColor(bannerBorder).lineWidth(1).stroke();
-        doc.fillColor(bannerTextColor).fontSize(11).font('Helvetica-Bold')
-            .text(isRenew
-            ? 'LOAN RENEWED — ACCRUED INTEREST CLEARED & START DATE RESET'
-            : 'DIRECT TOP-UP DISBURSED — ADDED TO RUNNING PRINCIPAL', 48, y + 10);
-        doc.fontSize(8.5).font('Helvetica').fillColor(bannerSubColor)
-            .text(`Loan Code: ${loan.loanCode} | Effective Date: ${formatDate(loan.sanctionedDate || new Date())} | Rate: ${loan.interestRate || 3}% p.m.`, 48, y + 26);
+        doc.rect(40, y, 532, 45).fill('#ecfdf5').strokeColor('#a7f3d0').lineWidth(1).stroke();
+        doc.fillColor('#065f46').fontSize(11).font('Helvetica-Bold')
+            .text('LOAN RENEWED — INTEREST SETTLED & NEW LOAN PERIOD STARTED', 48, y + 10);
+        doc.fontSize(8.5).font('Helvetica').fillColor('#047857')
+            .text(`Loan Code: ${loan.loanCode} | New Start Date: ${formatDate(loan.sanctionedDate || txDate)} | New Maturity: ${formatDate(loan.maturityDate)} | Rate: ${loan.interestRate || 3}% p.m.`, 48, y + 26);
         y += 55;
-        const cust = loan.customer;
-        doc.rect(40, y, 260, 95).strokeColor('#e5e7eb').lineWidth(1).stroke();
-        doc.rect(40, y, 260, 18).fill('#f3f4f6');
+        doc.rect(40, y, 205, 95).strokeColor('#e5e7eb').lineWidth(1).stroke();
+        doc.rect(40, y, 205, 18).fill('#f3f4f6');
         doc.fillColor('#111827').fontSize(8.5).font('Helvetica-Bold').text('BORROWER PARTICULARS', 48, y + 5);
         doc.fontSize(8).font('Helvetica').fillColor('#374151');
-        doc.text(`Customer Code: `, 48, y + 25).font('Helvetica-Bold').text(cust?.customerCode || 'N/A', 120, y + 25);
-        doc.font('Helvetica').text(`Full Name: `, 48, y + 40).font('Helvetica-Bold').text(cust?.fullName || 'N/A', 120, y + 40);
-        doc.font('Helvetica').text(`Mobile: `, 48, y + 55).text(cust?.mobile || 'N/A', 120, y + 55);
-        doc.text(`Transaction Date: `, 48, y + 70).text(formatDate(new Date()), 120, y + 70);
-        doc.rect(312, y, 260, 95).strokeColor('#e5e7eb').lineWidth(1).stroke();
-        doc.rect(312, y, 260, 18).fill('#fef3c7');
-        doc.fillColor('#92400e').fontSize(8.5).font('Helvetica-Bold').text('COLLATERAL CUSTODY DETAILS', 320, y + 5);
+        doc.text('Customer Code: ', 48, y + 25).font('Helvetica-Bold').text(cust?.customerCode || 'N/A', 118, y + 25);
+        doc.font('Helvetica').text('Full Name: ', 48, y + 40).font('Helvetica-Bold').text(cust?.fullName || 'N/A', 118, y + 40, { width: 122, ellipsis: true });
+        doc.font('Helvetica').text('Mobile: ', 48, y + 55).text(cust?.mobile || 'N/A', 118, y + 55);
+        doc.text('Renewal Date: ', 48, y + 70).text(formatDate(txDate), 118, y + 70);
+        doc.rect(253, y, 215, 95).strokeColor('#e5e7eb').lineWidth(1).stroke();
+        doc.rect(253, y, 215, 18).fill('#fef3c7');
+        doc.fillColor('#92400e').fontSize(8.5).font('Helvetica-Bold').text('COLLATERAL CUSTODY DETAILS', 261, y + 5);
         doc.fontSize(8).font('Helvetica').fillColor('#374151');
-        doc.text(`Packet Code: `, 320, y + 25).font('Helvetica-Bold').text(loan.packet?.packetCode || 'PKT-ON-FILE', 400, y + 25);
-        doc.font('Helvetica').text(`Storage Vault: `, 320, y + 40).font('Helvetica-Bold').fillColor('#b45309')
-            .text(loan.packet?.storageLocation?.label ?? 'Main Branch Safe', 400, y + 40);
-        doc.fillColor('#374151').font('Helvetica').text(`Packet Status: `, 320, y + 55).font('Helvetica-Bold').fillColor('#059669').text('SEALED IN VAULT', 400, y + 55);
-        doc.fillColor('#374151').font('Helvetica').text(`Collateral Count: `, 320, y + 70).text(`${loan.jewelleryItems?.length || 0} Ornaments (Pledged)`, 400, y + 70);
+        doc.text('Packet Code: ', 261, y + 25).font('Helvetica-Bold').text(loan.packet?.packetCode || 'PKT-ON-FILE', 333, y + 25);
+        doc.font('Helvetica').text('Storage Vault: ', 261, y + 40).font('Helvetica-Bold').fillColor('#b45309')
+            .text(loan.packet?.storageLocation?.label ?? 'Main Branch Safe', 333, y + 40, { width: 130, ellipsis: true });
+        doc.fillColor('#374151').font('Helvetica').text('Packet Status: ', 261, y + 55).font('Helvetica-Bold').fillColor('#059669').text('SEALED IN VAULT', 333, y + 55);
+        doc.fillColor('#374151').font('Helvetica').text('Collateral Count: ', 261, y + 70).text(`${loan.jewelleryItems?.length || 0} Ornaments (Pledged)`, 333, y + 70);
+        doc.rect(476, y, 96, 95).strokeColor('#e5e7eb').lineWidth(1).stroke();
+        const renewPhotoDrawn = this.drawDataUriImage(doc, photoUrl, 480, y + 4, 88, 87);
+        if (!renewPhotoDrawn) {
+            doc.fillColor('#6b7280').fontSize(7.5).font('Helvetica-Bold')
+                .text('CUSTOMER\nPHOTO', 476, y + 38, { width: 96, align: 'center' });
+        }
         y += 105;
-        const topupAmt = renewalData?.topupAmount || 0;
-        const intDeducted = renewalData?.interestDeducted || 0;
-        const netDisbursed = renewalData?.netDisbursed || (topupAmt - intDeducted);
-        const newPrincipal = loan.principalAmount || 0;
-        const prevPrincipal = renewalData?.previousPrincipal || (newPrincipal - topupAmt);
         doc.rect(40, y, 532, 22).fill('#1e293b');
         doc.fillColor('#ffffff').fontSize(8.5).font('Helvetica-Bold');
-        doc.text('TRANSACTION BREAKDOWN & PRINCIPAL REVISION', 48, y + 7);
+        doc.text('RENEWAL SETTLEMENT & PRINCIPAL REVISION', 48, y + 7);
         y += 22;
         doc.rect(40, y, 532, 65).strokeColor('#e2e8f0').lineWidth(1).stroke();
         const colWidth = 532 / 4;
         doc.rect(40, y, colWidth, 65).fill('#f8fafc').strokeColor('#e2e8f0').stroke();
         doc.fillColor('#64748b').fontSize(7.5).font('Helvetica').text('PREVIOUS PRINCIPAL', 48, y + 12);
         doc.fillColor('#334155').fontSize(12).font('Helvetica-Bold').text(`Rs. ${prevPrincipal.toLocaleString('en-IN')}`, 48, y + 28);
-        doc.rect(40 + colWidth, y, colWidth, 65).fill('#f0fdf4').strokeColor('#e2e8f0').stroke();
-        doc.fillColor('#166534').fontSize(7.5).font('Helvetica').text('TOP-UP ADDED (+)', 40 + colWidth + 8, y + 12);
-        doc.fillColor('#15803d').fontSize(12).font('Helvetica-Bold').text(`Rs. ${topupAmt.toLocaleString('en-IN')}`, 40 + colWidth + 8, y + 28);
-        doc.rect(40 + colWidth * 2, y, colWidth, 65).fill(intDeducted > 0 ? '#fffbeb' : '#f8fafc').strokeColor('#e2e8f0').stroke();
+        doc.rect(40 + colWidth, y, colWidth, 65).fill(intDeducted > 0 ? '#fffbeb' : '#f8fafc').strokeColor('#e2e8f0').stroke();
         doc.fillColor(intDeducted > 0 ? '#92400e' : '#64748b').fontSize(7.5).font('Helvetica')
-            .text('INTEREST DEDUCTED (-)', 40 + colWidth * 2 + 8, y + 12);
+            .text('INTEREST SETTLED (-)', 40 + colWidth + 8, y + 12);
         doc.fillColor(intDeducted > 0 ? '#b45309' : '#475569').fontSize(12).font('Helvetica-Bold')
-            .text(`Rs. ${intDeducted.toLocaleString('en-IN')}`, 40 + colWidth * 2 + 8, y + 28);
+            .text(`Rs. ${intDeducted.toLocaleString('en-IN')}`, 40 + colWidth + 8, y + 28);
+        doc.rect(40 + colWidth * 2, y, colWidth, 65).fill('#f0fdf4').strokeColor('#e2e8f0').stroke();
+        doc.fillColor('#166534').fontSize(7.5).font('Helvetica').text('EXTRA MONEY ADDED (+)', 40 + colWidth * 2 + 8, y + 12);
+        doc.fillColor('#15803d').fontSize(12).font('Helvetica-Bold').text(`Rs. ${topupAmt.toLocaleString('en-IN')}`, 40 + colWidth * 2 + 8, y + 28);
         doc.rect(40 + colWidth * 3, y, colWidth, 65).fill('#eff6ff').strokeColor('#e2e8f0').stroke();
         doc.fillColor('#1e40af').fontSize(7.5).font('Helvetica').text('NET CASH DISBURSED', 40 + colWidth * 3 + 8, y + 12);
         doc.fillColor('#1d4ed8').fontSize(13).font('Helvetica-Bold').text(`Rs. ${netDisbursed.toLocaleString('en-IN')}`, 40 + colWidth * 3 + 8, y + 28);
         y += 75;
         doc.rect(40, y, 532, 38).fill('#f1f5f9').strokeColor('#cbd5e1').lineWidth(1).stroke();
         doc.fillColor('#0f172a').fontSize(9).font('Helvetica-Bold')
-            .text(`NEW TOTAL PRINCIPAL DEBT: Rs. ${newPrincipal.toLocaleString('en-IN')}`, 48, y + 10);
+            .text(`NEW RENEWED PRINCIPAL: Rs. ${newPrincipal.toLocaleString('en-IN')}`, 48, y + 10);
         doc.fillColor('#475569').fontSize(7.5).font('Helvetica')
-            .text(`In Words: ${numberToIndianWords(newPrincipal)} | Next Due / Maturity: ${formatDate(loan.maturityDate)}`, 48, y + 23);
+            .text(`In Words: ${numberToIndianWords(newPrincipal)} | New Start Date: ${formatDate(loan.sanctionedDate || txDate)} | Next Maturity: ${formatDate(loan.maturityDate)}`, 48, y + 23);
         y += 50;
         const items = loan.jewelleryItems || [];
         let totalGross = 0;
@@ -578,8 +699,9 @@ let PdfGeneratorService = class PdfGeneratorService {
         doc.fillColor('#92400e').fontSize(8).font('Helvetica-Bold')
             .text('BORROWER ACKNOWLEDGEMENT & UNDERTAKING:', 48, y + 6);
         doc.fontSize(7).font('Helvetica').fillColor('#78350f')
-            .text('I hereby confirm the receipt of the Net Disbursed amount in cash/transfer as detailed above. I agree to the revised principal loan balance and terms and conditions of the pledge agreement. The pledged gold ornaments remain securely deposited with Radhika Jewellers / Silveransh as collateral.', 48, y + 18, { width: 516, lineGap: 1.5 });
+            .text('I hereby confirm the settlement of accrued interest and receipt of the Net Disbursed amount detailed above. I agree to the renewed principal balance, reset start date, and terms of the pledge agreement. The pledged gold ornaments remain securely deposited with Radhika Jewellers / Silveransh as collateral.', 48, y + 18, { width: 516, lineGap: 1.5 });
         y += 75;
+        this.drawDataUriImage(doc, signatureUrl, 75, y - 4, 130, 35);
         doc.lineCap('butt').moveTo(55, y + 35).lineTo(225, y + 35).strokeColor('#9ca3af').stroke();
         doc.fontSize(8).fillColor('#1f2937').font('Helvetica-Bold')
             .text("Borrower Signature / Thumb Impression", 55, y + 40, { width: 170, align: 'center' });
