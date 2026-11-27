@@ -150,6 +150,7 @@ export interface LedgerEntry {
   type: string;
   amount: number;
   balanceAfter: number;
+  relatedPaymentId?: string | null;
   reason?: string;
   createdAt: string;
 }
@@ -225,7 +226,7 @@ export interface Loan {
   payments?: Payment[];
   ledgerEntries?: LedgerEntry[];
   packet?: Packet;
-  documents?: unknown[];
+  documents?: Array<{ id: string; type: string; documentCode?: string }>;
 }
 
 export interface AuditLogEntry {
