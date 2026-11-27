@@ -68,8 +68,8 @@ export class InterestService {
    * and nets out payments already made.
    */
   async calculateSettlementQuote(loanId: string, asOfDate: Date = new Date()): Promise<SettlementQuote> {
-    const loan = await this.prisma.loan.findUnique({
-      where: { id: loanId },
+    const loan = await this.prisma.loan.findFirst({
+      where: { OR: [{ id: loanId }, { loanCode: loanId }] },
       include: {
         scheme: true,
         ledgerEntries: {

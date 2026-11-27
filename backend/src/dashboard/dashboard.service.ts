@@ -1,9 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { InterestService } from '../interest/interest.service.js';
 
 @Injectable()
 export class DashboardService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly interest: InterestService,
+  ) {}
 
   async getSummary() {
     const [
@@ -15,6 +19,8 @@ export class DashboardService {
       packetsStats,
       recentLoans,
       recentCustomers,
+      openLoans,
+      latestRates,
     ] = await Promise.all([
       this.prisma.customer.count(),
       this.prisma.customer.count({ where: { kycStatus: 'VERIFIED' } }),
@@ -68,7 +74,55 @@ export class DashboardService {
           createdAt: true,
         },
       }),
+      this.prisma.loan.findMany({
+        where: {
+          status: { in: ['ACTIVE', 'OVERDUE', 'NOTICE', 'HOLD', 'AUCTION_ELIGIBLE', 'DISBURSED'] },
+        },
+        select: {
+          id: true,
+          loanCode: true,
+          legacyPledgeNo: true,
+          customer: { select: { id: true, fullName: true } },
+          jewelleryItems: {
+            where: { status: 'PLEDGED' },
+            select: { netWeight: true, purityKarat: true, valuationRate: true, valuation: true },
+          },
+        },
+      }),
+      this.prisma.auditLog.findFirst({
+        where: { entityType: 'ShopRates', action: 'SET_RATES', result: 'SUCCESS' },
+        orderBy: { timestamp: 'desc' },
+        select: { newValue: true, timestamp: true },
+      }),
     ]);
+
+    const rates = (latestRates?.newValue ?? {}) as Record<string, number>;
+    const riskRows = await Promise.all(
+      openLoans.map(async (loan) => {
+        const quote = await this.interest.calculateSettlementQuote(loan.id);
+        const currentValuation = loan.jewelleryItems.reduce((sum, item) => {
+          const liveRate = Number(rates[item.purityKarat]);
+          const rate = liveRate > 0 ? liveRate : item.valuationRate;
+          const value = rate > 0 ? item.netWeight * rate : item.valuation;
+          return sum + value;
+        }, 0);
+        return {
+          loanId: loan.id,
+          loanCode: loan.loanCode,
+          serialNumber: loan.legacyPledgeNo,
+          customerId: loan.customer.id,
+          customerName: loan.customer.fullName,
+          principalOutstanding: quote.principalOutstanding,
+          interestDue: quote.interestDue + quote.penaltyDue + quote.otherChargesDue,
+          totalDue: quote.totalDue,
+          currentValuation: Math.round(currentValuation),
+          shortfall: Math.max(0, Math.round(quote.totalDue - currentValuation)),
+        };
+      }),
+    );
+    const atRisk = riskRows
+      .filter((row) => row.totalDue > row.currentValuation)
+      .sort((a, b) => b.shortfall - a.shortfall);
 
     const activeGroup = loanStatusGroups.find((g) => g.status === 'ACTIVE');
     const activeLoansCount = activeGroup?._count.id ?? 0;
@@ -126,6 +180,12 @@ export class DashboardService {
           netWeight: releasedJewellery._sum.netWeight ?? 0,
           valuation: releasedJewellery._sum.valuation ?? 0,
         },
+      },
+      riskRadar: {
+        count: atRisk.length,
+        totalShortfall: atRisk.reduce((sum, row) => sum + row.shortfall, 0),
+        rateUpdatedAt: latestRates?.timestamp ?? null,
+        items: atRisk.slice(0, 10),
       },
       recentLoans,
       recentCustomers,

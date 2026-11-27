@@ -220,10 +220,10 @@ export class PacketsService {
     if (query?.q) {
       const q = query.q.trim();
       where.OR = [
-        { packetCode: { contains: q, mode: 'insensitive' } },
-        { storageLocation: { label: { contains: q, mode: 'insensitive' } } },
-        { loan: { loanCode: { contains: q, mode: 'insensitive' } } },
-        { loan: { customer: { fullName: { contains: q, mode: 'insensitive' } } } },
+        { packetCode: { contains: q } },
+        { storageLocation: { label: { contains: q } } },
+        { loan: { loanCode: { contains: q } } },
+        { loan: { customer: { fullName: { contains: q } } } },
       ];
     }
 

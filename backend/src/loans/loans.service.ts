@@ -27,7 +27,7 @@ export class LoansService {
     private readonly audit: AuditService,
     private readonly interestService: InterestService,
     private readonly storage: StorageService,
-  ) {}
+  ) { }
 
   async create(dto: CreateLoanDto, actor: AuthenticatedUser) {
     const customer = await this.prisma.customer.findUnique({
@@ -37,10 +37,12 @@ export class LoansService {
 
     return this.prisma.$transaction(async (tx) => {
       const loanCode = await this.ids.next('GL', tx as any);
+      const serialClaim = await this.ids.claimLoanSerial(undefined, undefined, tx);
 
       const loan = await tx.loan.create({
         data: {
           loanCode,
+          legacyPledgeNo: serialClaim.serial,
           customerId: dto.customerId,
           schemeId: dto.schemeId,
           principalAmount: dto.principalAmount,
@@ -56,7 +58,7 @@ export class LoansService {
           action: 'LOAN_CREATED',
           userId: actor.id,
           roleAtTime: actor.role,
-          newValue: { loanCode, customerId: dto.customerId, status: 'DRAFT' },
+          newValue: { loanCode, serialNumber: serialClaim.serial, customerId: dto.customerId, status: 'DRAFT' },
           result: 'SUCCESS',
         },
         tx,
@@ -67,8 +69,8 @@ export class LoansService {
   }
 
   async findById(id: string) {
-    const loan = await this.prisma.loan.findUnique({
-      where: { id },
+    const loan = await this.prisma.loan.findFirst({
+      where: { OR: [{ id }, { loanCode: id }] },
       include: {
         customer: true,
         jewelleryItems: { include: { photos: true } },
@@ -90,8 +92,8 @@ export class LoansService {
    * Manager+ only — enforced at the controller via @Roles.
    */
   async disburse(id: string, dto: DisburseLoanDto, actor: AuthenticatedUser) {
-    const loan = await this.prisma.loan.findUnique({
-      where: { id },
+    const loan = await this.prisma.loan.findFirst({
+      where: { OR: [{ id }, { loanCode: id }] },
       include: { jewelleryItems: true, appraisals: true },
     });
     if (!loan) throw new NotFoundException('Loan not found');
@@ -190,10 +192,11 @@ export class LoansService {
       const q = dto.q.trim();
       conditions.push({
         OR: [
-          { loanCode: { contains: q, mode: 'insensitive' } },
-          { customer: { fullName: { contains: q, mode: 'insensitive' } } },
+          { loanCode: { contains: q } },
+          { legacyPledgeNo: { contains: q } },
+          { customer: { fullName: { contains: q } } },
           { customer: { mobile: { contains: q } } },
-          { customer: { customerCode: { contains: q, mode: 'insensitive' } } },
+          { customer: { customerCode: { contains: q } } },
         ],
       });
     }
@@ -218,6 +221,7 @@ export class LoansService {
         select: {
           id: true,
           loanCode: true,
+          legacyPledgeNo: true,
           status: true,
           principalAmount: true,
           interestRate: true,
@@ -274,8 +278,8 @@ export class LoansService {
    *    - Sets principal to previous principal + topupAmount
    */
   async topupOrRenew(id: string, dto: TopUpLoanDto, actor: AuthenticatedUser) {
-    const loan = await this.prisma.loan.findUnique({
-      where: { id },
+    const loan = await this.prisma.loan.findFirst({
+      where: { OR: [{ id }, { loanCode: id }] },
       include: {
         customer: true,
         scheme: true,
@@ -333,7 +337,7 @@ export class LoansService {
         paymentRecord = await tx.payment.create({
           data: {
             paymentCode,
-            loanId: id,
+            loanId: loan.id,
             amount: interestDeducted,
             mode: dto.paymentMode ?? 'CASH',
             principalComponent: 0,
@@ -349,7 +353,7 @@ export class LoansService {
 
         await tx.ledgerEntry.create({
           data: {
-            loanId: id,
+            loanId: loan.id,
             type: 'PAYMENT',
             amount: interestDeducted,
             balanceAfter: currentPrincipal,
@@ -361,7 +365,7 @@ export class LoansService {
 
         await tx.ledgerEntry.create({
           data: {
-            loanId: id,
+            loanId: loan.id,
             type: 'INTEREST_PAID',
             amount: interestDeducted,
             balanceAfter: currentPrincipal,
@@ -375,7 +379,7 @@ export class LoansService {
       // 3. Disbursement ledger entry for Top-Up
       await tx.ledgerEntry.create({
         data: {
-          loanId: id,
+          loanId: loan.id,
           type: 'DISBURSEMENT',
           amount: dto.topupAmount,
           balanceAfter: newPrincipal,
@@ -402,7 +406,7 @@ export class LoansService {
       }
 
       const updatedLoan = await tx.loan.update({
-        where: { id },
+        where: { id: loan.id },
         data: updateData,
         include: {
           customer: true,
@@ -423,7 +427,7 @@ export class LoansService {
       const doc = await tx.document.create({
         data: {
           documentCode: docCode,
-          loanId: id,
+          loanId: loan.id,
           type: 'RENEWAL',
           status: 'GENERATED',
           verificationCode,
@@ -434,7 +438,7 @@ export class LoansService {
         data: {
           documentId: doc.id,
           versionNumber: 1,
-          fileUrl: `/documents/renewal-receipt/${id}/pdf`,
+          fileUrl: `/documents/renewal-receipt/${loan.id}/pdf`,
           reason: isRenew
             ? 'Renewal with Top-Up Agreement'
             : 'Direct Top-Up Addendum',
@@ -442,11 +446,28 @@ export class LoansService {
         },
       });
 
+      // Preserve every customer photo taken on extra-money / renewal
+      if (dto.customerPhotoUrl) {
+        const photoDocCode = await this.ids.next('DOC', tx as any);
+        await tx.customerDocument.create({
+          data: {
+            documentCode: photoDocCode,
+            customerId: loan.customerId,
+            docType: 'OTHER',
+            docNumberMasked: `${isRenew ? 'RENEWAL' : 'EXTRA-MONEY'} ${loan.loanCode} (+₹${dto.topupAmount})`,
+            fileUrl: dto.customerPhotoUrl,
+            verificationStatus: 'VERIFIED',
+            verifiedById: actor.id,
+            verifiedAt: now,
+          },
+        });
+      }
+
       // 6. Audit Log
       await this.audit.log(
         {
           entityType: 'Loan',
-          entityId: id,
+          entityId: loan.id,
           action: isRenew ? 'LOAN_RENEWED' : 'LOAN_TOPPED_UP',
           userId: actor.id,
           roleAtTime: actor.role,
@@ -462,6 +483,8 @@ export class LoansService {
             netDisbursed: dto.netDisbursed,
             sanctionedDate: updatedLoan.sanctionedDate,
             mode: dto.mode,
+            customerPhotoUrl: dto.customerPhotoUrl ?? null,
+            customerSignatureUrl: dto.customerSignatureUrl ?? null,
           },
           reason:
             dto.notes ??
@@ -497,8 +520,8 @@ export class LoansService {
    * Evaluates financial balance, safe vault packet status, biometrics, and jewellery items.
    */
   async getClosureChecklist(id: string) {
-    const loan = await this.prisma.loan.findUnique({
-      where: { id },
+    const loan = await this.prisma.loan.findFirst({
+      where: { OR: [{ id }, { loanCode: id }] },
       include: {
         customer: true,
         packet: { include: { storageLocation: true } },
@@ -590,8 +613,8 @@ export class LoansService {
    * Enforces role permissions (OWNER/MANAGER only) and all PRD §43/§46 non-negotiable rules.
    */
   async closeLoan(id: string, dto: CloseLoanDto, actor: AuthenticatedUser) {
-    const loan = await this.prisma.loan.findUnique({
-      where: { id },
+    const loan = await this.prisma.loan.findFirst({
+      where: { OR: [{ id }, { loanCode: id }] },
       include: {
         customer: true,
         packet: { include: { storageLocation: true } },
@@ -776,6 +799,15 @@ export class LoansService {
    * Atomically creates Loan, Jewellery Items, Photos, Appraisal, Packet, Safe Storage,
    * First-Month Interest deduction (if checked), Ledger entries, and Audit logs.
    */
+  async getNextSerial() {
+    return { serial: await this.ids.peekLoanSerial() };
+  }
+
+  verifySerialOverridePin(pin?: string) {
+    this.ids.verifySerialOverridePin(pin);
+    return { verified: true };
+  }
+
   async counterOriginate(dto: CounterOriginationDto, actor: AuthenticatedUser) {
     if (!dto.jewelleryItems || dto.jewelleryItems.length === 0) {
       throw new BadRequestException(
@@ -805,9 +837,9 @@ export class LoansService {
             city: dto.customerCity?.trim() || null,
             photoUrl: dto.customerPhotoUrl
               ? await this.storage.normalizeAndStore(
-                  dto.customerPhotoUrl,
-                  'customers',
-                )
+                dto.customerPhotoUrl,
+                'customers',
+              )
               : null,
             createdById: actor.id,
           },
@@ -846,6 +878,11 @@ export class LoansService {
 
       // 2. Issue sequential loanCode
       const loanCode = await this.ids.next('GL', tx as any);
+      const serialClaim = await this.ids.claimLoanSerial(
+        dto.legacyPledgeNo,
+        dto.serialOverridePin,
+        tx,
+      );
 
       // 3. Compute dates and tenure
       const sanctionedDate = dto.sanctionedDate
@@ -859,9 +896,7 @@ export class LoansService {
       const loan = await tx.loan.create({
         data: {
           loanCode,
-          legacyPledgeNo:
-            dto.legacyPledgeNo?.trim() ||
-            (await this.ids.next('SR', tx as any)),
+          legacyPledgeNo: serialClaim.serial,
           customerId: effectiveCustomer.id,
           principalAmount: dto.principalAmount,
           interestRate: dto.interestRate,
@@ -1068,6 +1103,7 @@ export class LoansService {
           roleAtTime: actor.role,
           newValue: {
             loanCode,
+            serialNumber: serialClaim.serial,
             customerId: dto.customerId,
             principalAmount: dto.principalAmount,
             netCashDisbursed,
@@ -1079,6 +1115,23 @@ export class LoansService {
         },
         tx,
       );
+
+      if (serialClaim.overridden) {
+        await this.audit.log(
+          {
+            entityType: 'Loan',
+            entityId: loan.id,
+            action: 'LOAN_SERIAL_OVERRIDDEN',
+            userId: actor.id,
+            roleAtTime: actor.role,
+            oldValue: { expectedSerial: serialClaim.expectedSerial },
+            newValue: { serialNumber: serialClaim.serial },
+            reason: 'Owner-authorised exceptional serial edit',
+            result: 'SUCCESS',
+          },
+          tx,
+        );
+      }
 
       await this.audit.log(
         {
@@ -1098,6 +1151,8 @@ export class LoansService {
         loanId: loan.id,
         loanCode: loan.loanCode,
         legacyPledgeNo: loan.legacyPledgeNo,
+        customerId: effectiveCustomer.id,
+        customerName: effectiveCustomer.fullName,
         packetCode: packet.packetCode,
         storageLocation: label,
         principalAmount: dto.principalAmount,
@@ -1257,6 +1312,94 @@ export class LoansService {
         message:
           'Pledge return receipt Form 9 processed successfully. Loan settled and gold released.',
       };
+    });
+  }
+
+  async updateBox(
+    idOrCode: string,
+    rawBoxLabel: string,
+    actor: AuthenticatedUser,
+  ) {
+    const trimmed = (rawBoxLabel ?? '').trim();
+    if (!trimmed) {
+      throw new BadRequestException('Box number is required');
+    }
+    const label = /^\d+$/.test(trimmed) ? `Box ${trimmed}` : trimmed;
+
+    const loan = await this.prisma.loan.findFirst({
+      where: { OR: [{ id: idOrCode }, { loanCode: idOrCode }] },
+      include: { packet: { include: { storageLocation: true } } },
+    });
+    if (!loan) throw new NotFoundException('Loan not found');
+
+    return this.prisma.$transaction(async (tx) => {
+      const location = await tx.storageLocation.upsert({
+        where: {
+          branch_safe_locker_shelf_position: {
+            branch: 'Main Branch',
+            safe: 'Main Vault',
+            locker: label,
+            shelf: 'A',
+            position: '1',
+          },
+        },
+        create: {
+          branch: 'Main Branch',
+          safe: 'Main Vault',
+          locker: label,
+          shelf: 'A',
+          position: '1',
+          label: `Main Vault · ${label}`,
+        },
+        update: {},
+      });
+
+      if (loan.packet) {
+        const previousLabel = loan.packet.storageLocation?.locker ?? null;
+        await tx.packet.update({
+          where: { id: loan.packet.id },
+          data: { storageLocationId: location.id },
+        });
+        await tx.packetMovement.create({
+          data: {
+            packetId: loan.packet.id,
+            fromLocationId: loan.packet.storageLocationId,
+            toLocationId: location.id,
+            reason: `Box changed from ${previousLabel || 'Unassigned'} to ${label}`,
+            movedById: actor.id,
+            returned: true,
+          },
+        });
+      } else {
+        const packetCode = await this.ids.next('PKT', tx as any);
+        await tx.packet.create({
+          data: {
+            packetCode,
+            loanId: loan.id,
+            storageLocationId: location.id,
+            status: 'STORED',
+            sealedAt: new Date(),
+            storedAt: new Date(),
+            createdById: actor.id,
+          },
+        });
+      }
+
+      await this.audit.log(
+        {
+          entityType: 'Loan',
+          entityId: loan.id,
+          action: 'PACKET_BOX_UPDATED',
+          userId: actor.id,
+          roleAtTime: actor.role,
+          oldValue: { box: loan.packet?.storageLocation?.locker ?? null },
+          newValue: { box: label },
+          result: 'SUCCESS',
+        },
+        tx,
+      );
+
+      return { success: true, box: label };
     });
   }
 }

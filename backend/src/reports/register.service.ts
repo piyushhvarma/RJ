@@ -41,8 +41,8 @@ const registers: Record<string, Register> = {
     columns: { Code: 'c.customerCode', Customer: 'c.fullName', Mobile: 'c.mobile', City: 'c.city', 'KYC status': 'c.kycStatus', 'Customer since': 'c.createdAt' } },
   reminders: { title: 'Reminder and notice history', source: 'notifications n JOIN customers c ON c.id=n.customerId LEFT JOIN loans l ON l.id=n.loanId', date: 'n.createdAt', rowId: 'n.id', loanId: 'coalesce(l.id,\'\')',
     columns: { Customer: 'c.fullName', 'Loan number': 'l.loanCode', Type: 'n.type', Status: 'n.status', Sent: 'n.sentAt' } },
-  audit: { title: 'Owner audit history', source: 'audit_logs a LEFT JOIN users u ON u.id=a.userId', date: 'a.timestamp', rowId: 'a.id', loanId: "''",
-    columns: { Action: 'a.action', Record: 'a.entityType', 'Record ID': 'a.entityId', Owner: 'u.name', Result: 'a.result', Reason: 'a.reason' } },
+  audit: { title: 'Complete activity log', source: 'audit_logs a LEFT JOIN users u ON u.id=a.userId', date: 'a.timestamp', rowId: 'a.id', loanId: "''",
+    columns: { Action: 'a.action', Record: 'a.entityType', 'Record ID': 'a.entityId', Owner: 'u.name', Role: 'a.roleAtTime', Result: 'a.result', Reason: 'a.reason', Before: 'a.oldValue', After: 'a.newValue' } },
 };
 type Filters = { start?: string; end?: string; search?: string; page?: string };
 @Injectable()

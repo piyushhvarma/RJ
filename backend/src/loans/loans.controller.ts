@@ -44,6 +44,35 @@ export class LoansController {
     return this.loansService.create(dto, user);
   }
 
+  @Get('next-serial')
+  getNextSerial() {
+    return this.loansService.getNextSerial();
+  }
+
+  @Post('serial-override/verify')
+  @Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.STAFF)
+  verifySerialOverride(@Body('pin') pin?: string) {
+    return this.loansService.verifySerialOverridePin(pin);
+  }
+
+  @Post('counter-origination')
+  @Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.STAFF)
+  counterOriginate(
+    @Body() dto: CounterOriginationDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.loansService.counterOriginate(dto, user);
+  }
+
+  @Post('form9-settle-release')
+  @Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.CASHIER)
+  settleAndReleaseForm9(
+    @Body() dto: Form9SodReturnDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.loansService.settleAndReleaseForm9(dto, user);
+  }
+
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.loansService.findById(id);
@@ -104,21 +133,13 @@ export class LoansController {
     return this.loansService.closeLoan(id, dto, user);
   }
 
-  @Post('counter-origination')
+  @Post(':id/box')
   @Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.STAFF)
-  counterOriginate(
-    @Body() dto: CounterOriginationDto,
+  updateBox(
+    @Param('id') id: string,
+    @Body('boxLabel') boxLabel: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.loansService.counterOriginate(dto, user);
-  }
-
-  @Post('form9-settle-release')
-  @Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.CASHIER)
-  settleAndReleaseForm9(
-    @Body() dto: Form9SodReturnDto,
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
-    return this.loansService.settleAndReleaseForm9(dto, user);
+    return this.loansService.updateBox(id, boxLabel, user);
   }
 }

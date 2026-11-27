@@ -34,7 +34,9 @@ export class PaymentsService {
   }
 
   async receive(dto: ReceivePaymentDto, actor: AuthenticatedUser) {
-    const loan = await this.prisma.loan.findUnique({ where: { id: dto.loanId } });
+    const loan = await this.prisma.loan.findFirst({
+      where: { OR: [{ id: dto.loanId }, { loanCode: dto.loanId }] },
+    });
     if (!loan) throw new NotFoundException('Loan not found');
     if (!['ACTIVE', 'OVERDUE', 'NOTICE'].includes(loan.status)) {
       throw new BadRequestException(`Cannot receive payment for a loan with status ${loan.status}`);
@@ -52,7 +54,7 @@ export class PaymentsService {
       );
     }
 
-    const currentPrincipal = await this.outstandingPrincipal(dto.loanId);
+    const currentPrincipal = await this.outstandingPrincipal(loan.id);
     if (principalComponent > currentPrincipal) {
       throw new BadRequestException(
         `Principal component (${principalComponent}) exceeds outstanding principal (${currentPrincipal})`,
@@ -65,7 +67,7 @@ export class PaymentsService {
       const payment = await tx.payment.create({
         data: {
           paymentCode,
-          loanId: dto.loanId,
+          loanId: loan.id,
           amount: dto.amount,
           mode: dto.mode,
           principalComponent,
@@ -83,7 +85,7 @@ export class PaymentsService {
 
       await tx.ledgerEntry.create({
         data: {
-          loanId: dto.loanId,
+          loanId: loan.id,
           type: 'PAYMENT',
           amount: dto.amount,
           balanceAfter: newPrincipal,
@@ -95,7 +97,7 @@ export class PaymentsService {
       if (principalComponent > 0) {
         await tx.ledgerEntry.create({
           data: {
-            loanId: dto.loanId,
+            loanId: loan.id,
             type: 'PRINCIPAL_PAID',
             amount: principalComponent,
             balanceAfter: newPrincipal,
@@ -107,7 +109,7 @@ export class PaymentsService {
       if (interestComponent > 0) {
         await tx.ledgerEntry.create({
           data: {
-            loanId: dto.loanId,
+            loanId: loan.id,
             type: 'INTEREST_PAID',
             amount: interestComponent,
             balanceAfter: newPrincipal,
@@ -119,7 +121,7 @@ export class PaymentsService {
       if (penaltyComponent > 0) {
         await tx.ledgerEntry.create({
           data: {
-            loanId: dto.loanId,
+            loanId: loan.id,
             type: 'PENALTY_PAID',
             amount: penaltyComponent,
             balanceAfter: newPrincipal,
@@ -147,7 +149,10 @@ export class PaymentsService {
   }
 
   async findByLoan(loanId: string) {
-    return this.prisma.payment.findMany({ where: { loanId }, orderBy: { paymentDate: 'desc' } });
+    return this.prisma.payment.findMany({
+      where: { loan: { OR: [{ id: loanId }, { loanCode: loanId }] } },
+      orderBy: { paymentDate: 'desc' },
+    });
   }
 
   async findAll(query?: { loanId?: string; q?: string; page?: number; limit?: number }) {
@@ -175,10 +180,10 @@ export class PaymentsService {
     if (query?.q) {
       const q = query.q.trim();
       where.OR = [
-        { paymentCode: { contains: q, mode: 'insensitive' } },
-        { receiptNumber: { contains: q, mode: 'insensitive' } },
-        { loan: { loanCode: { contains: q, mode: 'insensitive' } } },
-        { loan: { customer: { fullName: { contains: q, mode: 'insensitive' } } } },
+        { paymentCode: { contains: q } },
+        { receiptNumber: { contains: q } },
+        { loan: { loanCode: { contains: q } } },
+        { loan: { customer: { fullName: { contains: q } } } },
         { loan: { customer: { mobile: { contains: q } } } },
       ];
     }
@@ -223,8 +228,8 @@ export class PaymentsService {
       if (query?.q) {
         const q = query.q.trim();
         ledgerWhere.OR = [
-          { loan: { loanCode: { contains: q, mode: 'insensitive' } } },
-          { loan: { customer: { fullName: { contains: q, mode: 'insensitive' } } } },
+          { loan: { loanCode: { contains: q } } },
+          { loan: { customer: { fullName: { contains: q } } } },
           { loan: { customer: { mobile: { contains: q } } } },
         ];
       }
