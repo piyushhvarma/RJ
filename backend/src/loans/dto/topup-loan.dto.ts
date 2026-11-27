@@ -2,6 +2,8 @@ import { IsEnum, IsNumber, IsOptional, IsPositive, IsString, Min } from 'class-v
 import { PaymentMode } from '@prisma/client';
 
 export enum TopUpMode {
+  RENEW_INTEREST_ONLY = 'RENEW_INTEREST_ONLY',
+  RENEW_PARTIAL_PRINCIPAL = 'RENEW_PARTIAL_PRINCIPAL',
   RENEW_WITH_INTEREST_DEDUCTED = 'RENEW_WITH_INTEREST_DEDUCTED',
   DIRECT_TOPUP = 'DIRECT_TOPUP',
 }
@@ -11,8 +13,13 @@ export class TopUpLoanDto {
   mode: TopUpMode;
 
   @IsNumber()
-  @IsPositive()
+  @Min(0)
   topupAmount: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  principalPaid?: number;
 
   @IsOptional()
   @IsNumber()
