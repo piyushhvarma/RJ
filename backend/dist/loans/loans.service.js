@@ -66,10 +66,10 @@ let LoansService = class LoansService {
                 customer: true,
                 jewelleryItems: { include: { photos: true } },
                 appraisals: true,
-                payments: true,
+                payments: { orderBy: { paymentDate: 'desc' } },
                 ledgerEntries: { orderBy: { createdAt: 'asc' } },
                 packet: { include: { storageLocation: true } },
-                documents: true,
+                documents: { orderBy: { createdAt: 'desc' } },
             },
         });
         if (!loan)
