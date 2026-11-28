@@ -125,6 +125,29 @@ export class DocumentsController {
     res.end(buffer);
   }
 
+  /**
+   * PDF Stream: Renewal Gold Release Bill (constructive release & same-day re-pledge)
+   */
+  @Get('renewal-release/:loanId/pdf')
+  async getRenewalReleasePdf(
+    @Param('loanId') loanId: string,
+    @Res() res: Response,
+    @Query('entryId') entryId?: string,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    const { buffer, filename } = await this.documentsService.getRenewalReleasePdf(
+      loanId,
+      user,
+      entryId,
+    );
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename="${filename}"`,
+      'Content-Length': buffer.length,
+    });
+    res.end(buffer);
+  }
+
   @Post(':id/print')
   markPrinted(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.documentsService.markPrinted(id, user);
