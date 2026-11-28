@@ -339,20 +339,14 @@ export class LoansService {
     const now = new Date();
 
     return this.prisma.$transaction(async (tx) => {
-      // 1. Store customer photo or signature if provided and not already present
-      if (
-        dto.customerPhotoUrl &&
-        (!loan.customer.photoUrl || loan.customer.photoUrl.length < 50)
-      ) {
+      // 1. Always update customer's latest photo and signature when provided
+      if (dto.customerPhotoUrl) {
         await tx.customer.update({
           where: { id: loan.customerId },
           data: { photoUrl: dto.customerPhotoUrl },
         });
       }
-      if (
-        dto.customerSignatureUrl &&
-        (!loan.customer.signatureUrl || loan.customer.signatureUrl.length < 50)
-      ) {
+      if (dto.customerSignatureUrl) {
         await tx.customer.update({
           where: { id: loan.customerId },
           data: { signatureUrl: dto.customerSignatureUrl },
