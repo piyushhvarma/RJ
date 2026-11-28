@@ -195,13 +195,9 @@ export class DocumentsService {
   }
 
   /**
-   * Generates or fetches Renewal / Top-Up Receipt PDF
+   * Shared helper to resolve a specific (or latest) renewal / top-up transaction
    */
-  async getRenewalReceiptPdf(
-    loanId: string,
-    user?: AuthenticatedUser,
-    entryId?: string,
-  ): Promise<{ buffer: Buffer; filename: string }> {
+  private async resolveRenewalContext(loanId: string, entryId?: string) {
     const loan = await this.getLoanFullDetails(loanId);
 
     const audits = await this.prisma.auditLog.findMany({
@@ -230,7 +226,6 @@ export class DocumentsService {
     const auditNew = (latestAudit?.newValue ?? {}) as Record<string, any>;
     const auditOld = (latestAudit?.oldValue ?? {}) as Record<string, any>;
 
-    // ledgerEntries and payments are ordered desc, so index [0] is the newest
     const lastDisbursement = targetEntry?.type === 'DISBURSEMENT'
       ? targetEntry
       : loan.ledgerEntries?.filter((e: any) => e.type === 'DISBURSEMENT')[0];
@@ -270,11 +265,26 @@ export class DocumentsService {
       netDisbursed,
       previousPrincipal,
       afterPrincipal,
+      previousSanctionedDate: auditNew.previousSanctionedDate ?? auditOld.sanctionedDate ?? loan.sanctionedDate,
+      biometricVerified: auditNew.biometricVerified ?? true,
       transactionDate:
         latestAudit?.timestamp ?? targetEntry?.createdAt ?? lastDisbursement?.createdAt ?? lastPayment?.paymentDate ?? new Date(),
       customerPhotoUrl: auditNew.customerPhotoUrl ?? loan.customer?.photoUrl ?? null,
       customerSignatureUrl: auditNew.customerSignatureUrl ?? loan.customer?.signatureUrl ?? null,
     };
+
+    return { loan, renewalData, inferredMode };
+  }
+
+  /**
+   * Generates or fetches Renewal / Top-Up Receipt PDF
+   */
+  async getRenewalReceiptPdf(
+    loanId: string,
+    user?: AuthenticatedUser,
+    entryId?: string,
+  ): Promise<{ buffer: Buffer; filename: string }> {
+    const { loan, renewalData, inferredMode } = await this.resolveRenewalContext(loanId, entryId);
 
     const buffer = await this.pdfGenerator.generateRenewalReceipt(loan, renewalData);
 
@@ -293,6 +303,32 @@ export class DocumentsService {
     return {
       buffer,
       filename: `${docPrefix}_${loan.loanCode}.pdf`,
+    };
+  }
+
+  /**
+   * Generates Renewal Gold Release Bill PDF (constructive release & same-day re-pledge)
+   */
+  async getRenewalReleasePdf(
+    loanId: string,
+    user?: AuthenticatedUser,
+    entryId?: string,
+  ): Promise<{ buffer: Buffer; filename: string }> {
+    const { loan, renewalData } = await this.resolveRenewalContext(loanId, entryId);
+    const buffer = await this.pdfGenerator.generateRenewalReleaseBill(loan, renewalData);
+
+    if (user) {
+      await this.recordDocumentGeneration(
+        loan.id,
+        'RENEWAL',
+        `renewal-release-${loan.loanCode}.pdf`,
+        user,
+      );
+    }
+
+    return {
+      buffer,
+      filename: `RENEWAL_RELEASE_${loan.loanCode}.pdf`,
     };
   }
 
