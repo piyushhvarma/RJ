@@ -7,4 +7,5 @@ export declare class PdfGeneratorService {
     generateClosureReceipt(loan: any): Promise<Buffer>;
     private drawDataUriImage;
     generateRenewalReceipt(loan: any, renewalData?: any): Promise<Buffer>;
+    generateRenewalReleaseBill(loan: any, renewalData?: any): Promise<Buffer>;
 }
