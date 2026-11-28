@@ -2,6 +2,15 @@ import { Injectable, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AuthenticatedUser } from '../common/decorators/current-user.decorator.js';
 
+function csvRow(values: (string | number | null | undefined)[]): string {
+  return values.map(value => {
+    if (typeof value === 'number') return String(value);
+    const text = String(value ?? '');
+    const prefix = /^\s*[=+@-]|^[\t\r\n]/.test(text) ? "'" : '';
+    return '"' + prefix + text.replaceAll('"', '""') + '"';
+  }).join(',');
+}
+
 function round2(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
 }
@@ -12,6 +21,8 @@ export interface RokadRow {
   dateFormatted: string;
   account: string;
   refPNo: string;
+  loanCode?: string;
+  customerId?: string;
   description: string;
   loanDate: string | null;
   interest: number;
@@ -539,15 +550,40 @@ export class ReportsService {
       end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
     }
 
-    const [disbursements, payments] = await Promise.all([
+    const toLocalDateParts = (dt: Date) => {
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, '0');
+      const d = String(dt.getDate()).padStart(2, '0');
+      return {
+        dateStr: `${y}-${m}-${d}`,
+        dateFormatted: `${d}/${m}/${String(y).slice(-2)}`,
+      };
+    };
+
+    const [disbursementEntries, legacyLoansWithoutLedger, payments] = await Promise.all([
+      this.prisma.ledgerEntry.findMany({
+        where: {
+          type: 'DISBURSEMENT',
+          createdAt: { gte: start, lte: end },
+          loan: { status: { not: 'DRAFT' } },
+        },
+        include: {
+          loan: {
+            include: {
+              customer: { select: { id: true, fullName: true, mobile: true } },
+            },
+          },
+        },
+        orderBy: { createdAt: 'asc' },
+      }),
       this.prisma.loan.findMany({
         where: {
           status: { not: 'DRAFT' },
           sanctionedDate: { gte: start, lte: end },
+          ledgerEntries: { none: { type: 'DISBURSEMENT' } },
         },
         include: {
-          customer: { select: { fullName: true, mobile: true } },
-          jewelleryItems: { select: { description: true, grossWeight: true } },
+          customer: { select: { id: true, fullName: true, mobile: true } },
         },
         orderBy: { sanctionedDate: 'asc' },
       }),
@@ -559,7 +595,7 @@ export class ReportsService {
         include: {
           loan: {
             include: {
-              customer: { select: { fullName: true, mobile: true } },
+              customer: { select: { id: true, fullName: true, mobile: true } },
             },
           },
         },
@@ -569,11 +605,38 @@ export class ReportsService {
 
     const rows: RokadRow[] = [];
 
-    for (const d of disbursements) {
+    for (const entry of disbursementEntries) {
+      const dt = entry.createdAt;
+      const { dateStr, dateFormatted } = toLocalDateParts(dt);
+      const loanDt = entry.loan.sanctionedDate || entry.loan.createdAt;
+      const loanDateFormatted = toLocalDateParts(loanDt).dateFormatted;
+      const rLower = (entry.reason || '').toLowerCase();
+      const desc = rLower.includes('renewal')
+        ? 'Renew Top-Up'
+        : rLower.includes('top-up')
+          ? 'Extra Money'
+          : 'Pledge';
+
+      rows.push({
+        id: `disb-${entry.id}`,
+        date: dateStr,
+        dateFormatted,
+        account: entry.loan.customer.fullName,
+        refPNo: entry.loan.legacyPledgeNo || entry.loan.loanCode,
+        loanCode: entry.loan.loanCode,
+        customerId: entry.loan.customerId,
+        description: desc,
+        loanDate: loanDateFormatted,
+        interest: 0,
+        debit: round2(entry.amount || 0),
+        credit: 0,
+        rawTimestamp: dt.getTime(),
+      });
+    }
+
+    for (const d of legacyLoansWithoutLedger) {
       const dt = d.sanctionedDate || d.createdAt;
-      const dateStr = dt.toISOString().split('T')[0];
-      const dParts = dateStr.split('-');
-      const dateFormatted = `${dParts[2]}/${dParts[1]}/${dParts[0].slice(-2)}`;
+      const { dateStr, dateFormatted } = toLocalDateParts(dt);
 
       rows.push({
         id: `disb-${d.id}`,
@@ -581,6 +644,8 @@ export class ReportsService {
         dateFormatted,
         account: d.customer.fullName,
         refPNo: d.legacyPledgeNo || d.loanCode,
+        loanCode: d.loanCode,
+        customerId: d.customerId,
         description: 'Pledge',
         loanDate: dateFormatted,
         interest: 0,
@@ -592,15 +657,9 @@ export class ReportsService {
 
     for (const p of payments) {
       const dt = p.paymentDate;
-      const dateStr = dt.toISOString().split('T')[0];
-      const dParts = dateStr.split('-');
-      const dateFormatted = `${dParts[2]}/${dParts[1]}/${dParts[0].slice(-2)}`;
+      const { dateStr, dateFormatted } = toLocalDateParts(dt);
       const loanDt = p.loan?.sanctionedDate;
-      let loanDtFormatted: string | null = null;
-      if (loanDt) {
-        const lp = loanDt.toISOString().split('T')[0].split('-');
-        loanDtFormatted = `${lp[2]}/${lp[1]}/${lp[0].slice(-2)}`;
-      }
+      const loanDtFormatted = loanDt ? toLocalDateParts(loanDt).dateFormatted : null;
 
       if (p.interestComponent > 0) {
         rows.push({
@@ -609,6 +668,8 @@ export class ReportsService {
           dateFormatted,
           account: p.loan?.customer?.fullName || 'Pledge Interest',
           refPNo: p.loan?.legacyPledgeNo || p.loan?.loanCode || '—',
+          loanCode: p.loan?.loanCode,
+          customerId: p.loan?.customerId,
           description: 'Int.',
           loanDate: loanDtFormatted,
           interest: round2(p.interestComponent),
@@ -625,6 +686,8 @@ export class ReportsService {
           dateFormatted,
           account: p.loan?.customer?.fullName || 'Customer Principal',
           refPNo: p.loan?.legacyPledgeNo || p.loan?.loanCode || '—',
+          loanCode: p.loan?.loanCode,
+          customerId: p.loan?.customerId,
           description: 'Prc.',
           loanDate: loanDtFormatted,
           interest: 0,
@@ -1488,7 +1551,7 @@ export class ReportsService {
           `Portfolio Margin of Safety Percent,-,-,${data.marginOfSafety.safetyMarginPercent}%`,
           `\n# Purity Breakdown`,
           `Purity,Metal,Count,Net Weight (g)`,
-          ...data.purityBreakdown.map((p) => `"${p.purity}",${p.metalType},${p.count},${p.netWeight}`),
+          ...data.purityBreakdown.map((p) => csvRow([p.purity, p.metalType, p.count, p.netWeight])),
           `\n# Box Occupancy Matrix (100 Boxes)`,
           `Box Number,Packet Count,Status`,
           ...data.boxes.occupancy.map((b) => `Box-${b.box},${b.packetCount},${b.status}`),
@@ -1510,7 +1573,7 @@ export class ReportsService {
           `\n# Top Borrowers (Concentration Risk)`,
           `Customer Code,Name,Mobile,Active Loans,Exposure (INR)`,
           ...data.topBorrowers.map(
-            (b) => `"${b.customerCode}","${b.fullName}","${b.mobile}",${b.activeLoansCount},${b.activeExposure}`,
+            (b) => csvRow([b.customerCode, b.fullName, b.mobile, b.activeLoansCount, b.activeExposure]),
           ),
         ];
         return rows.join('\n');
@@ -1524,12 +1587,12 @@ export class ReportsService {
           `Recorded By,Account Type,Receipts Count,Cash (INR),UPI (INR),Bank (INR),Total Collected (INR)`,
           ...data.cashierCollections.map(
             (c) =>
-              `"${c.cashierName}","${c.role}",${c.receiptsCount},${c.modes.CASH},${c.modes.UPI},${c.modes.BANK_TRANSFER},${c.totalCollected}`,
+              csvRow([c.cashierName, c.role, c.receiptsCount, c.modes.CASH, c.modes.UPI, c.modes.BANK_TRANSFER, c.totalCollected]),
           ),
           `\n# Exceptions & Overrides`,
           `Customer Code,Customer Name,Type,Reason,Timestamp`,
           ...data.exceptionsAndOverrides.map(
-            (e) => `"${e.customerCode}","${e.customerName}","${e.type}","${e.reason}","${e.timestamp}"`,
+            (e) => csvRow([e.customerCode, e.customerName, e.type, e.reason, e.timestamp]),
           ),
         ];
         return rows.join('\n');
