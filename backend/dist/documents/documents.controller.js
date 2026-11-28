@@ -71,6 +71,15 @@ let DocumentsController = class DocumentsController {
         });
         res.end(buffer);
     }
+    async getRenewalReleasePdf(loanId, res, entryId, user) {
+        const { buffer, filename } = await this.documentsService.getRenewalReleasePdf(loanId, user, entryId);
+        res.set({
+            'Content-Type': 'application/pdf',
+            'Content-Disposition': `inline; filename="${filename}"`,
+            'Content-Length': buffer.length,
+        });
+        res.end(buffer);
+    }
     markPrinted(id, user) {
         return this.documentsService.markPrinted(id, user);
     }
@@ -138,6 +147,16 @@ __decorate([
     __metadata("design:paramtypes", [String, Object, String, Object]),
     __metadata("design:returntype", Promise)
 ], DocumentsController.prototype, "getRenewalReceiptPdf", null);
+__decorate([
+    Get('renewal-release/:loanId/pdf'),
+    __param(0, Param('loanId')),
+    __param(1, Res()),
+    __param(2, Query('entryId')),
+    __param(3, CurrentUser()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object, String, Object]),
+    __metadata("design:returntype", Promise)
+], DocumentsController.prototype, "getRenewalReleasePdf", null);
 __decorate([
     Post(':id/print'),
     __param(0, Param('id')),
