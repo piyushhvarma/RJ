@@ -96,7 +96,20 @@ let DocumentsService = class DocumentsService {
     }
     async getPledgeAgreementPdf(loanId, user) {
         const loan = await this.getLoanFullDetails(loanId);
-        const buffer = await this.pdfGenerator.generatePledgeAgreement(loan);
+        const latestRenewal = await this.prisma.auditLog.findFirst({
+            where: {
+                entityType: 'Loan',
+                entityId: loan.id,
+                action: 'LOAN_RENEWED',
+            },
+            orderBy: { timestamp: 'desc' },
+        });
+        const renewalNew = (latestRenewal?.newValue ?? {});
+        const buffer = await this.pdfGenerator.generatePledgeAgreement(loan, {
+            isRenewed: Boolean(latestRenewal),
+            customerPhotoUrl: renewalNew.customerPhotoUrl ?? loan.customer?.photoUrl ?? null,
+            customerSignatureUrl: renewalNew.customerSignatureUrl ?? loan.customer?.signatureUrl ?? null,
+        });
         if (user) {
             await this.recordDocumentGeneration(loan.id, 'PLEDGE_AGREEMENT', `pledge-agreement-${loan.loanCode}.pdf`, user);
         }
