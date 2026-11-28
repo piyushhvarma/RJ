@@ -7,7 +7,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
-import { IsEnum, IsNumber, IsOptional, IsPositive, IsString, Min } from 'class-validator';
+import { IsBoolean, IsEnum, IsNumber, IsOptional, IsPositive, IsString, Min } from 'class-validator';
 import { PaymentMode } from '@prisma/client';
 export var TopUpMode;
 (function (TopUpMode) {
@@ -27,6 +27,7 @@ export class TopUpLoanDto {
     customerPhotoUrl;
     customerSignatureUrl;
     tenureMonths;
+    biometricVerified;
 }
 __decorate([
     IsEnum(TopUpMode),
@@ -80,4 +81,9 @@ __decorate([
     IsPositive(),
     __metadata("design:type", Number)
 ], TopUpLoanDto.prototype, "tenureMonths", void 0);
+__decorate([
+    IsOptional(),
+    IsBoolean(),
+    __metadata("design:type", Boolean)
+], TopUpLoanDto.prototype, "biometricVerified", void 0);
 //# sourceMappingURL=topup-loan.dto.js.map
