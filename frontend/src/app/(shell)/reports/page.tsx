@@ -63,12 +63,17 @@ type TierTab =
 
 function fmtINR(n?: number | null) {
     if (n == null) return '—';
-    return `₹${Math.round(n).toLocaleString('en-IN')}`;
+    const abs = Math.round(Math.abs(n)).toLocaleString('en-IN');
+    return n < 0 ? `-₹${abs}` : `₹${abs}`;
 }
 
 function fmtINRDec(n?: number | null) {
     if (n == null) return '—';
-    return `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const abs = Math.abs(n).toLocaleString('en-IN', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
+    return n < 0 ? `-₹${abs}` : `₹${abs}`;
 }
 
 function fmtCr(n?: number | null) {
@@ -367,94 +372,94 @@ export default function ReportsPage() {
             </div>
 
             {/* Tier Tabs */}
-            <div className="flex border-b border-gray-200 gap-1 overflow-x-auto print:hidden">
+            <div className="flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-slate-50/80 p-1.5 print:hidden">
                 <button
                     onClick={() => setActiveTab('form7_rokad')}
-                    className={`pb-3 px-3.5 text-xs whitespace-nowrap border-b-2 transition-all flex items-center gap-1.5 ${
+                    className={`rounded-lg px-3 py-2 text-xs transition-all flex items-center gap-1.5 ${
                         activeTab === 'form7_rokad'
-                            ? 'border-amber-600 text-amber-700 font-bold'
-                            : 'border-transparent text-gray-500 hover:text-gray-900 font-medium'
+                            ? 'bg-white text-amber-800 font-bold shadow-xs border border-amber-200'
+                            : 'text-slate-600 hover:bg-white/60 hover:text-slate-900 font-medium'
                     }`}
                 >
-                    <BookOpen className="w-4 h-4 text-amber-600" />
-                    <span>Pledge Rokad (Form 7 Rule 18)</span>
+                    <BookOpen className="w-3.5 h-3.5 text-amber-600" />
+                    <span>Pledge Rokad (Form 7)</span>
                 </button>
                 <button
                     onClick={() => setActiveTab('form13_bhandwal')}
-                    className={`pb-3 px-3.5 text-xs whitespace-nowrap border-b-2 transition-all flex items-center gap-1.5 ${
+                    className={`rounded-lg px-3 py-2 text-xs transition-all flex items-center gap-1.5 ${
                         activeTab === 'form13_bhandwal'
-                            ? 'border-amber-600 text-amber-700 font-bold'
-                            : 'border-transparent text-gray-500 hover:text-gray-900 font-medium'
+                            ? 'bg-white text-amber-800 font-bold shadow-xs border border-amber-200'
+                            : 'text-slate-600 hover:bg-white/60 hover:text-slate-900 font-medium'
                     }`}
                 >
-                    <Landmark className="w-4 h-4 text-amber-600" />
-                    <span>Capital Register (Form 13 Bhandwal)</span>
+                    <Landmark className="w-3.5 h-3.5 text-amber-600" />
+                    <span>Capital Register (Form 13)</span>
                 </button>
                 <button
                     onClick={() => setActiveTab('tier1_daily')}
-                    className={`pb-3 px-3.5 text-xs whitespace-nowrap border-b-2 transition-all flex items-center gap-1.5 ${
+                    className={`rounded-lg px-3 py-2 text-xs transition-all flex items-center gap-1.5 ${
                         activeTab === 'tier1_daily'
-                            ? 'border-amber-600 text-amber-700 font-bold'
-                            : 'border-transparent text-gray-500 hover:text-gray-900 font-medium'
+                            ? 'bg-slate-900 text-white font-bold shadow-xs'
+                            : 'text-slate-600 hover:bg-white/60 hover:text-slate-900 font-medium'
                     }`}
                 >
-                    <Clock className="w-4 h-4" />
+                    <Clock className="w-3.5 h-3.5" />
                     <span>Daily Operations</span>
                 </button>
                 <button
                     onClick={() => setActiveTab('tier_trends')}
-                    className={`pb-3 px-3.5 text-xs whitespace-nowrap border-b-2 transition-all flex items-center gap-1.5 ${
+                    className={`rounded-lg px-3 py-2 text-xs transition-all flex items-center gap-1.5 ${
                         activeTab === 'tier_trends'
-                            ? 'border-amber-600 text-amber-700 font-bold'
-                            : 'border-transparent text-gray-500 hover:text-gray-900 font-medium'
+                            ? 'bg-slate-900 text-white font-bold shadow-xs'
+                            : 'text-slate-600 hover:bg-white/60 hover:text-slate-900 font-medium'
                     }`}
                 >
-                    <CalendarRange className="w-4 h-4" />
-                    <span>Lending & Releases</span>
+                    <CalendarRange className="w-3.5 h-3.5" />
+                    <span>Lending &amp; Releases</span>
                 </button>
                 <button
                     onClick={() => setActiveTab('tier2_financial')}
-                    className={`pb-3 px-3.5 text-xs whitespace-nowrap border-b-2 transition-all flex items-center gap-1.5 ${
+                    className={`rounded-lg px-3 py-2 text-xs transition-all flex items-center gap-1.5 ${
                         activeTab === 'tier2_financial'
-                            ? 'border-amber-600 text-amber-700 font-bold'
-                            : 'border-transparent text-gray-500 hover:text-gray-900 font-medium'
+                            ? 'bg-slate-900 text-white font-bold shadow-xs'
+                            : 'text-slate-600 hover:bg-white/60 hover:text-slate-900 font-medium'
                     }`}
                 >
-                    <TrendingUp className="w-4 h-4" />
-                    <span>Financial & Portfolio</span>
+                    <TrendingUp className="w-3.5 h-3.5" />
+                    <span>Financial &amp; Portfolio</span>
                 </button>
                 <button
                     onClick={() => setActiveTab('tier3_custody')}
-                    className={`pb-3 px-3.5 text-xs whitespace-nowrap border-b-2 transition-all flex items-center gap-1.5 ${
+                    className={`rounded-lg px-3 py-2 text-xs transition-all flex items-center gap-1.5 ${
                         activeTab === 'tier3_custody'
-                            ? 'border-amber-600 text-amber-700 font-bold'
-                            : 'border-transparent text-gray-500 hover:text-gray-900 font-medium'
+                            ? 'bg-slate-900 text-white font-bold shadow-xs'
+                            : 'text-slate-600 hover:bg-white/60 hover:text-slate-900 font-medium'
                     }`}
                 >
-                    <Vault className="w-4 h-4" />
+                    <Vault className="w-3.5 h-3.5" />
                     <span>Vault Custody</span>
                 </button>
                 <button
                     onClick={() => setActiveTab('tier4_customers')}
-                    className={`pb-3 px-3.5 text-xs whitespace-nowrap border-b-2 transition-all flex items-center gap-1.5 ${
+                    className={`rounded-lg px-3 py-2 text-xs transition-all flex items-center gap-1.5 ${
                         activeTab === 'tier4_customers'
-                            ? 'border-amber-600 text-amber-700 font-bold'
-                            : 'border-transparent text-gray-500 hover:text-gray-900 font-medium'
+                            ? 'bg-slate-900 text-white font-bold shadow-xs'
+                            : 'text-slate-600 hover:bg-white/60 hover:text-slate-900 font-medium'
                     }`}
                 >
-                    <Users className="w-4 h-4" />
-                    <span>Customers & Risk</span>
+                    <Users className="w-3.5 h-3.5" />
+                    <span>Customers &amp; Risk</span>
                 </button>
                 <button
                     onClick={() => setActiveTab('tier5_staff')}
-                    className={`pb-3 px-3.5 text-xs whitespace-nowrap border-b-2 transition-all flex items-center gap-1.5 ${
+                    className={`rounded-lg px-3 py-2 text-xs transition-all flex items-center gap-1.5 ${
                         activeTab === 'tier5_staff'
-                            ? 'border-amber-600 text-amber-700 font-bold'
-                            : 'border-transparent text-gray-500 hover:text-gray-900 font-medium'
+                            ? 'bg-slate-900 text-white font-bold shadow-xs'
+                            : 'text-slate-600 hover:bg-white/60 hover:text-slate-900 font-medium'
                     }`}
                 >
-                    <ShieldCheck className="w-4 h-4" />
-                    <span>Owner activity</span>
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>Owner Activity</span>
                 </button>
             </div>
 
@@ -793,114 +798,94 @@ export default function ReportsPage() {
                 <div className="space-y-5">
                     {/* Top Operational Metrics */}
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs">
-                            <div className="flex items-center justify-between text-[11px] text-gray-500">
-                                <span>Disbursed Today</span>
-                                <span className="text-[10px] text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded font-medium">Capital Lent</span>
-                            </div>
-                            <p className="text-xl font-bold text-gray-900 mt-1">
+                        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+                            <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                                Disbursed Today
+                            </span>
+                            <p className="font-mono text-xl font-bold text-slate-950 mt-1 tabular-nums">
                                 {fmtINR(dailyQ.data?.summary.newLoans.amount)}
                             </p>
-                            <span className="text-[11px] text-gray-500">
+                            <span className="text-[11px] text-slate-500">
                                 {dailyQ.data?.summary.newLoans.count ?? 0} new loan{dailyQ.data?.summary.newLoans.count === 1 ? '' : 's'}
                             </span>
                         </div>
 
-                        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs">
-                            <div className="flex items-center justify-between text-[11px] text-gray-500">
-                                <span>Collections Today</span>
-                                <span className="text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-medium">Today Inflow</span>
-                            </div>
-                            <p className="text-xl font-bold text-emerald-700 mt-1">
-                                {fmtINR(dailyQ.data?.summary.paymentsReceived.totalAmount)}
+                        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+                            <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                                Collections Today
+                            </span>
+                            <p className="font-mono text-xl font-bold text-emerald-700 mt-1 tabular-nums">
+                                {fmtINRDec(dailyQ.data?.summary.paymentsReceived.totalAmount)}
                             </p>
-                            <span className="text-[11px] text-gray-500">
+                            <span className="text-[11px] text-slate-500">
                                 {dailyQ.data?.summary.paymentsReceived.count ?? 0} payment{dailyQ.data?.summary.paymentsReceived.count === 1 ? '' : 's'}
                             </span>
                         </div>
 
-                        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs">
-                            <div className="flex items-center justify-between text-[11px] text-gray-500">
-                                <span>Loans Closed Today</span>
-                                <span className="text-[10px] text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded font-medium">Released</span>
-                            </div>
-                            <p className="text-xl font-bold text-gray-900 mt-1">
+                        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+                            <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                                Loans Closed Today
+                            </span>
+                            <p className="font-mono text-xl font-bold text-slate-950 mt-1 tabular-nums">
                                 {fmtINR(dailyQ.data?.summary.loansClosed.principalAmount)}
                             </p>
-                            <span className="text-[11px] text-gray-500">
-                                {dailyQ.data?.summary.loansClosed.count ?? 0} closed & settled
+                            <span className="text-[11px] text-slate-500">
+                                {dailyQ.data?.summary.loansClosed.count ?? 0} closed &amp; settled
                             </span>
                         </div>
 
-                        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs">
-                            <div className="flex items-center justify-between text-[11px] text-gray-500">
-                                <span>Packets Vaulted</span>
-                                <span className="text-[10px] text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded font-medium">In Vault</span>
-                            </div>
-                            <p className="text-xl font-bold text-amber-800 mt-1">
+                        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+                            <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                                Packets Vaulted
+                            </span>
+                            <p className="font-mono text-xl font-bold text-amber-800 mt-1 tabular-nums">
                                 {dailyQ.data?.summary.packetsStored ?? 0}
                             </p>
-                            <span className="text-[11px] text-gray-500">Safe boxes deposit</span>
+                            <span className="text-[11px] text-slate-500">Deposited today</span>
                         </div>
 
-                        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs">
-                            <div className="flex items-center justify-between text-[11px] text-gray-500">
-                                <span>Packets Handed Over</span>
-                                <span className="text-[10px] text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded font-medium">Active Book</span>
-                            </div>
-                            <p className="text-xl font-bold text-indigo-800 mt-1">
+                        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+                            <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                                Packets Handed Over
+                            </span>
+                            <p className="font-mono text-xl font-bold text-indigo-800 mt-1 tabular-nums">
                                 {dailyQ.data?.summary.packetsReleased ?? 0}
                             </p>
-                            <span className="text-[11px] text-gray-500">Gold handed over</span>
+                            <span className="text-[11px] text-slate-500">Released today</span>
                         </div>
                     </div>
 
                     {/* Interest Earned Today: Realized vs Unrealized */}
-                    <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-xs">
-                        <div className="flex items-center justify-between mb-4">
-                            <div className="flex items-center gap-2">
-                                <Coins className="w-4 h-4 text-amber-600" />
-                                <h3 className="text-sm font-bold text-gray-900">
-                                    Today's Interest Metrics
-                                </h3>
-                            </div>
-                            <span className="text-[11px] font-medium text-gray-500 bg-gray-100 px-2.5 py-0.5 rounded">
-                                Realized Cash vs Book Accrual
-                            </span>
+                    <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+                        <div className="flex items-center gap-2 mb-3.5">
+                            <Coins className="w-4 h-4 text-amber-600" />
+                            <h3 className="text-sm font-bold text-slate-900">
+                                Today&apos;s Interest Metrics
+                            </h3>
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div className="p-4 rounded-lg bg-emerald-50/50 border border-emerald-200">
-                                <div className="flex items-center justify-between">
-                                    <span className="text-xs font-bold text-emerald-800 uppercase tracking-wide">
-                                        Realized Interest
-                                    </span>
-                                    <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.5 rounded">
-                                        Cash In Hand
-                                    </span>
-                                </div>
-                                <p className="text-2xl font-black text-emerald-700 mt-2">
+                            <div className="p-4 rounded-xl bg-emerald-50/40 border border-emerald-200/80">
+                                <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">
+                                    Realized Interest (Collected)
+                                </span>
+                                <p className="font-mono text-2xl font-bold text-emerald-700 mt-1.5 tabular-nums">
                                     {fmtINRDec(dailyQ.data?.interestToday.realized)}
                                 </p>
-                                <p className="text-xs text-gray-600 mt-1">
-                                    Actual interest collected via completed payments today. Cash in hand profit.
+                                <p className="text-xs text-slate-600 mt-1">
+                                    Actual interest collected via completed payments today.
                                 </p>
                             </div>
 
-                            <div className="p-4 rounded-lg bg-indigo-50/50 border border-indigo-200">
-                                <div className="flex items-center justify-between">
-                                    <span className="text-xs font-bold text-indigo-800 uppercase tracking-wide">
-                                        Unrealized Accrued Interest
-                                    </span>
-                                    <span className="text-[10px] bg-indigo-100 text-indigo-800 font-bold px-1.5 py-0.5 rounded">
-                                        Active Book Accrual
-                                    </span>
-                                </div>
-                                <p className="text-2xl font-black text-indigo-700 mt-2">
+                            <div className="p-4 rounded-xl bg-indigo-50/40 border border-indigo-200/80">
+                                <span className="text-[11px] font-bold text-indigo-800 uppercase tracking-wider">
+                                    Unrealized Accrued Interest (1-Day Book)
+                                </span>
+                                <p className="font-mono text-2xl font-bold text-indigo-700 mt-1.5 tabular-nums">
                                     {fmtINRDec(dailyQ.data?.interestToday.unrealizedEstimated)}
                                 </p>
-                                <p className="text-xs text-gray-600 mt-1">
-                                    Estimated 1-day interest accrued across the active live book today. Owed by borrowers, not yet collected.
+                                <p className="text-xs text-slate-600 mt-1">
+                                    Estimated 1-day interest accrued across active loans, not yet collected.
                                 </p>
                             </div>
                         </div>
