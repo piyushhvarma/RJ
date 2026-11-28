@@ -154,6 +154,7 @@ export declare class DocumentsController {
     getPaymentReceiptPdf(paymentId: string, res: Response, user?: AuthenticatedUser): Promise<void>;
     getClosureReceiptPdf(loanId: string, res: Response, user?: AuthenticatedUser): Promise<void>;
     getRenewalReceiptPdf(loanId: string, res: Response, entryId?: string, user?: AuthenticatedUser): Promise<void>;
+    getRenewalReleasePdf(loanId: string, res: Response, entryId?: string, user?: AuthenticatedUser): Promise<void>;
     markPrinted(id: string, user: AuthenticatedUser): Promise<{
         id: string;
         createdAt: Date;
