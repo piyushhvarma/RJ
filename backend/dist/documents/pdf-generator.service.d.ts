@@ -1,7 +1,11 @@
 export declare class PdfGeneratorService {
     private streamToBuffer;
     private drawHeader;
-    generatePledgeAgreement(loan: any): Promise<Buffer>;
+    generatePledgeAgreement(loan: any, renewalMeta?: {
+        isRenewed?: boolean;
+        customerPhotoUrl?: string | null;
+        customerSignatureUrl?: string | null;
+    }): Promise<Buffer>;
     generateJewelleryAnnexure(loan: any): Promise<Buffer>;
     generatePaymentReceipt(payment: any): Promise<Buffer>;
     generateClosureReceipt(loan: any): Promise<Buffer>;
