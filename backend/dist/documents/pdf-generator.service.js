@@ -966,6 +966,154 @@ let PdfGeneratorService = class PdfGeneratorService {
         doc.end();
         return bufferPromise;
     }
+    async generateRenewalReleaseBill(loan, renewalData) {
+        const doc = new PDFDocument({ size: [595.28, 419.53], margin: 0 });
+        const bufferPromise = this.streamToBuffer(doc);
+        const pageW = 595.28;
+        const pageH = 419.53;
+        const margin = 14;
+        const x0 = margin;
+        const y0 = margin;
+        const iw = pageW - margin * 2;
+        const ih = pageH - margin * 2;
+        const topupAmt = renewalData?.topupAmount ?? 0;
+        const principalPaid = renewalData?.principalPaid ?? 0;
+        const intDeducted = renewalData?.interestDeducted ?? 0;
+        const newPrincipal = renewalData?.afterPrincipal ?? loan.principalAmount ?? 0;
+        const prevPrincipal = renewalData?.previousPrincipal ?? (newPrincipal - topupAmt + principalPaid);
+        const txDate = renewalData?.transactionDate ?? new Date();
+        const prevDate = renewalData?.previousSanctionedDate ?? loan.sanctionedDate ?? txDate;
+        const biometricVerified = renewalData?.biometricVerified !== false;
+        const cust = loan.customer;
+        const photoUrl = renewalData?.customerPhotoUrl ?? cust?.photoUrl;
+        const signatureUrl = renewalData?.customerSignatureUrl ?? cust?.signatureUrl;
+        const boxLabel = loan.packet?.storageLocation?.locker || loan.packet?.storageLocation?.label || '—';
+        doc.rect(x0, y0, iw, ih).strokeColor('#000000').lineWidth(0.9).stroke();
+        const badgeW = 86;
+        const badgeH = 18;
+        doc.roundedRect(x0 + 10, y0 + 8, badgeW, badgeH, 3).fill('#111827');
+        doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(9.5)
+            .text('RENEW', x0 + 10, y0 + 12, { width: badgeW, align: 'center', lineBreak: false });
+        doc.roundedRect(x0 + iw - 128, y0 + 8, 118, badgeH, 3).strokeColor('#000000').lineWidth(0.7).stroke();
+        doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8)
+            .text(biometricVerified ? 'BIOMETRIC VERIFIED' : 'MANUAL VERIFIED', x0 + iw - 128, y0 + 12.5, {
+            width: 118,
+            align: 'center',
+            lineBreak: false,
+        });
+        let y = y0 + 7;
+        doc.fillColor('#000000').font('Helvetica-Bold').fontSize(16)
+            .text('RADHIKA JEWELLERS', x0, y, { width: iw, align: 'center', lineBreak: false });
+        y += 19;
+        doc.fillColor('#000000').font('Helvetica-Bold').fontSize(10)
+            .text('GOLD RELEASE & RENEWAL BILL (SAME-DAY RE-PLEDGE)', x0, y, {
+            width: iw,
+            align: 'center',
+            lineBreak: false,
+        });
+        y += 16;
+        const metaX = x0 + 8;
+        const metaW = iw - 16;
+        doc.rect(metaX, y, metaW, 19).strokeColor('#000000').lineWidth(0.6).stroke();
+        const metaText = `Release Ref: REL-${loan.loanCode}   |   Loan No.: ${loan.loanCode}   |   Release / Renew Date: ${formatDate(txDate)}   |   Box No.: ${boxLabel}`;
+        doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8)
+            .text(metaText, metaX + 6, y + 5.5, { width: metaW - 12, align: 'center', lineBreak: false });
+        y += 24;
+        const gap = 8;
+        const photoW = 132;
+        const leftW = metaW - gap - photoW;
+        const bHeaderH = 15;
+        const bRowH = 17;
+        const bRows = [
+            ['Borrower Name', cust?.fullName || '—'],
+            ['Village / Mobile', `${cust?.city || '—'}  |  ${cust?.mobile || '—'}`],
+            ['Prior Pledge Date', `${formatDate(prevDate)}   ->   Released & Re-Pledged: ${formatDate(txDate)}`],
+        ];
+        const borrowerH = bHeaderH + bRows.length * bRowH;
+        doc.rect(metaX, y, leftW, borrowerH).strokeColor('#000000').lineWidth(0.6).stroke();
+        doc.rect(metaX, y, leftW, bHeaderH).fillAndStroke('#e5e7eb', '#000000');
+        doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8.3)
+            .text('BORROWER & RENEWAL VERIFICATION', metaX + 7, y + 3.5, { lineBreak: false });
+        bRows.forEach(([label, val], idx) => {
+            const ry = y + bHeaderH + idx * bRowH;
+            if (idx > 0) {
+                doc.moveTo(metaX, ry).lineTo(metaX + leftW, ry).strokeColor('#d1d5db').lineWidth(0.4).stroke();
+            }
+            doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8.2)
+                .text(label, metaX + 8, ry + 4.5, { width: 88, lineBreak: false });
+            doc.text(':', metaX + 98, ry + 4.5, { lineBreak: false });
+            doc.font('Helvetica').fontSize(8.2).fillColor('#000000')
+                .text(val, metaX + 106, ry + 4.5, { width: leftW - 114, ellipsis: true, lineBreak: false });
+        });
+        const photoX = metaX + leftW + gap;
+        doc.rect(photoX, y, photoW, borrowerH).strokeColor('#000000').lineWidth(0.6).stroke();
+        const photoDrawn = this.drawDataUriImage(doc, photoUrl, photoX + 4, y + 4, photoW - 8, borrowerH - 8);
+        if (!photoDrawn) {
+            doc.font('Helvetica-Bold').fontSize(7.5).fillColor('#4b5563')
+                .text('CUSTOMER\nPHOTO', photoX, y + borrowerH / 2 - 9, { width: photoW, align: 'center' });
+        }
+        y += borrowerH + 6;
+        const tRowH = 16;
+        const tblH = tRowH * 5;
+        const cWidths = [metaW * 0.34, metaW * 0.22, metaW * 0.22, metaW * 0.22];
+        doc.rect(metaX, y, metaW, tblH).strokeColor('#000000').lineWidth(0.6).stroke();
+        doc.rect(metaX, y, metaW, tRowH).fillAndStroke('#e5e7eb', '#000000');
+        const headers = ['Settlement Particulars', 'Previous Pledge', 'Paid Today', 'Re-Pledged Today'];
+        let cx = metaX;
+        headers.forEach((h, i) => {
+            if (i > 0) {
+                doc.moveTo(cx, y).lineTo(cx, y + tblH).strokeColor('#4b5563').lineWidth(0.5).stroke();
+            }
+            doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8.1)
+                .text(h, cx + 6, y + 4, { width: cWidths[i] - 12, align: i === 0 ? 'left' : 'center', lineBreak: false });
+            cx += cWidths[i];
+        });
+        const totalPaid = principalPaid + intDeducted;
+        const tblRows = [
+            ['Principal Amount', `Rs. ${prevPrincipal.toLocaleString('en-IN')}`, principalPaid > 0 ? `Rs. ${principalPaid.toLocaleString('en-IN')}` : 'Rs. 0', `Rs. ${newPrincipal.toLocaleString('en-IN')}`, true],
+            ['Interest Settled', '—', `Rs. ${intDeducted.toLocaleString('en-IN')}`, 'Cleared', false],
+            ['Total Paid for Release', '—', `Rs. ${totalPaid.toLocaleString('en-IN')}`, '—', true],
+            ['Effective Date & Maturity', formatDate(prevDate), formatDate(txDate), `${formatDate(txDate)} -> ${formatDate(loan.maturityDate)}`, false],
+        ];
+        tblRows.forEach(([c0, c1, c2, c3, bold], rIdx) => {
+            const ry = y + tRowH * (rIdx + 1);
+            doc.moveTo(metaX, ry).lineTo(metaX + metaW, ry).strokeColor('#9ca3af').lineWidth(0.45).stroke();
+            const vals = [c0, c1, c2, c3];
+            let colX = metaX;
+            vals.forEach((v, cIdx) => {
+                doc.fillColor('#000000')
+                    .font(bold && (cIdx === 0 || cIdx === 2 || cIdx === 3) ? 'Helvetica-Bold' : 'Helvetica')
+                    .fontSize(8)
+                    .text(v, colX + 6, ry + 4, { width: cWidths[cIdx] - 12, align: cIdx === 0 ? 'left' : 'center', lineBreak: false });
+                colX += cWidths[cIdx];
+            });
+        });
+        y += tblH + 6;
+        doc.rect(metaX, y, metaW, 24).fillAndStroke('#f3f4f6', '#000000');
+        doc.fillColor('#000000').font('Helvetica').fontSize(7.5)
+            .text(`Constructive Gold Release & Same-Day Re-Pledge: Prior pledge (${formatDate(prevDate)}) is settled and released today (${formatDate(txDate)}). Pledged ornaments in ${boxLabel} are re-pledged today under the updated principal of Rs. ${newPrincipal.toLocaleString('en-IN')}.`, metaX + 8, y + 4, { width: metaW - 16, align: 'center', lineGap: 1.5 });
+        const sigBoxH = 56;
+        const sigY = y0 + ih - 8 - sigBoxH;
+        doc.rect(metaX, sigY, metaW, sigBoxH).strokeColor('#000000').lineWidth(0.6).stroke();
+        const halfW = metaW / 2;
+        doc.moveTo(metaX + halfW, sigY).lineTo(metaX + halfW, sigY + sigBoxH)
+            .strokeColor('#000000').lineWidth(0.5).stroke();
+        this.drawDataUriImage(doc, signatureUrl, metaX + halfW / 2 - 65, sigY + 4, 130, 32);
+        doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8.5)
+            .text('Borrower Signature / Thumb Impression', metaX, sigY + 40, {
+            width: halfW,
+            align: 'center',
+            lineBreak: false,
+        });
+        doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8.5)
+            .text('Authorized Signatory', metaX + halfW, sigY + 40, {
+            width: halfW,
+            align: 'center',
+            lineBreak: false,
+        });
+        doc.end();
+        return bufferPromise;
+    }
 };
 PdfGeneratorService = __decorate([
     Injectable()
