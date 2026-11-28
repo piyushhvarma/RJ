@@ -66,7 +66,7 @@ let PdfGeneratorService = class PdfGeneratorService {
                 .text(`Doc Ref: ${docCode}`, 420, 72, { align: 'right' });
         }
     }
-    async generatePledgeAgreement(loan) {
+    async generatePledgeAgreement(loan, renewalMeta) {
         const margin = 14.17;
         const pageW = 595.28;
         const pageH = 419.53;
@@ -79,11 +79,18 @@ let PdfGeneratorService = class PdfGeneratorService {
         const x0 = margin + 8;
         const iw = pageW - (margin + 8) * 2;
         const cust = loan.customer ?? {};
+        const photoUrl = renewalMeta?.customerPhotoUrl ?? cust.photoUrl;
+        const signatureUrl = renewalMeta?.customerSignatureUrl ?? cust.signatureUrl;
         doc.rect(margin, margin, pageW - margin * 2, pageH - margin * 2)
             .strokeColor('#000000')
             .lineWidth(0.75)
             .stroke();
         let y = margin + 8;
+        if (renewalMeta?.isRenewed) {
+            doc.roundedRect(x0, y, 68, 17, 3).fill('#111827');
+            doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(9)
+                .text('RENEW', x0, y + 4, { width: 68, align: 'center', lineBreak: false });
+        }
         doc.fillColor('#000000').font('Helvetica-Bold').fontSize(17)
             .text('RADHIKA JEWELLERS', x0, y, { width: iw, align: 'center' });
         y += 22;
@@ -152,23 +159,7 @@ let PdfGeneratorService = class PdfGeneratorService {
         doc.moveTo(divX, y + 4).lineTo(divX, y + borrowerH - 4).strokeColor('#9ca3af').lineWidth(0.5).stroke();
         const photoX = x0 + leftW + gap;
         doc.rect(photoX, y, photoW, borrowerH).strokeColor('#000000').lineWidth(0.6).stroke();
-        let photoDrawn = false;
-        if (cust.photoUrl && typeof cust.photoUrl === 'string' && cust.photoUrl.startsWith('data:image/')) {
-            try {
-                const base64 = cust.photoUrl.split(';base64,').pop();
-                if (base64) {
-                    doc.image(Buffer.from(base64, 'base64'), photoX + 4, y + 4, {
-                        fit: [photoW - 8, borrowerH - 8],
-                        align: 'center',
-                        valign: 'center',
-                    });
-                    photoDrawn = true;
-                }
-            }
-            catch {
-                photoDrawn = false;
-            }
-        }
+        const photoDrawn = this.drawDataUriImage(doc, photoUrl, photoX + 4, y + 4, photoW - 8, borrowerH - 8);
         if (!photoDrawn) {
             doc.font('Helvetica-Bold').fontSize(8).fillColor('#4b5563')
                 .text('CUSTOMER\nPHOTO', photoX, y + borrowerH / 2 - 10, { width: photoW, align: 'center' });
@@ -236,19 +227,7 @@ let PdfGeneratorService = class PdfGeneratorService {
         doc.rect(x0, sigY, iw, sigBoxH).strokeColor('#000000').lineWidth(0.6).stroke();
         const midX = x0 + iw / 2;
         doc.moveTo(midX, sigY + 10).lineTo(midX, sigY + sigBoxH - 10).strokeColor('#000000').lineWidth(0.5).stroke();
-        if (cust.signatureUrl && typeof cust.signatureUrl === 'string' && cust.signatureUrl.startsWith('data:image/')) {
-            try {
-                const base64 = cust.signatureUrl.split(';base64,').pop();
-                if (base64) {
-                    doc.image(Buffer.from(base64, 'base64'), x0 + 55, sigY + 5, {
-                        fit: [150, 34],
-                        align: 'center',
-                        valign: 'center',
-                    });
-                }
-            }
-            catch { }
-        }
+        this.drawDataUriImage(doc, signatureUrl, x0 + 55, sigY + 5, 150, 34);
         const lineY = sigY + sigBoxH - 22;
         doc.moveTo(x0 + 36, lineY).lineTo(midX - 36, lineY).strokeColor('#000000').lineWidth(0.6).stroke();
         doc.font('Helvetica').fontSize(8.5).fillColor('#000000')
