@@ -144,6 +144,11 @@ export class DocumentsService {
           include: {
             customer: true,
             scheme: true,
+            ledgerEntries: {
+              where: { relatedPaymentId: paymentId },
+              orderBy: { createdAt: 'desc' },
+              take: 1,
+            },
           },
         },
       },
