@@ -690,7 +690,7 @@ function ReportsPageContent() {
                                         <th className="py-2.5 px-4 w-36">Date &amp; Time</th>
                                         <th className="py-2.5 px-4 min-w-[200px]">Account / Party</th>
                                         <th className="py-2.5 px-4 w-28">Ref P No</th>
-                                        <th className="py-2.5 px-4 w-28">Description</th>
+                                        <th className="py-2.5 px-4 w-36">Description</th>
                                         <th className="py-2.5 px-4 w-28">Loan Date</th>
                                         <th className="py-2.5 px-4 w-28 text-right">Interest (₹)</th>
                                         <th className="py-2.5 px-4 w-32 text-right">Debit (₹)</th>
@@ -745,8 +745,8 @@ function ReportsPageContent() {
                                                         r.refPNo || '—'
                                                     )}
                                                 </td>
-                                                <td className="py-2.5 px-4">
-                                                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                                <td className="py-2.5 px-4 whitespace-nowrap">
+                                                    <span className={`inline-flex whitespace-nowrap px-2 py-0.5 rounded text-[10px] font-bold ${
                                                         r.description.includes('Pledge') || r.description.includes('Extra') || r.description.includes('Top-Up')
                                                             ? 'bg-rose-100 text-rose-800'
                                                             : r.description.includes('Int')
