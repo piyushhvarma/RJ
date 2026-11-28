@@ -102,6 +102,7 @@ export interface TopUpLoanDto {
   customerPhotoUrl?: string;
   customerSignatureUrl?: string;
   tenureMonths?: number;
+  biometricVerified?: boolean;
 }
 
 export interface TopUpResponse {
