@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { getSettlementQuote } from '@/lib/api/interest';
 import { topupLoan, type TopUpMode, type TopUpResponse } from '@/lib/api/loans';
-import { getRenewalReceiptPdfUrl } from '@/lib/api/documents';
+import { getRenewalReceiptPdfUrl, getRenewalReleasePdfUrl, getPledgeAgreementPdfUrl } from '@/lib/api/documents';
 import { PhotoCaptureModal } from '@/components/shared/PhotoCaptureModal';
 import { SignaturePad } from '@/components/shared/SignaturePad';
 
@@ -62,6 +62,7 @@ export function TopUpRenewalModal({
 
     const [customerPhoto, setCustomerPhoto] = useState<string | null>(null);
     const [customerSignature, setCustomerSignature] = useState<string | null>(null);
+    const [biometricVerified, setBiometricVerified] = useState<boolean>(true);
     const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
 
     const [completedResult, setCompletedResult] = useState<TopUpResponse | null>(null);
@@ -148,6 +149,7 @@ export function TopUpRenewalModal({
                 notes,
                 customerPhotoUrl: customerPhoto || undefined,
                 customerSignatureUrl: customerSignature || undefined,
+                biometricVerified: isPaymentRenewal ? biometricVerified : undefined,
             }),
         onSuccess: (res) => {
             setCompletedResult(res);
@@ -284,18 +286,44 @@ export function TopUpRenewalModal({
                                 </div>
                             </div>
 
-                            <div className="flex justify-center gap-2.5">
-                                <a
-                                    href={getRenewalReceiptPdfUrl(loan.id)}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700"
-                                >
-                                    <Printer className="h-4 w-4" />{' '}
-                                    {completedResult.summary.mode !== 'DIRECT_TOPUP'
-                                        ? 'Print Renewal Receipt'
-                                        : 'Print Extra Money Slip'}
-                                </a>
+                            <div className="flex flex-wrap justify-center gap-2.5">
+                                {completedResult.summary.mode !== 'DIRECT_TOPUP' ? (
+                                    <>
+                                        <a
+                                            href={getRenewalReleasePdfUrl(loan.id)}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-700"
+                                        >
+                                            <Printer className="h-4 w-4" /> Print Release Bill (Renew)
+                                        </a>
+                                        <a
+                                            href={getPledgeAgreementPdfUrl(loan.id)}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                                        >
+                                            <Printer className="h-4 w-4" /> Print New Pledge / Ledger Bill
+                                        </a>
+                                        <a
+                                            href={getRenewalReceiptPdfUrl(loan.id)}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                        >
+                                            <Printer className="h-4 w-4" /> Renewal Receipt
+                                        </a>
+                                    </>
+                                ) : (
+                                    <a
+                                        href={getRenewalReceiptPdfUrl(loan.id)}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700"
+                                    >
+                                        <Printer className="h-4 w-4" /> Print Extra Money Slip
+                                    </a>
+                                )}
                                 <button
                                     type="button"
                                     onClick={onClose}
@@ -608,6 +636,25 @@ export function TopUpRenewalModal({
                                             height={88}
                                         />
                                     </div>
+
+                                    {isPaymentRenewal && (
+                                        <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+                                            <div>
+                                                <span className="block text-xs font-semibold text-slate-900">
+                                                    Biometric Verified
+                                                </span>
+                                                <span className="block text-[11px] text-slate-500">
+                                                    Prints BIOMETRIC VERIFIED on the Renewal Gold Release Bill
+                                                </span>
+                                            </div>
+                                            <input
+                                                type="checkbox"
+                                                checked={biometricVerified}
+                                                onChange={(e) => setBiometricVerified(e.target.checked)}
+                                                className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                                            />
+                                        </label>
+                                    )}
                                 </div>
 
                                 {(!customerPhoto || !customerSignature) && (
