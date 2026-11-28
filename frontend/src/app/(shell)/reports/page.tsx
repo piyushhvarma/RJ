@@ -486,6 +486,10 @@ export default function ReportsPage() {
                               (r.description || '').toLowerCase().includes(q),
                       )
                     : allRows;
+                const totalCredit = rokadQ.data?.grandTotals?.credit ?? 0;
+                const totalInterest = rokadQ.data?.grandTotals?.interest ?? 0;
+                const principalRecovered = Math.max(0, totalCredit - totalInterest);
+                const isRangeMode = Boolean(rokadStartDate && rokadEndDate);
 
                 return (
                 <div className="space-y-4">
@@ -496,12 +500,12 @@ export default function ReportsPage() {
                             FORM NO. 7 (RULE 18) — PLEDGE ROKAD / DAILY CASH BOOK
                         </p>
                         <p className="text-[11px] text-gray-700 mt-0.5">
-                            Date: {rokadSelectedDate} • Printed: {format(new Date(), 'dd MMM yyyy, hh:mm a')}
+                            {isRangeMode ? `Period: ${rokadStartDate} to ${rokadEndDate}` : `Date: ${rokadSelectedDate}`} • Printed: {format(new Date(), 'dd MMM yyyy, hh:mm a')}
                         </p>
                     </div>
 
                     {/* Header Banner */}
-                    <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col md:flex-row items-start md:items-end justify-between gap-3 print:hidden">
+                    <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col lg:flex-row items-start lg:items-end justify-between gap-3 print:hidden">
                         <div>
                             <div className="flex flex-wrap items-center gap-2">
                                 <h2 className="text-base font-bold text-slate-950">
@@ -512,7 +516,7 @@ export default function ReportsPage() {
                                 </span>
                             </div>
                             <p className="text-xs text-slate-500 mt-0.5">
-                                Radhika Jewellers • Daily Disbursements &amp; Recoveries Ledger
+                                Radhika Jewellers • Exact Ledger Disbursements, Extra Money &amp; Recoveries
                             </p>
                         </div>
 
@@ -527,7 +531,9 @@ export default function ReportsPage() {
                                 ← Prev
                             </button>
                             <div>
-                                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Selected Date</label>
+                                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">
+                                    {isRangeMode ? 'Single Day' : 'Selected Date'}
+                                </label>
                                 <input
                                     type="date"
                                     value={rokadSelectedDate}
@@ -560,6 +566,22 @@ export default function ReportsPage() {
                             </button>
                             <button
                                 type="button"
+                                onClick={() => {
+                                    const now = new Date();
+                                    const start = new Date(now.getFullYear(), now.getMonth(), 1);
+                                    setRokadStartDate(format(start, 'yyyy-MM-dd'));
+                                    setRokadEndDate(format(now, 'yyyy-MM-dd'));
+                                }}
+                                className={`h-8 px-3 rounded-lg border text-xs font-semibold ${
+                                    isRangeMode
+                                        ? 'border-amber-400 bg-amber-50 text-amber-900'
+                                        : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                                }`}
+                            >
+                                This Month
+                            </button>
+                            <button
+                                type="button"
                                 onClick={() => typeof window !== 'undefined' && window.print()}
                                 className="h-8 px-3 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5"
                             >
@@ -573,30 +595,32 @@ export default function ReportsPage() {
                         <div className="bg-white p-4 rounded-xl border border-slate-200 border-l-4 border-l-rose-500 shadow-xs">
                             <span className="text-[11px] font-bold text-rose-700 uppercase">Debit (नावे - कर्ज वाटप)</span>
                             <p className="text-xl font-bold font-mono tabular-nums text-rose-600 mt-1">
-                                {fmtINR(rokadQ.data?.grandTotals?.debit)}
+                                {fmtINRDec(rokadQ.data?.grandTotals?.debit)}
                             </p>
                             <span className="text-[11px] text-slate-500">Loans &amp; Extra Money Disbursed</span>
                         </div>
                         <div className="bg-white p-4 rounded-xl border border-slate-200 border-l-4 border-l-emerald-500 shadow-xs">
                             <span className="text-[11px] font-bold text-emerald-800 uppercase">Credit (जमा - एकूण जमा)</span>
                             <p className="text-xl font-bold font-mono tabular-nums text-emerald-700 mt-1">
-                                {fmtINR(rokadQ.data?.grandTotals?.credit)}
+                                {fmtINRDec(totalCredit)}
                             </p>
-                            <span className="text-[11px] text-slate-500">Total Cash Inflow (Principal + Interest)</span>
+                            <span className="text-[11px] text-slate-500">
+                                Principal {fmtINRDec(principalRecovered)} + Interest {fmtINRDec(totalInterest)}
+                            </span>
                         </div>
                         <div className="bg-white p-4 rounded-xl border border-slate-200 border-l-4 border-l-amber-500 shadow-xs">
                             <span className="text-[11px] font-bold text-amber-800 uppercase">Interest (व्याज जमा)</span>
                             <p className="text-xl font-bold font-mono tabular-nums text-amber-700 mt-1">
-                                {fmtINR(rokadQ.data?.grandTotals?.interest)}
+                                {fmtINRDec(totalInterest)}
                             </p>
-                            <span className="text-[11px] text-slate-500">Interest Collected Today</span>
+                            <span className="text-[11px] text-slate-500">Interest Collected</span>
                         </div>
                         <div className="bg-white p-4 rounded-xl border border-slate-200 border-l-4 border-l-slate-700 shadow-xs">
                             <span className="text-[11px] font-bold text-slate-700 uppercase">Net Day Movement</span>
                             <p className={`text-xl font-bold font-mono tabular-nums mt-1 ${
                                 (rokadQ.data?.grandTotals?.netBalance || 0) >= 0 ? 'text-emerald-700' : 'text-rose-600'
                             }`}>
-                                {fmtINR(rokadQ.data?.grandTotals?.netBalance)}
+                                {fmtINRDec(rokadQ.data?.grandTotals?.netBalance)}
                             </p>
                             <span className="text-[11px] text-slate-500">Credit − Debit (Transferred to Capital)</span>
                         </div>
@@ -627,7 +651,7 @@ export default function ReportsPage() {
                             <table className="w-full text-xs text-left border-collapse">
                                 <thead>
                                     <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200 uppercase tracking-wider text-[10px]">
-                                        <th className="py-2.5 px-4 w-28">Date</th>
+                                        <th className="py-2.5 px-4 w-36">Date &amp; Time</th>
                                         <th className="py-2.5 px-4 min-w-[200px]">Account / Party (खातेदाराचे नाव)</th>
                                         <th className="py-2.5 px-4 w-28">Ref P No</th>
                                         <th className="py-2.5 px-4 w-28">Description</th>
@@ -647,22 +671,47 @@ export default function ReportsPage() {
                                     ) : filteredRows.length === 0 ? (
                                         <tr>
                                             <td colSpan={8} className="py-8 text-center text-slate-400">
-                                                {q ? 'No matching entries for your filter.' : 'No cash book entries found for the selected date.'}
+                                                {q ? 'No matching entries for your filter.' : 'No cash book entries found for the selected period.'}
                                             </td>
                                         </tr>
                                     ) : (
                                         filteredRows.map((r, i) => (
-                                            <tr key={i} className="hover:bg-amber-50/30 transition-colors">
-                                                <td className="py-2.5 px-4 font-mono text-slate-600">{r.dateFormatted || r.date}</td>
+                                            <tr key={r.id || i} className="hover:bg-amber-50/30 transition-colors">
+                                                <td className="py-2.5 px-4 font-mono text-slate-600 whitespace-nowrap">
+                                                    <div>{r.dateFormatted || r.date}</div>
+                                                    {r.rawTimestamp ? (
+                                                        <div className="text-[10px] text-slate-400">
+                                                            {format(new Date(r.rawTimestamp), 'hh:mm a')}
+                                                        </div>
+                                                    ) : null}
+                                                </td>
                                                 <td className="py-2.5 px-4">
-                                                    <span className="font-bold text-slate-900">{r.account}</span>
+                                                    {r.customerId ? (
+                                                        <a
+                                                            href={`/customers/${r.customerId}`}
+                                                            className="font-bold text-slate-900 hover:text-amber-700 hover:underline"
+                                                        >
+                                                            {r.account}
+                                                        </a>
+                                                    ) : (
+                                                        <span className="font-bold text-slate-900">{r.account}</span>
+                                                    )}
                                                 </td>
                                                 <td className="py-2.5 px-4 font-mono font-bold text-amber-900">
-                                                    {r.refPNo || '—'}
+                                                    {r.loanCode ? (
+                                                        <a
+                                                            href={`/loans/${r.loanCode}`}
+                                                            className="hover:underline"
+                                                        >
+                                                            {r.refPNo || r.loanCode}
+                                                        </a>
+                                                    ) : (
+                                                        r.refPNo || '—'
+                                                    )}
                                                 </td>
                                                 <td className="py-2.5 px-4">
                                                     <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                                        r.description.includes('Pledge')
+                                                        r.description.includes('Pledge') || r.description.includes('Extra') || r.description.includes('Top-Up')
                                                             ? 'bg-rose-100 text-rose-800'
                                                             : r.description.includes('Int')
                                                             ? 'bg-amber-100 text-amber-900'
@@ -673,13 +722,13 @@ export default function ReportsPage() {
                                                 </td>
                                                 <td className="py-2.5 px-4 font-mono text-slate-500">{r.loanDate || '—'}</td>
                                                 <td className="py-2.5 px-4 text-right font-mono tabular-nums text-amber-900">
-                                                    {r.interest > 0 ? fmtINR(r.interest) : '—'}
+                                                    {r.interest > 0 ? fmtINRDec(r.interest) : '—'}
                                                 </td>
                                                 <td className="py-2.5 px-4 text-right font-mono tabular-nums font-bold text-rose-600">
-                                                    {r.debit > 0 ? fmtINR(r.debit) : '—'}
+                                                    {r.debit > 0 ? fmtINRDec(r.debit) : '—'}
                                                 </td>
                                                 <td className="py-2.5 px-4 text-right font-mono tabular-nums font-bold text-emerald-700">
-                                                    {r.credit > 0 ? fmtINR(r.credit) : '—'}
+                                                    {r.credit > 0 ? fmtINRDec(r.credit) : '—'}
                                                 </td>
                                             </tr>
                                         ))
@@ -691,13 +740,13 @@ export default function ReportsPage() {
                                             DAILY ROKAD TOTALS (दैनिक बेरीज)
                                         </td>
                                         <td className="py-3 px-4 text-right font-mono tabular-nums text-amber-950">
-                                            {fmtINR(rokadQ.data?.grandTotals?.interest)}
+                                            {fmtINRDec(totalInterest)}
                                         </td>
                                         <td className="py-3 px-4 text-right font-mono tabular-nums text-rose-700">
-                                            {fmtINR(rokadQ.data?.grandTotals?.debit)}
+                                            {fmtINRDec(rokadQ.data?.grandTotals?.debit)}
                                         </td>
                                         <td className="py-3 px-4 text-right font-mono tabular-nums text-emerald-800">
-                                            {fmtINR(rokadQ.data?.grandTotals?.credit)}
+                                            {fmtINRDec(totalCredit)}
                                         </td>
                                     </tr>
                                 </tfoot>
