@@ -83,6 +83,11 @@ export function getRenewalReceiptPdfUrl(loanId: string, entryId?: string): strin
   return entryId ? `${base}&entryId=${encodeURIComponent(entryId)}` : base;
 }
 
+export function getRenewalReleasePdfUrl(loanId: string, entryId?: string): string {
+  const base = withAuthToken(`${API_BASE_URL}/documents/renewal-release/${loanId}/pdf`);
+  return entryId ? `${base}&entryId=${encodeURIComponent(entryId)}` : base;
+}
+
 /**
  * Fetches PDF using Authorization header and opens it as a secure Blob URL
  */
