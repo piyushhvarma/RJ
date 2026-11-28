@@ -269,15 +269,13 @@ let LoansService = class LoansService {
         const newPrincipal = currentPrincipal + topupAmount - principalPaid;
         const now = new Date();
         return this.prisma.$transaction(async (tx) => {
-            if (dto.customerPhotoUrl &&
-                (!loan.customer.photoUrl || loan.customer.photoUrl.length < 50)) {
+            if (dto.customerPhotoUrl) {
                 await tx.customer.update({
                     where: { id: loan.customerId },
                     data: { photoUrl: dto.customerPhotoUrl },
                 });
             }
-            if (dto.customerSignatureUrl &&
-                (!loan.customer.signatureUrl || loan.customer.signatureUrl.length < 50)) {
+            if (dto.customerSignatureUrl) {
                 await tx.customer.update({
                     where: { id: loan.customerId },
                     data: { signatureUrl: dto.customerSignatureUrl },
