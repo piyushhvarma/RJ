@@ -444,6 +444,8 @@ let LoansService = class LoansService {
                     interestDeducted,
                     netDisbursed: dto.netDisbursed,
                     sanctionedDate: updatedLoan.sanctionedDate,
+                    previousSanctionedDate: loan.sanctionedDate,
+                    biometricVerified: dto.biometricVerified ?? true,
                     mode: dto.mode,
                     customerPhotoUrl: dto.customerPhotoUrl ?? null,
                     customerSignatureUrl: dto.customerSignatureUrl ?? null,
