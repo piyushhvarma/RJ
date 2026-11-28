@@ -341,51 +341,116 @@ let PdfGeneratorService = class PdfGeneratorService {
         return bufferPromise;
     }
     async generatePaymentReceipt(payment) {
-        const doc = new PDFDocument({ margin: 40, size: 'A5', layout: 'landscape' });
+        const doc = new PDFDocument({ size: [595.28, 419.53], margin: 0 });
         const bufferPromise = this.streamToBuffer(doc);
-        this.drawHeader(doc, 'OFFICIAL PAYMENT & INTEREST RECEIPT', payment.receiptNumber || payment.paymentCode);
-        let y = 125;
-        doc.rect(40, y, 515, 30).fill('#f8fafc').strokeColor('#e2e8f0').lineWidth(1).stroke();
-        doc.fillColor('#1e293b').fontSize(8.5).font('Helvetica')
-            .text(`Receipt No: `, 48, y + 8).font('Helvetica-Bold').text(payment.receiptNumber || payment.paymentCode, 105, y + 8)
-            .font('Helvetica').text(`Date: `, 250, y + 8).font('Helvetica-Bold').text(formatDate(payment.paymentDate), 275, y + 8)
-            .font('Helvetica').text(`Loan Ref: `, 385, y + 8).font('Helvetica-Bold').text(payment.loan?.loanCode, 435, y + 8);
-        y += 38;
-        doc.rect(40, y, 515, 65).strokeColor('#e5e7eb').lineWidth(1).stroke();
+        const pageW = 595.28;
+        const pageH = 419.53;
+        const x0 = 28;
+        const iw = pageW - x0 * 2;
         const cust = payment.loan?.customer;
-        doc.fontSize(8).font('Helvetica').fillColor('#374151')
-            .text('Received with thanks from:', 48, y + 8)
-            .font('Helvetica-Bold').fontSize(10).fillColor('#111827').text(cust?.fullName || 'N/A', 48, y + 20)
-            .font('Helvetica').fontSize(8).fillColor('#4b5563')
-            .text(`Customer Code: ${cust?.customerCode || 'N/A'} | Mobile: ${cust?.mobile || 'N/A'}`, 48, y + 35)
-            .text(`Payment Mode: ${payment.mode} | Transaction Ref: ${payment.paymentCode}`, 48, y + 48);
-        doc.rect(360, y + 8, 185, 48).fill('#ecfdf5').strokeColor('#a7f3d0').stroke();
-        doc.fillColor('#065f46').fontSize(7.5).font('Helvetica').text('AMOUNT RECEIVED', 370, y + 14);
-        doc.fillColor('#047857').fontSize(15).font('Helvetica-Bold').text(`Rs. ${(payment.amount || 0).toLocaleString('en-IN')}`, 370, y + 26);
-        y += 75;
-        doc.rect(40, y, 515, 20).fill('#f3f4f6');
-        doc.fillColor('#374151').fontSize(8).font('Helvetica-Bold');
-        doc.text('Principal Repaid', 50, y + 6);
-        doc.text('Interest Paid', 180, y + 6);
-        doc.text('Overdue/Penalty', 310, y + 6);
-        doc.text('Other Charges', 440, y + 6);
+        const formatAmt = (n) => n.toLocaleString('en-IN', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+        });
+        const modeMap = {
+            CASH: 'Cash',
+            UPI: 'UPI',
+            BANK_TRANSFER: 'Bank Transfer',
+            CHEQUE: 'Cheque',
+            OTHER: 'Other',
+        };
+        const modeLabel = modeMap[payment.mode] ?? (payment.mode || 'Cash');
+        const interestAmt = (payment.interestComponent || 0) +
+            (payment.penaltyComponent || 0) +
+            (payment.otherCharges || 0);
+        const principalAmt = payment.principalComponent || 0;
+        const totalAmt = payment.amount || 0;
+        const remainingPrincipal = payment.loan?.ledgerEntries?.[0]?.balanceAfter ??
+            payment.loan?.principalAmount ??
+            0;
+        let y = 26;
+        doc.fillColor('#000000').font('Helvetica-Bold').fontSize(20)
+            .text('RADHIKA JEWELLERS', x0, y, { width: iw, align: 'center', lineBreak: false });
+        y += 26;
+        doc.fillColor('#000000').font('Helvetica-Bold').fontSize(10.5)
+            .text('PAYMENT / COLLECTION RECEIPT', x0, y, { width: iw, align: 'center', lineBreak: false });
         y += 20;
-        doc.rect(40, y, 515, 22).strokeColor('#e5e7eb').stroke();
-        doc.fillColor('#111827').fontSize(9).font('Helvetica-Bold');
-        doc.text(`Rs. ${(payment.principalComponent || 0).toLocaleString('en-IN')}`, 50, y + 6);
-        doc.text(`Rs. ${(payment.interestComponent || 0).toLocaleString('en-IN')}`, 180, y + 6);
-        doc.text(`Rs. ${(payment.penaltyComponent || 0).toLocaleString('en-IN')}`, 310, y + 6);
-        doc.text(`Rs. ${(payment.otherCharges || 0).toLocaleString('en-IN')}`, 440, y + 6);
-        y += 28;
-        doc.fillColor('#4b5563').fontSize(7.5).font('Helvetica-Oblique')
-            .text(`Amount in Words: ${numberToIndianWords(payment.amount || 0)}`, 48, y);
-        y += 25;
-        doc.lineCap('butt').moveTo(55, y + 35).lineTo(190, y + 35).strokeColor('#9ca3af').stroke();
-        doc.fontSize(7).fillColor('#4b5563').font('Helvetica')
-            .text("Borrower / Payee Signature", 55, y + 40, { width: 135, align: 'center' });
-        doc.lineCap('butt').moveTo(380, y + 35).lineTo(515, y + 35).strokeColor('#9ca3af').stroke();
-        doc.fontSize(7).fillColor('#4b5563').font('Helvetica')
-            .text("Authorized Cashier & Seal", 380, y + 40, { width: 135, align: 'center' });
+        doc.moveTo(x0, y).lineTo(x0 + iw, y).strokeColor('#4b5563').lineWidth(0.7).stroke();
+        y += 10;
+        const metaCols = [
+            ['RECEIPT NO.', payment.receiptNumber || payment.paymentCode || '—', x0],
+            ['LOAN NO.', payment.loan?.loanCode || '—', x0 + iw * 0.35],
+            ['PAYMENT DATE', formatDate(payment.paymentDate), x0 + iw * 0.75],
+        ];
+        metaCols.forEach(([lbl, val, cx]) => {
+            doc.fillColor('#4b5563').font('Helvetica').fontSize(8)
+                .text(lbl, cx, y, { lineBreak: false });
+            doc.fillColor('#000000').font('Helvetica-Bold').fontSize(10.5)
+                .text(val, cx, y + 13, { lineBreak: false });
+        });
+        y += 32;
+        doc.moveTo(x0, y).lineTo(x0 + iw, y).strokeColor('#4b5563').lineWidth(0.7).stroke();
+        y += 12;
+        const leftValX = x0 + 96;
+        const rightLblX = x0 + iw * 0.75;
+        const rightValX = x0 + iw - 110;
+        doc.fillColor('#374151').font('Helvetica').fontSize(9.5)
+            .text('Customer name', x0, y, { lineBreak: false });
+        doc.fillColor('#000000').font('Helvetica-Bold').fontSize(10)
+            .text(cust?.fullName || '—', leftValX, y, { width: 220, ellipsis: true, lineBreak: false });
+        doc.fillColor('#374151').font('Helvetica').fontSize(9.5)
+            .text('Village', rightLblX, y, { lineBreak: false });
+        doc.fillColor('#000000').font('Helvetica-Bold').fontSize(10)
+            .text(cust?.city || '—', rightValX, y, { width: 110, align: 'right', ellipsis: true, lineBreak: false });
+        y += 20;
+        doc.fillColor('#374151').font('Helvetica').fontSize(9.5)
+            .text('Phone no.', x0, y, { lineBreak: false });
+        doc.fillColor('#000000').font('Helvetica-Bold').fontSize(10)
+            .text(cust?.mobile || '—', leftValX, y, { lineBreak: false });
+        doc.fillColor('#374151').font('Helvetica').fontSize(9.5)
+            .text('Payment mode', rightLblX, y, { lineBreak: false });
+        doc.fillColor('#000000').font('Helvetica-Bold').fontSize(10)
+            .text(modeLabel, rightValX, y, { width: 110, align: 'right', lineBreak: false });
+        y += 24;
+        const hdrH = 22;
+        const rowH = 24;
+        const tblH = hdrH + rowH * 4;
+        doc.rect(x0, y, iw, hdrH).fillAndStroke('#e5e7eb', '#000000');
+        doc.fillColor('#000000').font('Helvetica-Bold').fontSize(9)
+            .text('PAYMENT DETAILS', x0 + 10, y + 7, { lineBreak: false })
+            .text('AMOUNT (RS.)', x0 + iw - 140, y + 7, { width: 130, align: 'right', lineBreak: false });
+        const rows = [
+            { label: 'Interest received', amount: formatAmt(interestAmt), bold: false, shaded: false },
+            { label: 'Principal received', amount: formatAmt(principalAmt), bold: false, shaded: false },
+            { label: 'Total received', amount: formatAmt(totalAmt), bold: true, shaded: true },
+            { label: 'Remaining principal balance', amount: formatAmt(remainingPrincipal), bold: true, shaded: false },
+        ];
+        rows.forEach((row, idx) => {
+            const ry = y + hdrH + idx * rowH;
+            if (row.shaded) {
+                doc.rect(x0, ry, iw, rowH).fill('#f3f4f6');
+            }
+            doc.moveTo(x0, ry).lineTo(x0 + iw, ry).strokeColor('#4b5563').lineWidth(0.5).stroke();
+            doc.fillColor('#000000')
+                .font(row.bold ? 'Helvetica-Bold' : 'Helvetica')
+                .fontSize(10)
+                .text(row.label, x0 + 10, ry + 7, { lineBreak: false })
+                .text(row.amount, x0 + iw - 160, ry + 7, { width: 150, align: 'right', lineBreak: false });
+        });
+        doc.rect(x0, y, iw, tblH).strokeColor('#000000').lineWidth(0.6).stroke();
+        y += tblH + 14;
+        doc.fillColor('#374151').font('Helvetica').fontSize(9)
+            .text(`Amount in words: ${numberToIndianWords(totalAmt)}.`, x0, y, { width: iw, lineBreak: false });
+        const sigW = 165;
+        const sigX = x0 + iw - sigW;
+        const sigY = pageH - 42;
+        doc.moveTo(sigX, sigY).lineTo(sigX + sigW, sigY).strokeColor('#4b5563').lineWidth(0.7).stroke();
+        doc.fillColor('#111827').font('Helvetica').fontSize(9)
+            .text('Received by / Authorized signature', sigX, sigY + 7, {
+            width: sigW,
+            align: 'center',
+            lineBreak: false,
+        });
         doc.end();
         return bufferPromise;
     }
