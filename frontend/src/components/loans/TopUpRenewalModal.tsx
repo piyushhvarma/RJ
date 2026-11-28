@@ -691,13 +691,26 @@ export function TopUpRenewalModal({
                                             type="button"
                                             disabled={
                                                 mutation.isPending ||
-                                                !customerPhoto ||
-                                                !customerSignature ||
                                                 (mode === 'RENEW_PARTIAL_PRINCIPAL' &&
                                                     (principalPaid <= 0 || principalPaid >= currentPrincipal)) ||
                                                 (!isPaymentRenewal && topupAmount <= 0)
                                             }
-                                            onClick={() => mutation.mutate()}
+                                            onClick={() => {
+                                                if (!customerPhoto && !customerSignature) {
+                                                    setErrorMsg('Please capture a fresh Customer Photo and Customer Signature first.');
+                                                    return;
+                                                }
+                                                if (!customerPhoto) {
+                                                    setErrorMsg('Please capture a fresh Customer Photo first.');
+                                                    return;
+                                                }
+                                                if (!customerSignature) {
+                                                    setErrorMsg('Please capture Customer Signature first.');
+                                                    return;
+                                                }
+                                                setErrorMsg(null);
+                                                mutation.mutate();
+                                            }}
                                             className="inline-flex flex-[2] items-center justify-center gap-1.5 rounded-lg bg-slate-900 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50"
                                         >
                                             {mutation.isPending ? (
