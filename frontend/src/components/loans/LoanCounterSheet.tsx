@@ -28,6 +28,7 @@ import {
     getPledgeAgreementPdfUrl,
     getPaymentReceiptPdfUrl,
     getRenewalReceiptPdfUrl,
+    getRenewalReleasePdfUrl,
 } from '@/lib/api/documents';
 import { formatExactLoanDuration } from '@/lib/utils';
 
@@ -399,7 +400,28 @@ export function LoanCounterSheet({ loan, quote, outstanding, totalPaid, onUpdate
                                                 {money(entry.balanceAfter)}
                                             </td>
                                             <td className="px-5 py-2.5 text-right whitespace-nowrap">
-                                                {pdfHref ? (
+                                                {isRenewalPayment ? (
+                                                    <div className="inline-flex items-center gap-1.5">
+                                                        <a
+                                                            href={getRenewalReleasePdfUrl(loan.id, entry.id)}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                                                        >
+                                                            <Printer className="h-3 w-3 text-amber-700" />
+                                                            Release Bill
+                                                        </a>
+                                                        <a
+                                                            href={getPledgeAgreementPdfUrl(loan.id)}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:border-slate-400"
+                                                        >
+                                                            <Printer className="h-3 w-3 text-slate-500" />
+                                                            Ledger Bill
+                                                        </a>
+                                                    </div>
+                                                ) : pdfHref ? (
                                                     <a
                                                         href={pdfHref}
                                                         target="_blank"
