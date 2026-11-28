@@ -1,4 +1,4 @@
-import { IsEnum, IsNumber, IsOptional, IsPositive, IsString, Min } from 'class-validator';
+import { IsBoolean, IsEnum, IsNumber, IsOptional, IsPositive, IsString, Min } from 'class-validator';
 import { PaymentMode } from '@prisma/client';
 
 export enum TopUpMode {
@@ -50,4 +50,8 @@ export class TopUpLoanDto {
   @IsNumber()
   @IsPositive()
   tenureMonths?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  biometricVerified?: boolean;
 }
