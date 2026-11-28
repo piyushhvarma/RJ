@@ -250,6 +250,8 @@ export interface AuditLogEntry {
 }
 
 export interface Form9SodReturnPayload {
+  verifiedJewelleryCount: boolean;
+  biometricOverrideReason?: string;
   loanId: string;
   principalRefund: number;
   interestRefund: number;
@@ -281,6 +283,8 @@ export interface RokadRow {
   dateFormatted: string;
   account: string;
   refPNo: string;
+  loanCode?: string;
+  customerId?: string;
   description: string;
   loanDate: string | null;
   interest: number;
