@@ -16,4 +16,5 @@ export declare class TopUpLoanDto {
     customerPhotoUrl?: string;
     customerSignatureUrl?: string;
     tenureMonths?: number;
+    biometricVerified?: boolean;
 }
