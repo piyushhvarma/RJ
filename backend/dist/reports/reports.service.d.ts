@@ -6,6 +6,8 @@ export interface RokadRow {
     dateFormatted: string;
     account: string;
     refPNo: string;
+    loanCode?: string;
+    customerId?: string;
     description: string;
     loanDate: string | null;
     interest: number;
