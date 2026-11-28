@@ -391,7 +391,7 @@ export default function ReportsPage() {
                     }`}
                 >
                     <BookOpen className="w-3.5 h-3.5 text-amber-600" />
-                    <span>Pledge Rokad (Form 7)</span>
+                    <span>Daily Cash Book (Form 7)</span>
                 </button>
                 <button
                     onClick={() => setActiveTab('form13_bhandwal')}
@@ -497,7 +497,7 @@ export default function ReportsPage() {
                     <div className="hidden print:block border-b-2 border-black pb-2 mb-3 text-center">
                         <h2 className="text-lg font-bold tracking-wide">RADHIKA JEWELLERS</h2>
                         <p className="text-xs font-semibold">
-                            FORM NO. 7 (RULE 18) — PLEDGE ROKAD / DAILY CASH BOOK
+                            FORM NO. 7 (RULE 18) — DAILY CASH BOOK
                         </p>
                         <p className="text-[11px] text-gray-700 mt-0.5">
                             {isRangeMode ? `Period: ${rokadStartDate} to ${rokadEndDate}` : `Date: ${rokadSelectedDate}`} • Printed: {format(new Date(), 'dd MMM yyyy, hh:mm a')}
@@ -509,10 +509,10 @@ export default function ReportsPage() {
                         <div>
                             <div className="flex flex-wrap items-center gap-2">
                                 <h2 className="text-base font-bold text-slate-950">
-                                    Pledge Rokad / Cash Book Form No 7 (Rule 18)
+                                    Daily Cash Book · Form No. 7 (Rule 18)
                                 </h2>
-                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 font-mono">
-                                    महाराष्ट्र सावकारी नियम १८
+                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                                    Statutory Register
                                 </span>
                             </div>
                             <p className="text-xs text-slate-500 mt-0.5">
@@ -585,7 +585,7 @@ export default function ReportsPage() {
                                 onClick={() => typeof window !== 'undefined' && window.print()}
                                 className="h-8 px-3 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5"
                             >
-                                <Printer className="w-3.5 h-3.5" /> Print Form 7 Rokad
+                                <Printer className="w-3.5 h-3.5" /> Print Form 7
                             </button>
                         </div>
                     </div>
@@ -593,14 +593,14 @@ export default function ReportsPage() {
                     {/* Summary Metric Cards */}
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                         <div className="bg-white p-4 rounded-xl border border-slate-200 border-l-4 border-l-rose-500 shadow-xs">
-                            <span className="text-[11px] font-bold text-rose-700 uppercase">Debit (नावे - कर्ज वाटप)</span>
+                            <span className="text-[11px] font-bold text-rose-700 uppercase">Debit (Outflow)</span>
                             <p className="text-xl font-bold font-mono tabular-nums text-rose-600 mt-1">
                                 {fmtINRDec(rokadQ.data?.grandTotals?.debit)}
                             </p>
                             <span className="text-[11px] text-slate-500">Loans &amp; Extra Money Disbursed</span>
                         </div>
                         <div className="bg-white p-4 rounded-xl border border-slate-200 border-l-4 border-l-emerald-500 shadow-xs">
-                            <span className="text-[11px] font-bold text-emerald-800 uppercase">Credit (जमा - एकूण जमा)</span>
+                            <span className="text-[11px] font-bold text-emerald-800 uppercase">Credit (Inflow)</span>
                             <p className="text-xl font-bold font-mono tabular-nums text-emerald-700 mt-1">
                                 {fmtINRDec(totalCredit)}
                             </p>
@@ -609,11 +609,11 @@ export default function ReportsPage() {
                             </span>
                         </div>
                         <div className="bg-white p-4 rounded-xl border border-slate-200 border-l-4 border-l-amber-500 shadow-xs">
-                            <span className="text-[11px] font-bold text-amber-800 uppercase">Interest (व्याज जमा)</span>
+                            <span className="text-[11px] font-bold text-amber-800 uppercase">Interest Collected</span>
                             <p className="text-xl font-bold font-mono tabular-nums text-amber-700 mt-1">
                                 {fmtINRDec(totalInterest)}
                             </p>
-                            <span className="text-[11px] text-slate-500">Interest Collected</span>
+                            <span className="text-[11px] text-slate-500">Total Interest Received</span>
                         </div>
                         <div className="bg-white p-4 rounded-xl border border-slate-200 border-l-4 border-l-slate-700 shadow-xs">
                             <span className="text-[11px] font-bold text-slate-700 uppercase">Net Day Movement</span>
@@ -632,7 +632,7 @@ export default function ReportsPage() {
                             <div className="flex items-center gap-2">
                                 <Receipt className="w-4 h-4 text-amber-600" />
                                 <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wide">
-                                    Day Entries (रोज की पावती नोंदवही)
+                                    Day Entries
                                 </h3>
                                 <span className="rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[11px] font-mono font-semibold text-slate-600">
                                     {filteredRows.length}{q ? ` / ${allRows.length}` : ''} rows
@@ -652,7 +652,7 @@ export default function ReportsPage() {
                                 <thead>
                                     <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200 uppercase tracking-wider text-[10px]">
                                         <th className="py-2.5 px-4 w-36">Date &amp; Time</th>
-                                        <th className="py-2.5 px-4 min-w-[200px]">Account / Party (खातेदाराचे नाव)</th>
+                                        <th className="py-2.5 px-4 min-w-[200px]">Account / Party</th>
                                         <th className="py-2.5 px-4 w-28">Ref P No</th>
                                         <th className="py-2.5 px-4 w-28">Description</th>
                                         <th className="py-2.5 px-4 w-28">Loan Date</th>
@@ -737,7 +737,7 @@ export default function ReportsPage() {
                                 <tfoot>
                                     <tr className="bg-amber-50/70 font-bold border-t-2 border-amber-300 text-xs">
                                         <td colSpan={5} className="py-3 px-4 text-slate-900">
-                                            DAILY ROKAD TOTALS (दैनिक बेरीज)
+                                            DAILY TOTALS
                                         </td>
                                         <td className="py-3 px-4 text-right font-mono tabular-nums text-amber-950">
                                             {fmtINRDec(totalInterest)}
@@ -769,8 +769,8 @@ export default function ReportsPage() {
                                 <h2 className="text-base font-bold text-gray-950">
                                     The Capital Account Register Form No 13 (Rule 19)
                                 </h2>
-                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 font-mono">
-                                    भांडवल नोंदवही नियम १९
+                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                                    Rule 19 Statutory
                                 </span>
                             </div>
                             <p className="text-xs text-gray-500 mt-0.5">
@@ -828,7 +828,7 @@ export default function ReportsPage() {
                             <p className="text-xl font-black font-mono text-amber-950 mt-1">
                                 {fmtINR(bhandwalQ.data?.closingBalance)}
                             </p>
-                            <span className="text-[10px] text-amber-700 font-bold">शिल्लक भांडवल</span>
+                            <span className="text-[10px] text-amber-700 font-bold">Closing Capital</span>
                         </div>
                     </div>
 
@@ -838,7 +838,7 @@ export default function ReportsPage() {
                             <div className="flex items-center gap-2">
                                 <Landmark className="w-4 h-4 text-amber-600" />
                                 <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wide">
-                                    The Capital Account Register Records (भांडवल नोंद)
+                                    The Capital Account Register Records
                                 </h3>
                             </div>
                         </div>
@@ -848,11 +848,11 @@ export default function ReportsPage() {
                                 <thead>
                                     <tr className="bg-slate-100 text-gray-700 font-bold border-b border-gray-200 uppercase tracking-wider text-[10px]">
                                         <th className="py-2.5 px-3 w-12 text-center">Sr.</th>
-                                        <th className="py-2.5 px-3 w-36">Date (दिनांक)</th>
-                                        <th className="py-2.5 px-3 text-right">Pledged Amount (कर्ज वाटप - नावे)</th>
-                                        <th className="py-2.5 px-3 text-right">Refund Amount (परतफेड - जमा)</th>
+                                        <th className="py-2.5 px-3 w-36">Date</th>
+                                        <th className="py-2.5 px-3 text-right">Pledged Amount (Debit)</th>
+                                        <th className="py-2.5 px-3 text-right">Refund Amount (Credit)</th>
                                         <th className="py-2.5 px-3 text-right">Net Daily Movement</th>
-                                        <th className="py-2.5 px-3 text-right font-bold text-gray-900">Running Capital Balance (शिल्लक भांडवल)</th>
+                                        <th className="py-2.5 px-3 text-right font-bold text-gray-900">Running Capital Balance</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100">
