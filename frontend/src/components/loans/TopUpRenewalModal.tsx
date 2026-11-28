@@ -156,6 +156,12 @@ export function TopUpRenewalModal({
             qc.invalidateQueries({ queryKey: ['loan'] });
             qc.invalidateQueries({ queryKey: ['loans'] });
             qc.invalidateQueries({ queryKey: ['settlement-quote'] });
+            if (res.summary.mode !== 'DIRECT_TOPUP') {
+                window.open(getRenewalReleasePdfUrl(loan.id), '_blank', 'noopener,noreferrer');
+                window.open(getPledgeAgreementPdfUrl(loan.id), '_blank', 'noopener,noreferrer');
+            } else {
+                window.open(getRenewalReceiptPdfUrl(loan.id), '_blank', 'noopener,noreferrer');
+            }
             onSuccess?.();
         },
         onError: (err: any) => {
