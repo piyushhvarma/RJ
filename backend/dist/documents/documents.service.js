@@ -155,7 +155,7 @@ let DocumentsService = class DocumentsService {
             filename: `CLOSURE_VOUCHER_${loan.loanCode}.pdf`,
         };
     }
-    async getRenewalReceiptPdf(loanId, user, entryId) {
+    async resolveRenewalContext(loanId, entryId) {
         const loan = await this.getLoanFullDetails(loanId);
         const audits = await this.prisma.auditLog.findMany({
             where: {
@@ -208,10 +208,16 @@ let DocumentsService = class DocumentsService {
             netDisbursed,
             previousPrincipal,
             afterPrincipal,
+            previousSanctionedDate: auditNew.previousSanctionedDate ?? auditOld.sanctionedDate ?? loan.sanctionedDate,
+            biometricVerified: auditNew.biometricVerified ?? true,
             transactionDate: latestAudit?.timestamp ?? targetEntry?.createdAt ?? lastDisbursement?.createdAt ?? lastPayment?.paymentDate ?? new Date(),
             customerPhotoUrl: auditNew.customerPhotoUrl ?? loan.customer?.photoUrl ?? null,
             customerSignatureUrl: auditNew.customerSignatureUrl ?? loan.customer?.signatureUrl ?? null,
         };
+        return { loan, renewalData, inferredMode };
+    }
+    async getRenewalReceiptPdf(loanId, user, entryId) {
+        const { loan, renewalData, inferredMode } = await this.resolveRenewalContext(loanId, entryId);
         const buffer = await this.pdfGenerator.generateRenewalReceipt(loan, renewalData);
         const docPrefix = inferredMode !== 'DIRECT_TOPUP' ? 'RENEWAL_RECEIPT' : 'EXTRA_MONEY_SLIP';
         if (user) {
@@ -220,6 +226,17 @@ let DocumentsService = class DocumentsService {
         return {
             buffer,
             filename: `${docPrefix}_${loan.loanCode}.pdf`,
+        };
+    }
+    async getRenewalReleasePdf(loanId, user, entryId) {
+        const { loan, renewalData } = await this.resolveRenewalContext(loanId, entryId);
+        const buffer = await this.pdfGenerator.generateRenewalReleaseBill(loan, renewalData);
+        if (user) {
+            await this.recordDocumentGeneration(loan.id, 'RENEWAL', `renewal-release-${loan.loanCode}.pdf`, user);
+        }
+        return {
+            buffer,
+            filename: `RENEWAL_RELEASE_${loan.loanCode}.pdf`,
         };
     }
     async recordDocumentGeneration(loanId, type, fileName, user) {
