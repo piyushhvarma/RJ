@@ -427,7 +427,7 @@ function ReportsPageContent() {
                     }`}
                 >
                     <BookOpen className={`w-3.5 h-3.5 ${activeTab === 'form7_rokad' ? 'text-amber-400' : 'text-amber-600'}`} />
-                    <span>Daily Cash Book (Form 7)</span>
+                    <span>Daily Cash Book</span>
                 </button>
                 <button
                     onClick={() => setActiveTab('form13_bhandwal')}
@@ -438,7 +438,7 @@ function ReportsPageContent() {
                     }`}
                 >
                     <Landmark className={`w-3.5 h-3.5 ${activeTab === 'form13_bhandwal' ? 'text-amber-400' : 'text-amber-600'}`} />
-                    <span>Capital Register (Form 13)</span>
+                    <span>Capital Register</span>
                 </button>
                 <button
                     onClick={() => setActiveTab('tier1_daily')}
@@ -533,7 +533,7 @@ function ReportsPageContent() {
                     <div className="hidden print:block border-b-2 border-black pb-2 mb-3 text-center">
                         <h2 className="text-lg font-bold tracking-wide">RADHIKA JEWELLERS</h2>
                         <p className="text-xs font-semibold">
-                            FORM NO. 7 (RULE 18) — DAILY CASH BOOK
+                            DAILY CASH BOOK
                         </p>
                         <p className="text-[11px] text-gray-700 mt-0.5">
                             {isRangeMode ? `Period: ${rokadStartDate} to ${rokadEndDate}` : `Date: ${rokadSelectedDate}`} • Printed: {format(new Date(), 'dd MMM yyyy, hh:mm a')}
@@ -545,11 +545,8 @@ function ReportsPageContent() {
                         <div>
                             <div className="flex flex-wrap items-center gap-2">
                                 <h2 className="text-base font-bold text-slate-950">
-                                    Daily Cash Book · Form No. 7 (Rule 18)
+                                    Daily Cash Book
                                 </h2>
-                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
-                                    Statutory Register
-                                </span>
                             </div>
                             <p className="text-xs text-slate-500 mt-0.5">
                                 Radhika Jewellers • Exact Ledger Disbursements, Extra Money &amp; Recoveries
@@ -621,7 +618,7 @@ function ReportsPageContent() {
                                 onClick={() => typeof window !== 'undefined' && window.print()}
                                 className="h-8 px-3 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5"
                             >
-                                <Printer className="w-3.5 h-3.5" /> Print Form 7
+                                <Printer className="w-3.5 h-3.5" /> Print Cash Book
                             </button>
                         </div>
                     </div>
@@ -701,7 +698,7 @@ function ReportsPageContent() {
                                     {rokadQ.isLoading ? (
                                         <tr>
                                             <td colSpan={8} className="py-8 text-center text-slate-400">
-                                                Loading Form 7 Rokad data…
+                                                Loading Daily Cash Book data…
                                             </td>
                                         </tr>
                                     ) : filteredRows.length === 0 ? (
@@ -803,14 +800,11 @@ function ReportsPageContent() {
                         <div>
                             <div className="flex items-center gap-2">
                                 <h2 className="text-base font-bold text-gray-950">
-                                    The Capital Account Register Form No 13 (Rule 19)
+                                    Capital Account Register
                                 </h2>
-                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
-                                    Rule 19 Statutory
-                                </span>
                             </div>
                             <p className="text-xs text-gray-500 mt-0.5">
-                                Radhika Jewellers • Statutory Store Capital, Advances, Disbursals &amp; Recoveries
+                                Radhika Jewellers • Store Capital, Advances, Disbursals &amp; Recoveries
                             </p>
                         </div>
 
@@ -831,7 +825,7 @@ function ReportsPageContent() {
                                 onClick={() => typeof window !== 'undefined' && window.print()}
                                 className="mt-4 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold shadow-2xs flex items-center gap-1.5"
                             >
-                                <Printer className="w-3.5 h-3.5" /> Print Form 13 Register
+                                <Printer className="w-3.5 h-3.5" /> Print Capital Register
                             </button>
                         </div>
                     </div>
