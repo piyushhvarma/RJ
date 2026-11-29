@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { getSession, clearSession, getActiveBook, setActiveBook, type ActiveBook } from '@/lib/auth/session';
 import { RoleGate } from '@/components/shared/RoleGate';
 import { cn } from '@/lib/utils';
@@ -178,8 +178,8 @@ const NAV: NavItem[] = [
         children: [
             { href: '/reports', label: 'All Reports & Audits' },
             { href: '/reports/registers?register=audit', label: 'Activity Log' },
-            { href: '/reports?tab=form7_rokad', label: 'Cash Book (Form 7)' },
-            { href: '/reports?tab=form13_bhandwal', label: 'Capital Register (Form 13)' },
+            { href: '/reports?tab=form7_rokad', label: 'Daily Cash Book' },
+            { href: '/reports?tab=form13_bhandwal', label: 'Capital Register' },
         ],
     },
     { href: '/settings', label: 'Settings', icon: Settings, roles: ['OWNER'] },
@@ -296,9 +296,15 @@ export function Sidebar() {
     );
 }
 
+async function switchLedger() {
+    const next = getActiveBook() === 'book1' ? 'book2' : 'book1';
+    await clearSession();
+    setActiveBook(next);
+    window.location.replace('/login');
+}
+
 function SidebarInner() {
     const { open } = useSidebar();
-    const router = useRouter();
     const pathname = usePathname();
     const session = getSession();
     const [book, setBook] = useState<ActiveBook>('book1');
@@ -310,29 +316,16 @@ function SidebarInner() {
         const handleKey = (e: KeyboardEvent) => {
             if (e.ctrlKey && e.shiftKey && (e.key === 'B' || e.key === 'b')) {
                 e.preventDefault();
-                const current = getActiveBook();
-                const next = current === 'book1' ? 'book2' : 'book1';
-                setActiveBook(next);
-                setBook(next);
-                telemetry.track('CLICK', { action: 'HOTKEY_SWITCH_BOOK', to: next });
-                window.location.assign('/dashboard');
+                void switchLedger();
             }
         };
         window.addEventListener('keydown', handleKey);
         return () => window.removeEventListener('keydown', handleKey);
     }, [pathname]);
 
-    function toggleBook() {
-        const next = book === 'book1' ? 'book2' : 'book1';
-        setActiveBook(next);
-        setBook(next);
-        telemetry.track('CLICK', { action: 'CLICK_SWITCH_BOOK', to: next });
-        window.location.assign('/dashboard');
-    }
-
-    function handleLogout() {
-        clearSession();
-        router.push('/login');
+    async function handleLogout() {
+        await clearSession();
+        window.location.replace('/login');
     }
 
     return (
@@ -367,7 +360,7 @@ function SidebarInner() {
             <div className={cn('pt-2.5 pb-1 shrink-0', open ? 'px-2.5' : 'px-1.5')}>
                 <button
                     type="button"
-                    onClick={toggleBook}
+                    onClick={switchLedger}
                     title={book === 'book1' ? 'Active: VARMA · PC (Ctrl+Shift+B to switch)' : 'Active: xyz · Pendrive (Ctrl+Shift+B to switch)'}
                     className={cn(
                         'w-full flex items-center rounded-xl text-xs font-semibold transition-all border shadow-xs',
