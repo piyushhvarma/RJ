@@ -223,7 +223,7 @@ export function SidebarLink({ item }: { item: NavItem }) {
                 type="button"
                 onClick={() => setSubmenuOpen((v) => !v)}
                 className={cn(
-                    'w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
+                    'w-full flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors',
                     isParentActive
                         ? 'bg-amber-50 text-amber-800 font-semibold'
                         : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900',
@@ -326,8 +326,8 @@ function SidebarInner() {
         <aside
             data-state={open ? 'expanded' : 'collapsed'}
             className={cn(
-                'relative flex flex-col min-h-screen shrink-0 bg-white border-r border-gray-200 transition-[width] duration-200 ease-in-out overflow-x-hidden',
-                open ? 'w-[220px]' : 'w-[60px]',
+                'sticky top-0 flex flex-col h-screen shrink-0 bg-white border-r border-gray-200 transition-[width] duration-200 ease-in-out overflow-x-hidden',
+                open ? 'w-[228px]' : 'w-[60px]',
             )}
         >
             {/* Logo & Explicit Toggle Button */}
@@ -381,7 +381,7 @@ function SidebarInner() {
             </div>
 
             {/* Nav */}
-            <nav className={cn('flex-1 overflow-y-auto py-3 space-y-1 custom-scrollbar', open ? 'px-2.5' : 'px-1.5')}>
+            <nav className={cn('flex-1 overflow-y-auto py-2 space-y-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', open ? 'px-2.5' : 'px-1.5')}>
                 {NAV.map((item) => {
                     const el = <SidebarLink key={item.href} item={item} />;
                     if (item.roles) {
