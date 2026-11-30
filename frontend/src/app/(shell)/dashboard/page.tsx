@@ -142,41 +142,35 @@ export default function DashboardPage() {
             </div>
 
             <div>
-                {/* Books & registers */}
-                <div className="bg-white rounded-2xl p-2.5 shadow-xs border border-gray-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider px-2">
-                        Statutory Registers:
+                {/* Quick Access */}
+                <div className="bg-white rounded-2xl p-2.5 shadow-xs border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider px-2">
+                        Quick Access:
                     </span>
                     <div className="flex flex-wrap items-center gap-2">
                         <Link
-                            href="/reports"
-                            className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold transition flex items-center gap-1.5"
+                            href="/customers/new"
+                            className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-semibold transition flex items-center gap-1.5"
                         >
-                            <Coins className="w-3.5 h-3.5 text-amber-600" /> Cash Book (Form 7)
-                        </Link>
-                        <Link
-                            href="/reports"
-                            className="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 font-bold transition flex items-center gap-1.5"
-                        >
-                            <Scale className="w-3.5 h-3.5 text-indigo-600" /> Capital Register (Form 13)
+                            <Plus className="w-3.5 h-3.5 text-amber-600" /> Add Customer
                         </Link>
                         <Link
                             href="/customers"
-                            className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-bold transition flex items-center gap-1.5"
+                            className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-200 font-semibold transition flex items-center gap-1.5"
                         >
-                            <Users className="w-3.5 h-3.5 text-emerald-600" /> Customer Ledger (A-Z Directory)
+                            <Search className="w-3.5 h-3.5 text-slate-600" /> Search Customers
                         </Link>
                         <Link
-                            href="/reports"
-                            className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium transition"
+                            href="/reports?tab=form13_bhandwal"
+                            className="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 font-semibold transition flex items-center gap-1.5"
                         >
-                            Interest Register
+                            <Scale className="w-3.5 h-3.5 text-indigo-600" /> Capital Register
                         </Link>
                         <Link
-                            href="/reports"
-                            className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium transition"
+                            href="/reports?tab=tier2_financial"
+                            className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-semibold transition flex items-center gap-1.5"
                         >
-                            Monthly Report
+                            <Coins className="w-3.5 h-3.5 text-emerald-600" /> Interest Register
                         </Link>
                     </div>
                 </div>
