@@ -1,5 +1,7 @@
 'use client';
 
+import { mediaUrl } from '@/lib/api/client';
+
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
@@ -93,23 +95,23 @@ export default function CustomersPage() {
     const isCustomerNil = activeLoans.length === 0;
 
     return (
-        <div className="min-h-screen bg-slate-100 text-gray-900 pb-16 font-sans">
-            {/* Top Legacy Banner */}
-            <header className="bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 text-white shadow-md border-b border-blue-900 px-5 py-3 flex items-center justify-between">
+        <div className="mx-auto max-w-[1480px] space-y-4 p-4 lg:p-6">
+            {/* Clean Light Header matching ERP Theme */}
+            <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                    <h1 className="text-base font-bold tracking-wide flex items-center gap-2">
-                        <FileText className="w-5 h-5 text-amber-400" />
-                        SELECT ACCOUNT / CUSTOMER LEDGER
+                    <h1 className="text-2xl font-bold text-slate-950 tracking-tight flex items-center gap-2.5">
+                        <User className="w-6 h-6 text-amber-600" />
+                        <span>Customers</span>
                     </h1>
-                    <p className="text-xs text-blue-200">
-                        Alphabetical Borrower Master • Lifetime Transaction Records • Settled (NIL Balance) Accounts
+                    <p className="text-xs text-slate-500 mt-0.5">
+                        Customer Directory • Lifetime Pledge Statements &amp; Account Balances
                     </p>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5">
                     <Link
                         href="/customers/new"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-sm transition"
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-amber-600 px-3.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-amber-700"
                     >
                         <Plus className="w-4 h-4" /> Add New Customer
                     </Link>
@@ -117,159 +119,148 @@ export default function CustomersPage() {
             </header>
 
             {/* Main 2-Column Split Master Ledger Workspace */}
-            <main className="max-w-[1540px] mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-5">
-                {/* ──── LEFT PANEL (8 COLS): SELECT ACCOUNT & FULL HISTORICAL LEDGER ──── */}
+            <main className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                {/* ──── LEFT PANEL (8 COLS): CUSTOMER PROFILE & STATEMENT OF ACCOUNT ──── */}
                 <div className="lg:col-span-8 space-y-4">
-                    {/* Select Account Bar (Photo 5 Exact Design) */}
-                    <div className="bg-white rounded-xl border border-gray-300 p-4 shadow-sm space-y-3">
-                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                            <label className="text-xs font-bold text-red-600 uppercase shrink-0">
-                                Select Account:
-                            </label>
-                            <div className="relative flex-1">
-                                <input
-                                    type="text"
-                                    value={selectedCustomer ? `${selectedCustomer.fullName} — ${selectedCustomer.customerCode}` : 'Select an account from the right column'}
-                                    readOnly
-                                    className="w-full px-3 py-2 rounded-lg border border-gray-300 font-bold text-sm bg-gray-50 text-gray-900"
-                                />
-                            </div>
-
-                            <button
-                                type="button"
-                                onClick={() => setIsPrintModalOpen(true)}
-                                disabled={!selectedCustomer}
-                                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs shadow-sm transition disabled:opacity-50"
-                            >
-                                <Printer className="w-4 h-4" /> Show Ledger
-                            </button>
-
-                            <Link
-                                href={selectedCustomer ? `/loans/new?customerId=${selectedCustomer.id}` : '/loans/new'}
-                                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow-sm transition"
-                            >
-                                <RotateCcw className="w-4 h-4" /> Renew / New Pledge
-                            </Link>
+                    {isLoadingCustomer && !selectedCustomer ? (
+                        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-400 shadow-xs">
+                            Loading customer ledger…
                         </div>
-                    </div>
-
-                    {/* Selected Account Profile & Balance Banner */}
-                    {selectedCustomer && (
-                        <div className="bg-white rounded-xl border border-gray-300 p-5 shadow-sm space-y-4">
-                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-gray-200 pb-4">
-                                <div className="flex items-center gap-4">
-                                    <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-amber-100 to-orange-100 border border-amber-300 flex items-center justify-center font-bold text-amber-900 text-xl overflow-hidden shadow-xs shrink-0">
+                    ) : !selectedCustomer ? (
+                        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-400 shadow-xs">
+                            Select a customer from the directory to view their statement.
+                        </div>
+                    ) : (
+                        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-5">
+                            {/* Profile & Primary Actions Header */}
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                <div className="flex items-center gap-3.5 min-w-0">
+                                    <div className="w-14 h-14 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center font-bold text-amber-900 text-xl overflow-hidden shrink-0">
                                         {selectedCustomer.photoUrl ? (
                                             // eslint-disable-next-line @next/next/no-img-element
                                             <img
-                                                src={selectedCustomer.photoUrl}
+                                                src={mediaUrl(selectedCustomer.photoUrl)}
                                                 alt={selectedCustomer.fullName}
                                                 className="w-full h-full object-cover"
                                             />
                                         ) : (
-                                            selectedCustomer.fullName.charAt(0)
+                                            selectedCustomer.fullName.charAt(0).toUpperCase()
                                         )}
                                     </div>
-                                    <div>
-                                        <div className="flex items-center gap-2.5 flex-wrap">
-                                            <h2 className="text-lg font-bold text-gray-950">
+                                    <div className="min-w-0">
+                                        <div className="flex items-center gap-2 flex-wrap">
+                                            <Link
+                                                href={`/customers/${selectedCustomer.id}`}
+                                                className="text-xl font-bold tracking-tight text-slate-950 hover:text-amber-700 truncate"
+                                            >
                                                 {selectedCustomer.fullName}
-                                            </h2>
-                                            <span className="font-mono text-xs font-semibold bg-gray-100 text-gray-700 px-2 py-0.5 rounded border border-gray-200">
+                                            </Link>
+                                            <span className="font-mono text-xs font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md border border-slate-200">
                                                 {selectedCustomer.customerCode}
                                             </span>
+                                            {isCustomerNil ? (
+                                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                                                    <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                                    NIL (Settled)
+                                                </span>
+                                            ) : (
+                                                <span className="inline-flex items-center rounded-full bg-amber-100 border border-amber-200 px-2.5 py-0.5 font-mono text-[11px] font-bold text-amber-900">
+                                                    Due: ₹{fmtINR(totalActiveBalance)}
+                                                </span>
+                                            )}
                                         </div>
-                                        <p className="text-xs text-gray-600 mt-1">
-                                            S/o or W/o: <strong className="text-gray-800">{selectedCustomer.guardianName || '—'}</strong> • Mobile: <strong className="font-mono text-gray-800">{selectedCustomer.mobile || '—'}</strong> • City: <strong className="text-gray-800">{selectedCustomer.city || '—'}</strong>
+                                        <p className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                                            <span>S/o or W/o: <strong className="text-slate-700">{selectedCustomer.guardianName || '—'}</strong></span>
+                                            <span>Mobile: <strong className="font-mono text-slate-700">{selectedCustomer.mobile || '—'}</strong></span>
+                                            <span>Village / City: <strong className="text-slate-700">{selectedCustomer.city || '—'}</strong></span>
                                         </p>
                                     </div>
                                 </div>
 
-                                {/* Status / Balance Pill */}
-                                <div className="text-right">
-                                    {isCustomerNil ? (
-                                        <div className="inline-flex flex-col items-end">
-                                            <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1.5">
-                                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                                                NIL BALANCE (SETTLED)
-                                            </span>
-                                            <span className="text-[11px] text-gray-500 mt-0.5">
-                                                All previous loans settled • ₹0.00 Outstanding
-                                            </span>
-                                        </div>
-                                    ) : (
-                                        <div className="inline-flex flex-col items-end">
-                                            <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-900 border border-amber-300 font-mono">
-                                                ACTIVE DUE: ₹{fmtINR(totalActiveBalance)}
-                                            </span>
-                                            <span className="text-[11px] text-gray-500 mt-0.5">
-                                                {activeLoans.length} Active {activeLoans.length === 1 ? 'Pledge' : 'Pledges'}
-                                            </span>
-                                        </div>
-                                    )}
+                                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsPrintModalOpen(true)}
+                                        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+                                    >
+                                        <Printer className="w-3.5 h-3.5 text-slate-400" /> Ledger Statement
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setEditingCustomer(selectedCustomer)}
+                                        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+                                    >
+                                        <Edit3 className="w-3.5 h-3.5 text-slate-400" /> Edit Profile
+                                    </button>
+                                    <Link
+                                        href={`/loans/new?customerId=${selectedCustomer.id}`}
+                                        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 text-xs font-semibold text-white transition hover:bg-slate-800"
+                                    >
+                                        <Plus className="w-3.5 h-3.5" /> New Pledge
+                                    </Link>
                                 </div>
                             </div>
 
-                            {/* Summary Stat Tiles */}
-                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                                <div className="bg-slate-50 p-3 rounded-lg border border-gray-200">
-                                    <span className="text-gray-500 text-[11px] block">Customer Since</span>
-                                    <span className="font-bold text-gray-900 font-mono">
-                                        {format(new Date(selectedCustomer.createdAt), 'dd/MM/yyyy')}
-                                    </span>
+                            {/* Clean 4-Stat Strip */}
+                            <div className="grid grid-cols-2 gap-y-3 divide-x divide-slate-100 border-t border-slate-100 pt-4 sm:grid-cols-4">
+                                <div className="pr-4">
+                                    <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">Customer Since</p>
+                                    <p className="mt-0.5 font-mono text-base font-bold text-slate-900">
+                                        {format(new Date(selectedCustomer.createdAt), 'dd MMM yyyy')}
+                                    </p>
                                 </div>
-                                <div className="bg-slate-50 p-3 rounded-lg border border-gray-200">
-                                    <span className="text-gray-500 text-[11px] block">Total Lifetime Loans</span>
-                                    <span className="font-bold text-gray-900 font-mono">
-                                        {loans.length} Pledges
-                                    </span>
+                                <div className="px-4">
+                                    <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">Lifetime Pledges</p>
+                                    <p className="mt-0.5 font-mono text-base font-bold text-slate-900">
+                                        {loans.length} {loans.length === 1 ? 'Pledge' : 'Pledges'}
+                                    </p>
                                 </div>
-                                <div className="bg-slate-50 p-3 rounded-lg border border-gray-200">
-                                    <span className="text-gray-500 text-[11px] block">Active Outstanding</span>
-                                    <span className={`font-mono font-bold ${isCustomerNil ? 'text-emerald-700' : 'text-amber-800'}`}>
+                                <div className="px-4">
+                                    <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">Active Outstanding</p>
+                                    <p className={`mt-0.5 font-mono text-base font-bold tabular-nums ${isCustomerNil ? 'text-emerald-700' : 'text-amber-800'}`}>
                                         {isCustomerNil ? '₹0.00 (NIL)' : `₹${fmtINR(totalActiveBalance)}`}
-                                    </span>
+                                    </p>
                                 </div>
-                                <div className="bg-slate-50 p-3 rounded-lg border border-gray-200">
-                                    <span className="text-gray-500 text-[11px] block">Settled Pledges</span>
-                                    <span className="font-bold text-emerald-700 font-mono">
-                                        {closedLoans.length} Loans Closed
-                                    </span>
+                                <div className="pl-4">
+                                    <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">Settled Pledges</p>
+                                    <p className="mt-0.5 font-mono text-base font-bold text-emerald-700">
+                                        {closedLoans.length} Closed
+                                    </p>
                                 </div>
                             </div>
 
                             {/* LIFETIME TRANSACTION HISTORY / LEDGER TABLE */}
-                            <div className="space-y-3 pt-2">
+                            <div className="space-y-2.5 pt-1">
                                 <div className="flex items-center justify-between">
-                                    <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wide flex items-center gap-1.5">
-                                        <History className="w-4 h-4 text-blue-700" />
-                                        Complete Statement of Account / Pledges
+                                    <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wide flex items-center gap-1.5">
+                                        <History className="w-4 h-4 text-amber-600" />
+                                        Statement of Account / Pledges
                                     </h3>
-                                    <button
-                                        onClick={() => setEditingCustomer(selectedCustomer)}
-                                        className="text-xs text-blue-700 hover:underline font-semibold flex items-center gap-1"
+                                    <Link
+                                        href={`/customers/${selectedCustomer.id}`}
+                                        className="text-xs font-semibold text-amber-700 hover:text-amber-800 hover:underline inline-flex items-center gap-1"
                                     >
-                                        <Edit3 className="w-3.5 h-3.5" /> Edit Profile
-                                    </button>
+                                        Full Profile <ArrowUpRight className="w-3.5 h-3.5" />
+                                    </Link>
                                 </div>
 
-                                <div className="rounded-xl border border-gray-300 overflow-hidden shadow-xs">
-                                    <table className="w-full text-left text-xs divide-y divide-gray-200">
-                                        <thead className="bg-slate-50 text-[11px] font-bold text-gray-600 uppercase tracking-wider">
+                                <div className="rounded-xl border border-slate-200 overflow-hidden">
+                                    <table className="w-full text-left text-xs divide-y divide-slate-200">
+                                        <thead className="bg-slate-50 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                                             <tr>
-                                                <th className="px-3 py-2.5">Date</th>
-                                                <th className="px-3 py-2.5 font-mono">PNo / Ref No</th>
-                                                <th className="px-3 py-2.5">Description / Ornaments</th>
-                                                <th className="px-3 py-2.5 text-right">Loan Principal</th>
-                                                <th className="px-3 py-2.5 text-center">Status</th>
-                                                <th className="px-3 py-2.5 text-right">Action</th>
+                                                <th className="px-4 py-2.5">Date</th>
+                                                <th className="px-4 py-2.5">Pledge / Ref No</th>
+                                                <th className="px-4 py-2.5">Ornaments</th>
+                                                <th className="px-4 py-2.5 text-right">Principal</th>
+                                                <th className="px-4 py-2.5 text-center">Status</th>
+                                                <th className="px-4 py-2.5 text-right">Action</th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y divide-gray-100 bg-white">
+                                        <tbody className="divide-y divide-slate-100 bg-white">
                                             {loans.length === 0 ? (
                                                 <tr>
-                                                    <td colSpan={6} className="px-3 py-8 text-center text-gray-400">
-                                                        No transaction records found for this customer.
+                                                    <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
+                                                        No pledge records found for this customer.
                                                     </td>
                                                 </tr>
                                             ) : (
@@ -279,20 +270,20 @@ export default function CustomersPage() {
                                                     const itemsDesc = (loan.jewelleryItems || []).map((i) => i.description || i.category).join(', ');
 
                                                     return (
-                                                        <tr key={loan.id} className="hover:bg-slate-50 transition-colors">
-                                                            <td className="px-3 py-2.5 font-mono font-medium text-gray-700">
-                                                                {format(new Date(lDate), 'dd/MM/yyyy')}
+                                                        <tr key={loan.id} className="hover:bg-amber-50/30 transition-colors">
+                                                            <td className="px-4 py-2.5 font-mono text-slate-600 whitespace-nowrap">
+                                                                {format(new Date(lDate), 'dd MMM yyyy')}
                                                             </td>
-                                                            <td className="px-3 py-2.5 font-mono font-bold text-gray-900">
+                                                            <td className="px-4 py-2.5 font-mono font-bold text-slate-900 whitespace-nowrap">
                                                                 {loan.legacyPledgeNo || loan.loanCode}
                                                             </td>
-                                                            <td className="px-3 py-2.5 truncate max-w-[240px] text-gray-800">
+                                                            <td className="px-4 py-2.5 truncate max-w-[240px] text-slate-700">
                                                                 {itemsDesc || 'Gold Ornaments'}
                                                             </td>
-                                                            <td className="px-3 py-2.5 text-right font-mono font-bold text-gray-900">
+                                                            <td className="px-4 py-2.5 text-right font-mono tabular-nums font-bold text-slate-950 whitespace-nowrap">
                                                                 ₹{fmtINR(loan.principalAmount)}
                                                             </td>
-                                                            <td className="px-3 py-2.5 text-center">
+                                                            <td className="px-4 py-2.5 text-center whitespace-nowrap">
                                                                 {isClosed ? (
                                                                     <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
                                                                         SETTLED (NIL)
@@ -303,10 +294,10 @@ export default function CustomersPage() {
                                                                     </span>
                                                                 )}
                                                             </td>
-                                                            <td className="px-3 py-2.5 text-right">
+                                                            <td className="px-4 py-2.5 text-right whitespace-nowrap">
                                                                 <Link
                                                                     href={`/loans/${loan.loanCode || loan.id}`}
-                                                                    className="text-xs font-bold text-blue-700 hover:text-blue-900 hover:underline"
+                                                                    className="text-xs font-semibold text-amber-700 hover:text-amber-900 hover:underline"
                                                                 >
                                                                     View Details →
                                                                 </Link>
@@ -323,32 +314,32 @@ export default function CustomersPage() {
                     )}
                 </div>
 
-                {/* ──── RIGHT PANEL (4 COLS): ALPHABETICALLY SORTED ACCOUNTS (PHOTO 5) ──── */}
-                <div className="lg:col-span-4 bg-white rounded-xl border border-gray-300 shadow-sm flex flex-col h-[780px]">
+                {/* ──── RIGHT PANEL (4 COLS): CUSTOMER DIRECTORY ──── */}
+                <div className="lg:col-span-4 rounded-2xl border border-slate-200 bg-white shadow-xs flex flex-col h-[740px] overflow-hidden">
                     {/* Header with Search and Filter Tabs */}
-                    <div className="p-3 border-b border-gray-200 bg-slate-50 space-y-2.5 shrink-0">
+                    <div className="p-3.5 border-b border-slate-100 bg-slate-50/70 space-y-2.5 shrink-0">
                         <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-gray-900 uppercase flex items-center gap-1.5">
-                                <User className="w-4 h-4 text-blue-700" />
+                            <span className="text-xs font-bold text-slate-900 uppercase tracking-wide flex items-center gap-1.5">
+                                <User className="w-4 h-4 text-amber-600" />
                                 All Accounts ({totalCount})
                             </span>
-                            <span className="text-[10px] font-semibold text-gray-500">Sorted A to Z</span>
+                            <span className="text-[11px] font-medium text-slate-400">Sorted A–Z</span>
                         </div>
 
                         {/* Search Bar */}
                         <div className="relative">
-                            <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                             <input
                                 type="text"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                placeholder="Type borrower name (e.g. Abdul, Piyush)..."
-                                className="w-full pl-8 pr-7 py-1.5 rounded border border-gray-300 text-xs focus:outline-none focus:border-blue-600 bg-white"
+                                placeholder="Search name, mobile, or code…"
+                                className="w-full h-8 pl-8 pr-7 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-amber-500 bg-white text-slate-900 placeholder:text-slate-400"
                             />
                             {searchTerm && (
                                 <button
                                     onClick={() => setSearchTerm('')}
-                                    className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                                 >
                                     <X className="w-3.5 h-3.5" />
                                 </button>
@@ -356,14 +347,14 @@ export default function CustomersPage() {
                         </div>
 
                         {/* Filter Tabs: ALL, ACTIVE, NIL */}
-                        <div className="flex items-center gap-1 border-t border-gray-200 pt-2 text-[11px]">
+                        <div className="flex items-center gap-1 rounded-lg bg-slate-200/70 p-1 text-[11px]">
                             <button
                                 type="button"
                                 onClick={() => setStatusFilter('ALL')}
-                                className={`flex-1 py-1 rounded text-center font-bold transition-colors ${
+                                className={`flex-1 py-1 rounded-md text-center font-semibold transition-colors ${
                                     statusFilter === 'ALL'
-                                        ? 'bg-blue-700 text-white shadow-xs'
-                                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                                        ? 'bg-slate-900 text-white shadow-2xs'
+                                        : 'text-slate-600 hover:text-slate-900'
                                 }`}
                             >
                                 All
@@ -371,10 +362,10 @@ export default function CustomersPage() {
                             <button
                                 type="button"
                                 onClick={() => setStatusFilter('ACTIVE_DUE')}
-                                className={`flex-1 py-1 rounded text-center font-bold transition-colors ${
+                                className={`flex-1 py-1 rounded-md text-center font-semibold transition-colors ${
                                     statusFilter === 'ACTIVE_DUE'
-                                        ? 'bg-amber-600 text-white shadow-xs'
-                                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                                        ? 'bg-amber-600 text-white shadow-2xs'
+                                        : 'text-slate-600 hover:text-slate-900'
                                 }`}
                             >
                                 Active
@@ -382,10 +373,10 @@ export default function CustomersPage() {
                             <button
                                 type="button"
                                 onClick={() => setStatusFilter('NIL')}
-                                className={`flex-1 py-1 rounded text-center font-bold transition-colors ${
+                                className={`flex-1 py-1 rounded-md text-center font-semibold transition-colors ${
                                     statusFilter === 'NIL'
-                                        ? 'bg-emerald-700 text-white shadow-xs'
-                                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                                        ? 'bg-emerald-700 text-white shadow-2xs'
+                                        : 'text-slate-600 hover:text-slate-900'
                                 }`}
                             >
                                 NIL (Settled)
@@ -394,11 +385,11 @@ export default function CustomersPage() {
                     </div>
 
                     {/* Scrollable Master List */}
-                    <div className="flex-1 overflow-y-auto divide-y divide-gray-100">
+                    <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
                         {isLoadingList ? (
-                            <div className="p-6 text-center text-xs text-gray-400">Loading customer accounts...</div>
+                            <div className="p-6 text-center text-xs text-slate-400">Loading customer accounts…</div>
                         ) : customers.length === 0 ? (
-                            <div className="p-6 text-center text-xs text-gray-400">No accounts match your filter.</div>
+                            <div className="p-6 text-center text-xs text-slate-400">No accounts match your filter.</div>
                         ) : (
                             customers.map((c) => {
                                 const isSelected = c.id === selectedCustomerId;
@@ -408,38 +399,46 @@ export default function CustomersPage() {
                                     <div
                                         key={c.id}
                                         onClick={() => setSelectedCustomerId(c.id)}
-                                        className={`px-3 py-2 cursor-pointer transition-colors text-xs flex items-center justify-between ${
+                                        className={`px-3.5 py-2.5 cursor-pointer transition-colors text-xs flex items-center justify-between gap-2 ${
                                             isSelected
-                                                ? 'bg-blue-700 text-white font-bold'
-                                                : 'hover:bg-blue-50 text-gray-800'
+                                                ? 'bg-amber-50/90 border-l-4 border-l-amber-600 text-slate-950'
+                                                : 'hover:bg-slate-50 text-slate-800 border-l-4 border-l-transparent'
                                         }`}
                                     >
-                                        <div className="truncate pr-2">
-                                            <p className="truncate text-xs font-semibold">{c.fullName}</p>
-                                            <p className={`text-[10px] mt-0.5 truncate ${isSelected ? 'text-blue-100' : 'text-gray-500'}`}>
-                                                {c.customerCode} • {c.mobile || 'No mobile'}
-                                            </p>
+                                        <div className="flex items-center gap-2.5 min-w-0">
+                                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 overflow-hidden border ${
+                                                isSelected
+                                                    ? 'bg-amber-100 border-amber-300 text-amber-900'
+                                                    : 'bg-slate-100 border-slate-200 text-slate-600'
+                                            }`}>
+                                                {c.photoUrl ? (
+                                                    // eslint-disable-next-line @next/next/no-img-element
+                                                    <img
+                                                        src={mediaUrl(c.photoUrl)}
+                                                        alt={c.fullName}
+                                                        className="w-full h-full object-cover"
+                                                    />
+                                                ) : (
+                                                    c.fullName.charAt(0).toUpperCase()
+                                                )}
+                                            </div>
+                                            <div className="min-w-0">
+                                                <p className={`truncate text-xs ${isSelected ? 'font-bold text-slate-950' : 'font-semibold text-slate-900'}`}>
+                                                    {c.fullName}
+                                                </p>
+                                                <p className="text-[11px] text-slate-500 mt-0.5 truncate font-mono">
+                                                    {c.customerCode} • {c.mobile || 'No mobile'}
+                                                </p>
+                                            </div>
                                         </div>
 
                                         <div className="shrink-0 text-right">
                                             {isNil ? (
-                                                <span
-                                                    className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                                                        isSelected
-                                                            ? 'bg-emerald-500 text-white'
-                                                            : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                                                    }`}
-                                                >
+                                                <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
                                                     NIL
                                                 </span>
                                             ) : (
-                                                <span
-                                                    className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                                                        isSelected
-                                                            ? 'bg-yellow-300 text-blue-950 font-mono'
-                                                            : 'bg-amber-100 text-amber-900 border border-amber-200 font-mono'
-                                                    }`}
-                                                >
+                                                <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-200 font-mono tabular-nums">
                                                     ₹{fmtINR(c.activeBalance)}
                                                 </span>
                                             )}
@@ -454,28 +453,27 @@ export default function CustomersPage() {
 
             {/* ──── PRINT STATEMENT MODAL ──── */}
             {isPrintModalOpen && selectedCustomer && (
-                <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-                    <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-gray-300 overflow-hidden">
-                        <div className="bg-slate-100 px-4 py-3 border-b border-gray-300 flex items-center justify-between">
-                            <h3 className="font-bold text-sm text-gray-900 flex items-center gap-2">
-                                <Printer className="w-4 h-4 text-blue-600" />
+                <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+                    <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden">
+                        <div className="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+                            <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+                                <Printer className="w-4 h-4 text-amber-600" />
                                 Official Statement of Account
                             </h3>
                             <button
                                 onClick={() => setIsPrintModalOpen(false)}
-                                className="p-1 rounded-lg text-gray-400 hover:text-gray-600"
+                                className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
                             >
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
 
-                        <div ref={ledgerPrintRef} className="p-6 space-y-4 text-xs font-mono text-gray-900">
-                            <div className="text-center border-b pb-3 space-y-1">
+                        <div ref={ledgerPrintRef} className="p-6 space-y-4 text-xs font-mono text-slate-900">
+                            <div className="text-center border-b border-slate-200 pb-3 space-y-1">
                                 <h2 className="text-base font-bold uppercase tracking-wider font-sans">
                                     Radhika Jewellers
                                 </h2>
-                                <p className="text-[11px] text-gray-600">Saraf Bazar, Main Road • Phone: 9876543210</p>
-                                <p className="text-[11px] font-bold uppercase text-blue-800">
+                                <p className="text-[11px] font-bold uppercase text-amber-800">
                                     CUSTOMER ACCOUNT LEDGER STATEMENT
                                 </p>
                             </div>
@@ -530,10 +528,10 @@ export default function CustomersPage() {
                             </div>
                         </div>
 
-                        <div className="bg-slate-100 p-3 border-t border-gray-300 flex justify-end gap-2">
+                        <div className="bg-slate-50 p-3 border-t border-slate-200 flex justify-end gap-2">
                             <button
                                 onClick={() => window.print()}
-                                className="px-4 py-2 bg-blue-700 text-white rounded-lg font-bold text-xs hover:bg-blue-800 transition flex items-center gap-1.5"
+                                className="px-4 py-2 bg-slate-900 text-white rounded-lg font-semibold text-xs hover:bg-slate-800 transition flex items-center gap-1.5"
                             >
                                 <Printer className="w-4 h-4" /> Print Statement
                             </button>
