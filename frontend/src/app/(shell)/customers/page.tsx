@@ -46,8 +46,21 @@ export default function CustomersPage() {
     const [debouncedSearch, setDebouncedSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE_DUE' | 'NIL'>('ALL');
     const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
+    const [isSearchOpen, setIsSearchOpen] = useState(false);
     const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
     const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
+    const searchBoxRef = useRef<HTMLDivElement>(null);
+
+    // Close search dropdown on outside click
+    useEffect(() => {
+        const onDocClick = (e: MouseEvent) => {
+            if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+                setIsSearchOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', onDocClick);
+        return () => document.removeEventListener('mousedown', onDocClick);
+    }, []);
 
     // Debounce search
     useEffect(() => {
@@ -74,13 +87,6 @@ export default function CustomersPage() {
     const customers: Customer[] = customerData?.items ?? [];
     const totalCount = customerData?.total ?? 0;
 
-    // Auto-select first customer if none selected
-    useEffect(() => {
-        if (customers.length > 0 && !selectedCustomerId) {
-            setSelectedCustomerId(customers[0].id);
-        }
-    }, [customers, selectedCustomerId]);
-
     // 2. Fetch full detail & loan history of selected customer
     const { data: selectedCustomer, isLoading: isLoadingCustomer } = useQuery({
         queryKey: ['customer-detail', selectedCustomerId],
@@ -96,7 +102,7 @@ export default function CustomersPage() {
 
     return (
         <div className="mx-auto max-w-[1480px] space-y-4 p-4 lg:p-6">
-            {/* Clean Light Header matching ERP Theme */}
+            {/* Header */}
             <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                     <h1 className="text-2xl font-bold text-slate-950 tracking-tight flex items-center gap-2.5">
@@ -104,11 +110,23 @@ export default function CustomersPage() {
                         <span>Customers</span>
                     </h1>
                     <p className="text-xs text-slate-500 mt-0.5">
-                        Customer Directory • Lifetime Pledge Statements &amp; Account Balances
+                        Search any customer to view their profile, active balance, and lifetime pledges
                     </p>
                 </div>
 
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2">
+                    {selectedCustomerId && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setSelectedCustomerId(null);
+                                setSearchTerm('');
+                            }}
+                            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                        >
+                            All Customers ({totalCount})
+                        </button>
+                    )}
                     <Link
                         href="/customers/new"
                         className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-amber-600 px-3.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-amber-700"
@@ -118,19 +136,141 @@ export default function CustomersPage() {
                 </div>
             </header>
 
-            {/* Main 2-Column Split Master Ledger Workspace */}
-            <main className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                {/* ──── LEFT PANEL (8 COLS): CUSTOMER PROFILE & STATEMENT OF ACCOUNT ──── */}
-                <div className="lg:col-span-8 space-y-4">
-                    {isLoadingCustomer && !selectedCustomer ? (
+            {/* Universal Search Bar + Filter Pills */}
+            <section ref={searchBoxRef} className="relative z-20">
+                <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs flex flex-col md:flex-row md:items-center gap-2.5">
+                    <div className="relative flex-1">
+                        <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <input
+                            type="text"
+                            value={searchTerm}
+                            onFocus={() => setIsSearchOpen(true)}
+                            onChange={(e) => {
+                                setSearchTerm(e.target.value);
+                                setIsSearchOpen(true);
+                            }}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter' && customers.length > 0) {
+                                    setSelectedCustomerId(customers[0].id);
+                                    setIsSearchOpen(false);
+                                } else if (e.key === 'Escape') {
+                                    setIsSearchOpen(false);
+                                }
+                            }}
+                            placeholder="Search customer by name, mobile number, or customer code (e.g. CUS-2026-000003)…"
+                            className="w-full h-10 pl-10 pr-9 rounded-xl border border-slate-200 bg-slate-50/70 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-amber-500 focus:outline-none"
+                        />
+                        {searchTerm && (
+                            <button
+                                type="button"
+                                onClick={() => setSearchTerm('')}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        )}
+                    </div>
+
+                    <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 text-xs shrink-0">
+                        <button
+                            type="button"
+                            onClick={() => setStatusFilter('ALL')}
+                            className={`px-3 py-1.5 rounded-lg font-semibold transition-colors ${
+                                statusFilter === 'ALL'
+                                    ? 'bg-slate-900 text-white shadow-2xs'
+                                    : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                        >
+                            All
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setStatusFilter('ACTIVE_DUE')}
+                            className={`px-3 py-1.5 rounded-lg font-semibold transition-colors ${
+                                statusFilter === 'ACTIVE_DUE'
+                                    ? 'bg-amber-600 text-white shadow-2xs'
+                                    : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                        >
+                            Active
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setStatusFilter('NIL')}
+                            className={`px-3 py-1.5 rounded-lg font-semibold transition-colors ${
+                                statusFilter === 'NIL'
+                                    ? 'bg-emerald-700 text-white shadow-2xs'
+                                    : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                        >
+                            NIL (Settled)
+                        </button>
+                    </div>
+                </div>
+
+                {/* Live Search Dropdown when a customer is already open */}
+                {isSearchOpen && selectedCustomerId && (
+                    <div className="absolute left-0 right-0 mt-1.5 rounded-2xl border border-slate-200 bg-white shadow-xl max-h-80 overflow-y-auto divide-y divide-slate-100">
+                        {isLoadingList ? (
+                            <div className="p-4 text-center text-xs text-slate-400">Searching customers…</div>
+                        ) : customers.length === 0 ? (
+                            <div className="p-4 text-center text-xs text-slate-400">No customers match &ldquo;{searchTerm}&rdquo;.</div>
+                        ) : (
+                            customers.slice(0, 12).map((c) => {
+                                const isNil = c.isNil ?? (c.activeLoansCount === 0);
+                                return (
+                                    <button
+                                        key={c.id}
+                                        type="button"
+                                        onClick={() => {
+                                            setSelectedCustomerId(c.id);
+                                            setIsSearchOpen(false);
+                                        }}
+                                        className="w-full px-4 py-2.5 text-left hover:bg-amber-50/60 transition flex items-center justify-between gap-3"
+                                    >
+                                        <div className="flex items-center gap-3 min-w-0">
+                                            <div className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center text-xs font-bold text-amber-900 shrink-0 overflow-hidden">
+                                                {c.photoUrl ? (
+                                                    // eslint-disable-next-line @next/next/no-img-element
+                                                    <img src={mediaUrl(c.photoUrl)} alt={c.fullName} className="w-full h-full object-cover" />
+                                                ) : (
+                                                    c.fullName.charAt(0).toUpperCase()
+                                                )}
+                                            </div>
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-bold text-slate-950 truncate">{c.fullName}</p>
+                                                <p className="text-[11px] font-mono text-slate-500 truncate">
+                                                    {c.customerCode} • {c.mobile || 'No mobile'}{c.city ? ` • ${c.city}` : ''}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <div className="shrink-0">
+                                            {isNil ? (
+                                                <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                                    NIL
+                                                </span>
+                                            ) : (
+                                                <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-200 font-mono tabular-nums">
+                                                    ₹{fmtINR(c.activeBalance)}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </button>
+                                );
+                            })
+                        )}
+                    </div>
+                )}
+            </section>
+
+            {/* Full-Width Content: Selected Customer Ledger OR Directory Grid */}
+            <main>
+                {selectedCustomerId ? (
+                    isLoadingCustomer && !selectedCustomer ? (
                         <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-400 shadow-xs">
                             Loading customer ledger…
                         </div>
-                    ) : !selectedCustomer ? (
-                        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-400 shadow-xs">
-                            Select a customer from the directory to view their statement.
-                        </div>
-                    ) : (
+                    ) : !selectedCustomer ? null : (
                         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-5">
                             {/* Profile & Primary Actions Header */}
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -277,7 +417,7 @@ export default function CustomersPage() {
                                                             <td className="px-4 py-2.5 font-mono font-bold text-slate-900 whitespace-nowrap">
                                                                 {loan.legacyPledgeNo || loan.loanCode}
                                                             </td>
-                                                            <td className="px-4 py-2.5 truncate max-w-[240px] text-slate-700">
+                                                            <td className="px-4 py-2.5 truncate max-w-[320px] text-slate-700">
                                                                 {itemsDesc || 'Gold Ornaments'}
                                                             </td>
                                                             <td className="px-4 py-2.5 text-right font-mono tabular-nums font-bold text-slate-950 whitespace-nowrap">
@@ -311,144 +451,77 @@ export default function CustomersPage() {
                                 </div>
                             </div>
                         </div>
-                    )}
-                </div>
-
-                {/* ──── RIGHT PANEL (4 COLS): CUSTOMER DIRECTORY ──── */}
-                <div className="lg:col-span-4 rounded-2xl border border-slate-200 bg-white shadow-xs flex flex-col h-[740px] overflow-hidden">
-                    {/* Header with Search and Filter Tabs */}
-                    <div className="p-3.5 border-b border-slate-100 bg-slate-50/70 space-y-2.5 shrink-0">
-                        <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-slate-900 uppercase tracking-wide flex items-center gap-1.5">
-                                <User className="w-4 h-4 text-amber-600" />
-                                All Accounts ({totalCount})
+                    )
+                ) : (
+                    /* Directory Table when no customer is pinned yet */
+                    <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+                        <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+                            <span className="text-xs font-bold text-slate-900 uppercase tracking-wide">
+                                Customer Directory ({totalCount})
                             </span>
-                            <span className="text-[11px] font-medium text-slate-400">Sorted A–Z</span>
+                            <span className="text-[11px] text-slate-400">Click any row to open customer ledger</span>
                         </div>
-
-                        {/* Search Bar */}
-                        <div className="relative">
-                            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                            <input
-                                type="text"
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                                placeholder="Search name, mobile, or code…"
-                                className="w-full h-8 pl-8 pr-7 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-amber-500 bg-white text-slate-900 placeholder:text-slate-400"
-                            />
-                            {searchTerm && (
-                                <button
-                                    onClick={() => setSearchTerm('')}
-                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                                >
-                                    <X className="w-3.5 h-3.5" />
-                                </button>
-                            )}
-                        </div>
-
-                        {/* Filter Tabs: ALL, ACTIVE, NIL */}
-                        <div className="flex items-center gap-1 rounded-lg bg-slate-200/70 p-1 text-[11px]">
-                            <button
-                                type="button"
-                                onClick={() => setStatusFilter('ALL')}
-                                className={`flex-1 py-1 rounded-md text-center font-semibold transition-colors ${
-                                    statusFilter === 'ALL'
-                                        ? 'bg-slate-900 text-white shadow-2xs'
-                                        : 'text-slate-600 hover:text-slate-900'
-                                }`}
-                            >
-                                All
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setStatusFilter('ACTIVE_DUE')}
-                                className={`flex-1 py-1 rounded-md text-center font-semibold transition-colors ${
-                                    statusFilter === 'ACTIVE_DUE'
-                                        ? 'bg-amber-600 text-white shadow-2xs'
-                                        : 'text-slate-600 hover:text-slate-900'
-                                }`}
-                            >
-                                Active
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setStatusFilter('NIL')}
-                                className={`flex-1 py-1 rounded-md text-center font-semibold transition-colors ${
-                                    statusFilter === 'NIL'
-                                        ? 'bg-emerald-700 text-white shadow-2xs'
-                                        : 'text-slate-600 hover:text-slate-900'
-                                }`}
-                            >
-                                NIL (Settled)
-                            </button>
-                        </div>
-                    </div>
-
-                    {/* Scrollable Master List */}
-                    <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
                         {isLoadingList ? (
-                            <div className="p-6 text-center text-xs text-slate-400">Loading customer accounts…</div>
+                            <div className="p-8 text-center text-xs text-slate-400">Loading customers…</div>
                         ) : customers.length === 0 ? (
-                            <div className="p-6 text-center text-xs text-slate-400">No accounts match your filter.</div>
+                            <div className="p-8 text-center text-xs text-slate-400">No customers match your search.</div>
                         ) : (
-                            customers.map((c) => {
-                                const isSelected = c.id === selectedCustomerId;
-                                const isNil = c.isNil ?? (c.activeLoansCount === 0);
-
-                                return (
-                                    <div
-                                        key={c.id}
-                                        onClick={() => setSelectedCustomerId(c.id)}
-                                        className={`px-3.5 py-2.5 cursor-pointer transition-colors text-xs flex items-center justify-between gap-2 ${
-                                            isSelected
-                                                ? 'bg-amber-50/90 border-l-4 border-l-amber-600 text-slate-950'
-                                                : 'hover:bg-slate-50 text-slate-800 border-l-4 border-l-transparent'
-                                        }`}
-                                    >
-                                        <div className="flex items-center gap-2.5 min-w-0">
-                                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 overflow-hidden border ${
-                                                isSelected
-                                                    ? 'bg-amber-100 border-amber-300 text-amber-900'
-                                                    : 'bg-slate-100 border-slate-200 text-slate-600'
-                                            }`}>
-                                                {c.photoUrl ? (
-                                                    // eslint-disable-next-line @next/next/no-img-element
-                                                    <img
-                                                        src={mediaUrl(c.photoUrl)}
-                                                        alt={c.fullName}
-                                                        className="w-full h-full object-cover"
-                                                    />
-                                                ) : (
-                                                    c.fullName.charAt(0).toUpperCase()
-                                                )}
-                                            </div>
-                                            <div className="min-w-0">
-                                                <p className={`truncate text-xs ${isSelected ? 'font-bold text-slate-950' : 'font-semibold text-slate-900'}`}>
-                                                    {c.fullName}
-                                                </p>
-                                                <p className="text-[11px] text-slate-500 mt-0.5 truncate font-mono">
-                                                    {c.customerCode} • {c.mobile || 'No mobile'}
-                                                </p>
-                                            </div>
-                                        </div>
-
-                                        <div className="shrink-0 text-right">
-                                            {isNil ? (
-                                                <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                                                    NIL
-                                                </span>
-                                            ) : (
-                                                <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-200 font-mono tabular-nums">
-                                                    ₹{fmtINR(c.activeBalance)}
-                                                </span>
-                                            )}
-                                        </div>
-                                    </div>
-                                );
-                            })
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left text-xs divide-y divide-slate-200">
+                                    <thead className="bg-slate-50 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                                        <tr>
+                                            <th className="px-4 py-2.5">Customer</th>
+                                            <th className="px-4 py-2.5">Code</th>
+                                            <th className="px-4 py-2.5">Mobile</th>
+                                            <th className="px-4 py-2.5">City / Village</th>
+                                            <th className="px-4 py-2.5 text-right">Active Balance</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100 bg-white">
+                                        {customers.map((c) => {
+                                            const isNil = c.isNil ?? (c.activeLoansCount === 0);
+                                            return (
+                                                <tr
+                                                    key={c.id}
+                                                    onClick={() => setSelectedCustomerId(c.id)}
+                                                    className="cursor-pointer hover:bg-amber-50/40 transition-colors"
+                                                >
+                                                    <td className="px-4 py-2.5">
+                                                        <div className="flex items-center gap-2.5">
+                                                            <div className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center text-xs font-bold text-amber-900 shrink-0 overflow-hidden">
+                                                                {c.photoUrl ? (
+                                                                    // eslint-disable-next-line @next/next/no-img-element
+                                                                    <img src={mediaUrl(c.photoUrl)} alt={c.fullName} className="w-full h-full object-cover" />
+                                                                ) : (
+                                                                    c.fullName.charAt(0).toUpperCase()
+                                                                )}
+                                                            </div>
+                                                            <span className="font-semibold text-slate-950">{c.fullName}</span>
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-4 py-2.5 font-mono text-slate-600">{c.customerCode}</td>
+                                                    <td className="px-4 py-2.5 font-mono text-slate-700">{c.mobile || '—'}</td>
+                                                    <td className="px-4 py-2.5 text-slate-600">{c.city || '—'}</td>
+                                                    <td className="px-4 py-2.5 text-right">
+                                                        {isNil ? (
+                                                            <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                                                NIL
+                                                            </span>
+                                                        ) : (
+                                                            <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-200 font-mono tabular-nums">
+                                                                ₹{fmtINR(c.activeBalance)}
+                                                            </span>
+                                                        )}
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
                         )}
                     </div>
-                </div>
+                )}
             </main>
 
             {/* ──── PRINT STATEMENT MODAL ──── */}
