@@ -172,15 +172,9 @@ const NAV: NavItem[] = [
     },
     {
         href: '/reports',
-        label: 'Reports & Registers',
+        label: 'Reports',
         icon: FileText,
         roles: ['OWNER', 'MANAGER'],
-        children: [
-            { href: '/reports', label: 'All Reports & Audits' },
-            { href: '/reports/registers?register=audit', label: 'Activity Log' },
-            { href: '/reports?tab=form7_rokad', label: 'Daily Cash Book' },
-            { href: '/reports?tab=form13_bhandwal', label: 'Capital Register' },
-        ],
     },
     { href: '/settings', label: 'Settings', icon: Settings, roles: ['OWNER'] },
 ];
