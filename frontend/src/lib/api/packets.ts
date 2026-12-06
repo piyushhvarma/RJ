@@ -62,7 +62,3 @@ export async function retrievePacket(id: string, reason: string): Promise<Packet
         body: JSON.stringify({ reason }),
     });
 }
-
-export async function releasePacket(id: string): Promise<Packet> {
-    return apiFetch<Packet>(`/packets/${id}/release`, { method: 'POST' });
-}
