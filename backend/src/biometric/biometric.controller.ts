@@ -42,6 +42,6 @@ export class BiometricController {
     @Body() dto: FallbackBiometricDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.biometricService.recordFallback(customerId, user, dto.reason, dto.approvedById, dto.loanId);
+    return this.biometricService.recordFallback(customerId, user, dto.reason, dto.loanId);
   }
 }
