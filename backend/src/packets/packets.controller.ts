@@ -39,12 +39,6 @@ export class PacketsController {
     return this.packetsService.retrieve(id, dto, user);
   }
 
-  @Post(':id/release')
-  @Roles(UserRole.OWNER, UserRole.MANAGER)
-  release(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.packetsService.release(id, user);
-  }
-
   @Get()
   findAll(
     @Query('q') q?: string,
