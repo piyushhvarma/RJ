@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -563,6 +563,12 @@ export default function CounterOriginationPage() {
   });
   const automaticSerial = nextSerial.data?.serial ?? "...";
   const displayedSerial = legacyPledgeNo || automaticSerial;
+
+  useEffect(() => {
+    if (!isBoxUnlocked && displayedSerial && displayedSerial !== "...") {
+      setPacketBoxNo(deriveBoxNumber(displayedSerial));
+    }
+  }, [displayedSerial, isBoxUnlocked]);
   const [isSuggestionsDismissed, setIsSuggestionsDismissed] = useState(false);
   const showCustomerSuggestions =
     !selectedCustomer &&
@@ -595,9 +601,6 @@ export default function CounterOriginationPage() {
     setBorrowerMobile(c.mobile || "");
     setBorrowerCity(c.city || "");
     setDirectoryQuery("");
-    if (!isBoxUnlocked) {
-      setPacketBoxNo(deriveBoxNumber(c.customerCode));
-    }
     showToast(`Loaded ${c.fullName}`, "info", "Customer Selected");
   };
 
@@ -1015,17 +1018,20 @@ export default function CounterOriginationPage() {
           <div className="loan-summary-card bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 shadow-sm space-y-2 shrink-0">
             {/* Row 1: Serial, Date, Safe Box, Full Name, Principal, Cash */}
             <div className="flex flex-wrap items-end gap-2.5">
-              <div className="w-28">
+              <div className="w-44">
                 <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
                   Serial No.
                 </label>
                 <div className="flex gap-1">
                   <input
                     type="text"
-                    inputMode="numeric"
                     readOnly={!isSerialUnlocked}
                     value={displayedSerial}
-                    onChange={(e) => setLegacyPledgeNo(e.target.value.replace(/\D/g, ""))}
+                    onChange={(e) =>
+                      setLegacyPledgeNo(
+                        e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ""),
+                      )
+                    }
                     className={`!min-h-0 h-9 min-w-0 flex-1 px-2 border rounded-lg font-mono font-bold focus:outline-none ${isSerialUnlocked
                       ? "bg-white border-amber-500 text-amber-950"
                       : "bg-amber-50/60 border-amber-300 text-amber-950"
