@@ -392,6 +392,30 @@ export declare class LoansService {
     getNextSerial(): Promise<{
         serial: string;
     }>;
+    checkSerialAvailability(rawSerial: string): Promise<{
+        exists: boolean;
+        serial: string;
+        loan?: undefined;
+    } | {
+        exists: boolean;
+        serial: string;
+        loan: {
+            id: string;
+            loanCode: string;
+            legacyPledgeNo: string | null;
+            principalAmount: number;
+            status: import("@prisma/client").$Enums.LoanStatus;
+            createdAt: Date;
+            customer: {
+                id: string;
+                customerCode: string;
+                fullName: string;
+                mobile: string | null;
+                city: string | null;
+            };
+        };
+    }>;
+    private deleteLoanCascade;
     verifySerialOverridePin(pin?: string): {
         verified: boolean;
     };
