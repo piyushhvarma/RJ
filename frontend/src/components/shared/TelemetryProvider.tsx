@@ -62,8 +62,7 @@ export function TelemetryProvider({ children }: { children: React.ReactNode }) {
       const target = e.target as HTMLElement;
       const clickable = target.closest('button, a, [role="button"]');
       if (clickable) {
-        const text = clickable.textContent?.trim().slice(0, 30) || clickable.getAttribute('aria-label') || 'Button';
-        telemetry.trackClick(text, { tagName: clickable.tagName });
+        telemetry.trackClick(clickable.tagName);
       }
     };
 
