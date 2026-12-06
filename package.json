@@ -67,6 +67,7 @@
       }
     ],
     "win": {
+      "icon": "electron/assets/icon.ico",
       "target": [
         "nsis",
         "portable"
@@ -83,7 +84,10 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
+      "createStartMenuShortcut": true,
+      "installerIcon": "electron/assets/icon.ico",
+      "uninstallerIcon": "electron/assets/icon.ico",
+      "installerHeaderIcon": "electron/assets/icon.ico"
     }
   },
   "dependencies": {
