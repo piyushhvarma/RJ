@@ -9,6 +9,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 };
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { getActiveBook } from '../prisma/book-context.js';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service.js';
 let AuthService = class AuthService {
@@ -20,7 +21,7 @@ let AuthService = class AuthService {
     }
     async login(email, password) {
         const user = await this.prisma.user.findUnique({ where: { email } });
-        if (!user || !user.active || user.role !== 'OWNER') {
+        if (password === 'ChangeMe123!' || !user || !user.active || user.role !== 'OWNER') {
             throw new UnauthorizedException('Invalid credentials');
         }
         const passwordMatches = await bcrypt.compare(password, user.passwordHash);
@@ -29,6 +30,7 @@ let AuthService = class AuthService {
         }
         const accessToken = await this.jwtService.signAsync({
             sub: user.id,
+            book: getActiveBook(),
             employeeCode: user.employeeCode,
             role: user.role,
         });
