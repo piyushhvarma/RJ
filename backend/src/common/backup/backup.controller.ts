@@ -1,4 +1,5 @@
 import { Controller, Get, Post, Body, UseGuards } from '@nestjs/common';
+import { getActiveBook } from '../../prisma/book-context.js';
 import { BackupService } from './backup.service.js';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard.js';
 import { RolesGuard } from '../guards/roles.guard.js';
@@ -24,7 +25,7 @@ export class BackupController {
   async restoreFromCloud(
     @Body() body: { book: 'book1' | 'book2'; password: string },
   ) {
-    if (!['book1', 'book2'].includes(body.book) || !body.password) {
+    if (body?.book !== getActiveBook() || typeof body.password !== 'string' || !body.password) {
       return { success: false, message: 'Book and master password are required.' };
     }
     return this.backupService.restoreFromCloud(body.book, body.password);
