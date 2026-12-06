@@ -6,7 +6,7 @@ export declare class IdGeneratorService {
     next(prefix: IdPrefix, tx?: Pick<PrismaService, 'idSequence'>): Promise<string>;
     private formatLoanSerial;
     private extractSerialNumber;
-    private normalizeSerial;
+    normalizeSerial(value: string): string;
     verifySerialOverridePin(pin?: string): void;
     private currentLoanSerialValue;
     private findNextAvailableSerial;
