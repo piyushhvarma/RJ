@@ -56,7 +56,7 @@ export class PdfGeneratorService {
     // Title & Shop Name
     doc.fillColor('#78350f').fontSize(16).font('Helvetica-Bold')
       .text('RADHIKA JEWELLERS / SILVERANSH', 40, 42, { align: 'center' });
-    
+
     doc.fillColor('#4b5563').fontSize(8).font('Helvetica')
       .text('Main Road, Murtizapur, Dist. Akola (Maharashtra) - 444107 | Mobile: +91 98220 00000', 40, 60, { align: 'center' })
       .text('Registered Gold Loan & Girvi Pawn Broking Services | RBI & Maharashtra Pawn Brokers Act Compliant', 40, 71, { align: 'center' });
