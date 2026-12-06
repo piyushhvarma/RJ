@@ -163,7 +163,7 @@ export class CustomersService {
         documents: { orderBy: { createdAt: 'desc' } },
         biometric: true,
         loans: {
-          orderBy: { createdAt: 'desc' },
+          orderBy: [{ sanctionedDate: 'asc' }, { createdAt: 'asc' }],
           include: {
             jewelleryItems: {
               include: { photos: true },
@@ -181,6 +181,51 @@ export class CustomersService {
     });
     if (!customer) throw new NotFoundException('Customer not found');
 
+    const normalizedName = customer.fullName.trim().replace(/\s+/g, ' ').toLowerCase();
+    const customerMobile = customer.mobile?.trim() || null;
+    const siblingCandidates = await this.prisma.customer.findMany({
+      where: {
+        id: { not: customer.id },
+        fullName: { contains: customer.fullName.trim() },
+      },
+      select: { id: true, fullName: true, mobile: true },
+    });
+    const siblingIds = siblingCandidates
+      .filter((s) => {
+        const sameName =
+          s.fullName.trim().replace(/\s+/g, ' ').toLowerCase() === normalizedName;
+        if (!sameName) return false;
+        const sibMobile = s.mobile?.trim() || null;
+        if (!customerMobile || !sibMobile) return true;
+        return sibMobile === customerMobile;
+      })
+      .map((s) => s.id);
+
+    const mergedLoans =
+      siblingIds.length > 0
+        ? await this.prisma.loan.findMany({
+            where: { customerId: { in: [customer.id, ...siblingIds] } },
+            orderBy: [{ sanctionedDate: 'asc' }, { createdAt: 'asc' }],
+            include: {
+              jewelleryItems: {
+                include: { photos: true },
+              },
+              packet: {
+                include: { storageLocation: true },
+              },
+              payments: {
+                orderBy: { paymentDate: 'desc' },
+                take: 5,
+              },
+            },
+          })
+        : customer.loans;
+
+    const mergedCustomer = {
+      ...customer,
+      loans: mergedLoans,
+    };
+
     if (actor) {
       // Stamp read-access audit log for customer dossier
       await this.audit.log({
@@ -192,14 +237,14 @@ export class CustomersService {
         newValue: {
           customerCode: customer.customerCode,
           fullName: customer.fullName,
-          totalLoans: customer.loans.length,
-          activeLoans: customer.loans.filter((l) => l.status === 'ACTIVE' || l.status === 'OVERDUE').length,
+          totalLoans: mergedLoans.length,
+          activeLoans: mergedLoans.filter((l) => l.status === 'ACTIVE' || l.status === 'OVERDUE').length,
         },
         result: 'SUCCESS',
       });
     }
 
-    return customer;
+    return mergedCustomer;
   }
 
   async getAccessHistory(id: string) {
