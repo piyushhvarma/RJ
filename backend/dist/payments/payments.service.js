@@ -20,8 +20,8 @@ let PaymentsService = class PaymentsService {
         this.ids = ids;
         this.audit = audit;
     }
-    async outstandingPrincipal(loanId) {
-        const entries = await this.prisma.ledgerEntry.findMany({ where: { loanId } });
+    async outstandingPrincipal(loanId, db = this.prisma) {
+        const entries = await db.ledgerEntry.findMany({ where: { loanId } });
         return entries.reduce((balance, entry) => {
             if (entry.type === 'DISBURSEMENT')
                 return balance + entry.amount;
@@ -33,27 +33,27 @@ let PaymentsService = class PaymentsService {
         }, 0);
     }
     async receive(dto, actor) {
-        const loan = await this.prisma.loan.findFirst({
-            where: { OR: [{ id: dto.loanId }, { loanCode: dto.loanId }] },
-        });
-        if (!loan)
-            throw new NotFoundException('Loan not found');
-        if (!['ACTIVE', 'OVERDUE', 'NOTICE'].includes(loan.status)) {
-            throw new BadRequestException(`Cannot receive payment for a loan with status ${loan.status}`);
-        }
-        const principalComponent = dto.principalComponent ?? 0;
-        const interestComponent = dto.interestComponent ?? 0;
-        const penaltyComponent = dto.penaltyComponent ?? 0;
-        const otherCharges = dto.otherCharges ?? 0;
-        const allocated = principalComponent + interestComponent + penaltyComponent + otherCharges;
-        if (Math.round(allocated * 100) !== Math.round(dto.amount * 100)) {
-            throw new BadRequestException('Payment components must sum to the total amount (allocation must be explicit and displayed, §28)');
-        }
-        const currentPrincipal = await this.outstandingPrincipal(loan.id);
-        if (principalComponent > currentPrincipal) {
-            throw new BadRequestException(`Principal component (${principalComponent}) exceeds outstanding principal (${currentPrincipal})`);
-        }
         return this.prisma.$transaction(async (tx) => {
+            const loan = await tx.loan.findFirst({
+                where: { OR: [{ id: dto.loanId }, { loanCode: dto.loanId }] },
+            });
+            if (!loan)
+                throw new NotFoundException('Loan not found');
+            if (!['ACTIVE', 'OVERDUE', 'NOTICE'].includes(loan.status)) {
+                throw new BadRequestException(`Cannot receive payment for a loan with status ${loan.status}`);
+            }
+            const principalComponent = dto.principalComponent ?? 0;
+            const interestComponent = dto.interestComponent ?? 0;
+            const penaltyComponent = dto.penaltyComponent ?? 0;
+            const otherCharges = dto.otherCharges ?? 0;
+            const allocated = principalComponent + interestComponent + penaltyComponent + otherCharges;
+            if (Math.round(allocated * 100) !== Math.round(dto.amount * 100)) {
+                throw new BadRequestException('Payment components must sum to the total amount (allocation must be explicit and displayed, §28)');
+            }
+            const currentPrincipal = await this.outstandingPrincipal(loan.id, tx);
+            if (principalComponent > currentPrincipal) {
+                throw new BadRequestException(`Principal component (${principalComponent}) exceeds outstanding principal (${currentPrincipal})`);
+            }
             const paymentCode = await this.ids.next('PAY', tx);
             const payment = await tx.payment.create({
                 data: {
