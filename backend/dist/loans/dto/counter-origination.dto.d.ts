@@ -36,6 +36,8 @@ export declare class CounterOriginationDto {
     jewelleryItems: CounterJewelleryItemDto[];
 }
 export declare class Form9SodReturnDto {
+    verifiedJewelleryCount: boolean;
+    biometricOverrideReason?: string;
     loanId: string;
     principalRefund: number;
     interestRefund: number;
