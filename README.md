@@ -45,7 +45,7 @@ gold-loan-erp/
 ## ⚡ Quick Start
 
 ### 1. Prerequisites
-- **Node.js**: v20+ recommended
+- **Node.js**: v24.15 or newer in the Node 24 line
 - **PostgreSQL**: Running instance configured in `backend/.env`
 
 ### 2. Install All Dependencies
@@ -60,7 +60,9 @@ Generate the Prisma client and apply database migrations:
 npm run db:generate
 npm run db:migrate
 ```
-*(Optional) Seed initial development data:*
+Sign in to each ledger separately. Browser sessions use an HttpOnly cookie and the frontend forwards API requests to the backend. Set `ERP_API_URL` in the frontend environment if the server uses a different backend address. Set `SERIAL_OVERRIDE_PIN` in the backend environment to enable manual serial edits.
+
+To create the first owner, set `SEED_OWNER_PASSWORD` privately (at least 12 characters, at most 72 UTF-8 bytes). To upgrade an owner that used the former default password, set `SEED_OWNER_EMAIL` and point `DATABASE_URL` at the intended ledger before running the same seed command.
 ```bash
 npm run db:seed
 ```
