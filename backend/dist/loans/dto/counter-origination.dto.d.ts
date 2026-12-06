@@ -21,6 +21,7 @@ export declare class CounterOriginationDto {
     customerCity?: string;
     legacyPledgeNo?: string;
     serialOverridePin?: string;
+    overwriteSerial?: boolean;
     customerPhotoUrl?: string;
     customerSignatureUrl?: string;
     principalAmount: number;
