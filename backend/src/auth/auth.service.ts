@@ -1,5 +1,6 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { getActiveBook } from '../prisma/book-context.js';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -15,7 +16,7 @@ export class AuthService {
 
     // Deliberately generic error message on both "no such user" and "wrong
     // password" so login doesn't leak which emails are registered.
-    if (!user || !user.active || user.role !== 'OWNER') {
+    if (password === 'ChangeMe123!' || !user || !user.active || user.role !== 'OWNER') {
       throw new UnauthorizedException('Invalid credentials');
     }
 
@@ -26,6 +27,7 @@ export class AuthService {
 
     const accessToken = await this.jwtService.signAsync({
       sub: user.id,
+      book: getActiveBook(),
       employeeCode: user.employeeCode,
       role: user.role,
     });
