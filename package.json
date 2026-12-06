@@ -2,10 +2,13 @@
   "name": "gold-loan-erp-root",
   "version": "1.0.0",
   "private": true,
+  "main": "electron/main.cjs",
   "scripts": {
     "dev": "concurrently -n \"backend,frontend\" -c \"blue,magenta\" \"npm run dev:backend\" \"npm run dev:frontend\"",
     "dev:frontend": "npm run dev --prefix frontend",
     "dev:backend": "npm run start:dev --prefix backend",
+    "electron:start": "electron .",
+    "electron:build": "npm run build && electron-builder --win",
     "build": "npm run build:backend && npm run build:frontend",
     "build:frontend": "npm run build --prefix frontend",
     "build:backend": "npm run build --prefix backend",
@@ -21,6 +24,58 @@
     "clean": "npm run clean --prefix frontend"
   },
   "devDependencies": {
-    "concurrently": "^9.2.4"
+    "concurrently": "^9.2.4",
+    "electron": "^41.7.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.radhikajewellers.erp",
+    "productName": "Radhika Jewellers ERP",
+    "npmRebuild": false,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "backend",
+        "to": "app-bundle/backend",
+        "filter": [
+          "dist/**/*",
+          "prisma/**/*",
+          "node_modules/**/*",
+          "package.json",
+          "data/**/*",
+          "uploads/**/*",
+          ".env"
+        ]
+      },
+      {
+        "from": "frontend",
+        "to": "app-bundle/frontend",
+        "filter": [
+          ".next/**/*",
+          "public/**/*",
+          "node_modules/**/*",
+          "package.json",
+          "next.config.*"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
   }
 }
