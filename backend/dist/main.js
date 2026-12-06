@@ -11,7 +11,13 @@ async function bootstrap() {
         forbidNonWhitelisted: true,
         transform: true,
     }));
-    app.enableCors();
+    app.use((_req, res, next) => {
+        res.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+        next();
+    });
+    const origins = process.env.CORS_ORIGINS?.split(',').map(origin => origin.trim()).filter(Boolean);
+    if (origins?.length)
+        app.enableCors({ origin: origins });
     const port = process.env.PORT ?? 5000;
     await app.listen(port);
     console.log(`Application is running on: http://localhost:${port}`);
