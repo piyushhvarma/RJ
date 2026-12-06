@@ -47,19 +47,6 @@ export declare class PacketsService {
         sealedAt: Date | null;
         storedAt: Date | null;
     }>;
-    release(packetId: string, actor: AuthenticatedUser): Promise<{
-        id: string;
-        createdAt: Date;
-        updatedAt: Date;
-        status: import("@prisma/client").$Enums.PacketStatus;
-        createdById: string;
-        loanId: string;
-        releasedAt: Date | null;
-        packetCode: string;
-        storageLocationId: string | null;
-        sealedAt: Date | null;
-        storedAt: Date | null;
-    }>;
     findById(id: string): Promise<{
         loan: {
             id: string;
