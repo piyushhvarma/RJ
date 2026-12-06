@@ -692,6 +692,69 @@ let LoansService = class LoansService {
     async getNextSerial() {
         return { serial: await this.ids.peekLoanSerial() };
     }
+    async checkSerialAvailability(rawSerial) {
+        const trimmed = rawSerial.trim();
+        if (!trimmed) {
+            return { exists: false, serial: '' };
+        }
+        let normalized;
+        try {
+            normalized = this.ids.normalizeSerial(trimmed);
+        }
+        catch {
+            return { exists: false, serial: trimmed };
+        }
+        const existing = await this.prisma.loan.findUnique({
+            where: { legacyPledgeNo: normalized },
+            select: {
+                id: true,
+                loanCode: true,
+                legacyPledgeNo: true,
+                principalAmount: true,
+                status: true,
+                createdAt: true,
+                customer: {
+                    select: {
+                        id: true,
+                        customerCode: true,
+                        fullName: true,
+                        mobile: true,
+                        city: true,
+                    },
+                },
+            },
+        });
+        if (!existing) {
+            return { exists: false, serial: normalized };
+        }
+        return {
+            exists: true,
+            serial: normalized,
+            loan: {
+                id: existing.id,
+                loanCode: existing.loanCode,
+                legacyPledgeNo: existing.legacyPledgeNo,
+                principalAmount: Number(existing.principalAmount),
+                status: existing.status,
+                createdAt: existing.createdAt,
+                customer: existing.customer,
+            },
+        };
+    }
+    async deleteLoanCascade(loanId, tx) {
+        await tx.biometricVerificationLog.deleteMany({ where: { loanId } });
+        await tx.jewelleryPhoto.deleteMany({ where: { jewelleryItem: { loanId } } });
+        await tx.jewelleryItem.deleteMany({ where: { loanId } });
+        await tx.appraisal.deleteMany({ where: { loanId } });
+        await tx.payment.deleteMany({ where: { loanId } });
+        await tx.ledgerEntry.deleteMany({ where: { loanId } });
+        await tx.packetMovement.deleteMany({ where: { packet: { loanId } } });
+        await tx.packet.deleteMany({ where: { loanId } });
+        await tx.documentVersion.deleteMany({ where: { document: { loanId } } });
+        await tx.document.deleteMany({ where: { loanId } });
+        await tx.notification.deleteMany({ where: { loanId } });
+        await tx.loan.delete({ where: { id: loanId } });
+    }
     verifySerialOverridePin(pin) {
         this.ids.verifySerialOverridePin(pin);
         return { verified: true };
@@ -747,6 +810,17 @@ let LoansService = class LoansService {
                 }
             }
             const loanCode = await this.ids.next('GL', tx);
+            if (dto.legacyPledgeNo?.trim() && dto.overwriteSerial) {
+                this.ids.verifySerialOverridePin(dto.serialOverridePin);
+                const normalized = this.ids.normalizeSerial(dto.legacyPledgeNo);
+                const existingLoan = await tx.loan.findUnique({
+                    where: { legacyPledgeNo: normalized },
+                    select: { id: true },
+                });
+                if (existingLoan) {
+                    await this.deleteLoanCascade(existingLoan.id, tx);
+                }
+            }
             const serialClaim = await this.ids.claimLoanSerial(dto.legacyPledgeNo, dto.serialOverridePin, tx);
             const sanctionedDate = dto.sanctionedDate
                 ? new Date(dto.sanctionedDate)
