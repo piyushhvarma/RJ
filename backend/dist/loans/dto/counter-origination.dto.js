@@ -207,6 +207,8 @@ __decorate([
     __metadata("design:type", Array)
 ], CounterOriginationDto.prototype, "jewelleryItems", void 0);
 export class Form9SodReturnDto {
+    verifiedJewelleryCount;
+    biometricOverrideReason;
     loanId;
     principalRefund;
     interestRefund;
@@ -215,6 +217,15 @@ export class Form9SodReturnDto {
     notes;
     returnDate;
 }
+__decorate([
+    IsBoolean(),
+    __metadata("design:type", Boolean)
+], Form9SodReturnDto.prototype, "verifiedJewelleryCount", void 0);
+__decorate([
+    IsOptional(),
+    IsString(),
+    __metadata("design:type", String)
+], Form9SodReturnDto.prototype, "biometricOverrideReason", void 0);
 __decorate([
     IsString(),
     __metadata("design:type", String)
@@ -246,7 +257,7 @@ __decorate([
 ], Form9SodReturnDto.prototype, "notes", void 0);
 __decorate([
     IsOptional(),
-    IsString(),
+    IsDateString(),
     __metadata("design:type", String)
 ], Form9SodReturnDto.prototype, "returnDate", void 0);
 //# sourceMappingURL=counter-origination.dto.js.map
