@@ -19,6 +19,7 @@
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
+    "pretest:e2e": "npm run build",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
@@ -59,7 +60,7 @@
     "@types/pdfkit": "^0.17.6",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.0.0",
-    "@vitest/coverage-v8": "^4.1.2",
+    "@vitest/coverage-v8": "^4.1.12",
     "oxlint": "^1.58.0",
     "pg": "^8.23.1",
     "prettier": "^3.4.2",
@@ -68,11 +69,22 @@
     "supertest": "^7.0.0",
     "tsx": "^4.23.13",
     "typescript": "^6.0.2",
+    "vite": "^8.2.4",
     "vite-tsconfig-paths": "^5.1.4",
-    "vitest": "^4.1.2"
+    "vitest": "^4.1.12"
   },
   "overrides": {
     "magic-string": "0.30.5",
-    "ora": "5.4.1"
+    "ora": "5.4.1",
+    "@prisma/config": {
+      "deepmerge-ts": "^8.0.0",
+      "effect": "^3.22.1"
+    },
+    "@nestjs/mau": {
+      "undici": "^6.29.1"
+    },
+    "external-editor": {
+      "tmp": "^0.2.6"
+    }
   }
 }
