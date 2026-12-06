@@ -1,4 +1,4 @@
-import { getSession, getActiveBook } from "../auth/session";
+import { getActiveBook } from "../auth/session";
 import { API_BASE_URL, apiFetch } from "./client";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -399,7 +399,6 @@ export async function downloadReport(
     `${API_BASE_URL}/reports/export/${reportKey}?${query}`,
     {
       headers: {
-        Authorization: "Bearer " + getSession()?.accessToken,
         "x-book": book,
       },
     },
