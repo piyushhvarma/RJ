@@ -1,6 +1,6 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
-import { json, urlencoded } from 'express';
+import { json, urlencoded, type Request, type Response, type NextFunction } from 'express';
 import { AppModule } from './app.module.js';
 
 async function bootstrap() {
@@ -14,7 +14,12 @@ async function bootstrap() {
       transform: true,        // e.g. turn route/body strings into numbers where a DTO says @IsNumber
     }),
   );
-  app.enableCors();
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+    next();
+  });
+  const origins = process.env.CORS_ORIGINS?.split(',').map(origin => origin.trim()).filter(Boolean);
+  if (origins?.length) app.enableCors({ origin: origins });
   const port = process.env.PORT ?? 5000;
   await app.listen(port);
   console.log(`Application is running on: http://localhost:${port}`);
