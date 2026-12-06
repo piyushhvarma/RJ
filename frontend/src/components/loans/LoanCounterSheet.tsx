@@ -1,5 +1,7 @@
 'use client';
 
+import { mediaUrl } from '@/lib/api/client';
+
 import { useState } from 'react';
 import Link from 'next/link';
 import { format } from 'date-fns';
@@ -266,7 +268,7 @@ export function LoanCounterSheet({ loan, quote, outstanding, totalPaid, onUpdate
                                     <td className="px-4 py-2.5 text-center">
                                         {item.photos?.[0]?.fileUrl ? (
                                             // eslint-disable-next-line @next/next/no-img-element
-                                            <img src={item.photos[0].fileUrl} alt="" className="mx-auto h-8 w-8 rounded-lg border border-slate-200 object-cover" />
+                                            <img src={mediaUrl(item.photos[0].fileUrl)} alt="" className="mx-auto h-8 w-8 rounded-lg border border-slate-200 object-cover" />
                                         ) : <span className="text-slate-300">—</span>}
                                     </td>
                                 </tr>
