@@ -85,3 +85,45 @@ export function getRenewalReleasePdfUrl(loanId: string, entryId?: string): strin
   const base = withBook(`${API_BASE_URL}/documents/renewal-release/${loanId}/pdf`);
   return entryId ? `${base}&entryId=${encodeURIComponent(entryId)}` : base;
 }
+
+export async function printPdfDocument(url: string): Promise<void> {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`Failed to load PDF (${res.status})`);
+    const blob = await res.blob();
+    const blobUrl = URL.createObjectURL(blob);
+
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    iframe.src = blobUrl;
+
+    const cleanup = () => {
+      setTimeout(() => {
+        iframe.remove();
+        URL.revokeObjectURL(blobUrl);
+      }, 60_000);
+    };
+
+    iframe.onload = () => {
+      setTimeout(() => {
+        try {
+          iframe.contentWindow?.focus();
+          iframe.contentWindow?.print();
+        } catch {
+          window.open(url, '_blank', 'noopener,noreferrer');
+        } finally {
+          cleanup();
+        }
+      }, 200);
+    };
+
+    document.body.appendChild(iframe);
+  } catch {
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+}
