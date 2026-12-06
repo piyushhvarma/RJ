@@ -118,7 +118,7 @@ __decorate([
 ], LoansController.prototype, "counterOriginate", null);
 __decorate([
     Post('form9-settle-release'),
-    Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.CASHIER),
+    Roles(UserRole.OWNER, UserRole.MANAGER),
     __param(0, Body()),
     __param(1, CurrentUser()),
     __metadata("design:type", Function),
