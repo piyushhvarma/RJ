@@ -62,7 +62,6 @@ export function TopUpRenewalModal({
 
     const [customerPhoto, setCustomerPhoto] = useState<string | null>(null);
     const [customerSignature, setCustomerSignature] = useState<string | null>(null);
-    const [biometricVerified, setBiometricVerified] = useState<boolean>(true);
     const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
 
     const [completedResult, setCompletedResult] = useState<TopUpResponse | null>(null);
@@ -149,7 +148,6 @@ export function TopUpRenewalModal({
                 notes,
                 customerPhotoUrl: customerPhoto || undefined,
                 customerSignatureUrl: customerSignature || undefined,
-                biometricVerified: isPaymentRenewal ? biometricVerified : undefined,
             }),
         onSuccess: (res) => {
             setCompletedResult(res);
@@ -642,25 +640,6 @@ export function TopUpRenewalModal({
                                             height={88}
                                         />
                                     </div>
-
-                                    {isPaymentRenewal && (
-                                        <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2.5">
-                                            <div>
-                                                <span className="block text-xs font-semibold text-slate-900">
-                                                    Biometric Verified
-                                                </span>
-                                                <span className="block text-[11px] text-slate-500">
-                                                    Prints BIOMETRIC VERIFIED on the Renewal Gold Release Bill
-                                                </span>
-                                            </div>
-                                            <input
-                                                type="checkbox"
-                                                checked={biometricVerified}
-                                                onChange={(e) => setBiometricVerified(e.target.checked)}
-                                                className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
-                                            />
-                                        </label>
-                                    )}
                                 </div>
 
                                 {(!customerPhoto || !customerSignature) && (
