@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getCustomers } from '@/lib/api/customers';
-import { getLoans, settleAndReleaseForm9 } from '@/lib/api/loans';
+import { getLoans, getClosureChecklist, settleAndReleaseForm9 } from '@/lib/api/loans';
 import type { Customer, Loan } from '@/lib/api/types';
 import {
     Search,
@@ -119,7 +119,16 @@ export default function Form9PledgeReturnPage() {
     }, [sanctionedDateStr, returnDate]);
 
     // Financial calculations
-    const principalAmount = selectedLoan?.principalAmount || 0;
+    const checklist = useQuery({
+        queryKey: ['closure-checklist', selectedLoanId],
+        queryFn: () => getClosureChecklist(selectedLoanId!),
+        enabled: Boolean(selectedLoanId),
+    });
+    const principalAmount = checklist.data?.outstandingPrincipal ?? 0;
+    const [verifiedLoan, setVerifiedLoan] = useState<string | null>(null);
+    const [override, setOverride] = useState({ loanId: '', reason: '' });
+    const reason = override.loanId === selectedLoanId ? override.reason.trim() : '';
+
 
     // Auto-calculate interest based on months/days
     const calculatedInterest = useMemo(() => {
@@ -151,6 +160,8 @@ export default function Form9PledgeReturnPage() {
         mutationFn: settleAndReleaseForm9,
         onSuccess: (data) => {
             setSettledResult(data);
+            setVerifiedLoan(null);
+            setOverride({ loanId: '', reason: '' });
             qc.invalidateQueries({ queryKey: ['form9-loans'] });
             qc.invalidateQueries({ queryKey: ['customers'] });
             qc.invalidateQueries({ queryKey: ['loans'] });
@@ -167,6 +178,8 @@ export default function Form9PledgeReturnPage() {
 
         settleMutation.mutate({
             loanId: selectedLoanId,
+            verifiedJewelleryCount: verifiedLoan === selectedLoanId,
+            biometricOverrideReason: reason || undefined,
             principalRefund: principalAmount,
             interestRefund: calculatedInterest,
             paymentMode: paymentMode,
@@ -569,13 +582,24 @@ export default function Form9PledgeReturnPage() {
                         </div>
                     </div>
 
+                    {selectedLoan && <div className="space-y-3 rounded-xl border bg-white p-4 text-sm">
+                        {selectedLoan.packet && !checklist.data?.packetRetrieved &&
+                            <Link href={`/packets/${selectedLoan.packet.id}`} className="block underline">Retrieve the packet before release</Link>}
+                        <label className="block"><input type="checkbox" checked={verifiedLoan === selectedLoanId}
+                            onChange={event => setVerifiedLoan(event.target.checked ? selectedLoanId : null)} /> I checked the jewellery count and weights against the appraisal.</label>
+                        {!checklist.data?.biometricVerified && <label className="block">How did you verify the borrower’s identity?
+                            <input className="mt-1 w-full rounded border p-2" value={override.loanId === selectedLoanId ? override.reason : ''}
+                                onChange={event => setOverride({loanId: selectedLoan.id, reason: event.target.value})} />
+                        </label>}
+                        {(checklist.error || settleMutation.error) && <p role="alert">{(checklist.error || settleMutation.error)?.message}</p>}
+                    </div>}
                     {/* ACTION BUTTON BAR */}
                     <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-xl border border-gray-300 shadow-sm">
                         <div className="flex items-center gap-2">
                             <button
                                 type="button"
                                 onClick={handleSaveAndRelease}
-                                disabled={settleMutation.isPending || !selectedLoanId}
+                                disabled={settleMutation.isPending || !checklist.data?.packetRetrieved || verifiedLoan !== selectedLoanId || (!checklist.data.biometricVerified && !reason)}
                                 className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs shadow-sm transition disabled:opacity-50"
                             >
                                 <Save className="w-4 h-4" />
@@ -584,7 +608,7 @@ export default function Form9PledgeReturnPage() {
 
                             <button
                                 type="button"
-                                onClick={() => setIsPrintModalOpen(true)}
+                                onClick={() => { setSettledResult(null); setIsPrintModalOpen(true); }}
                                 disabled={!selectedLoanId}
                                 className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-gray-800 font-bold text-xs shadow-xs transition"
                             >
@@ -749,11 +773,11 @@ export default function Form9PledgeReturnPage() {
                                 </div>
                                 <div>
                                     <span className="text-gray-500">Borrower:</span>{' '}
-                                    <strong>{selectedCustomer?.fullName}</strong>
+                                    <strong>{settledResult?.customerName || selectedCustomer?.fullName}</strong>
                                 </div>
                                 <div className="text-right">
                                     <span className="text-gray-500">Ref P No:</span>{' '}
-                                    <strong>{selectedLoan?.legacyPledgeNo || selectedLoan?.loanCode}</strong>
+                                    <strong>{settledResult?.legacyPledgeNo || settledResult?.loanCode || selectedLoan?.legacyPledgeNo || selectedLoan?.loanCode}</strong>
                                 </div>
                             </div>
 
@@ -768,15 +792,15 @@ export default function Form9PledgeReturnPage() {
                                 </div>
                                 <div className="flex justify-between font-bold">
                                     <span>Principal Loan Amount:</span>
-                                    <span>₹{fmtINR(principalAmount)}</span>
+                                    <span>₹{fmtINR(settledResult?.principalRefund ?? principalAmount)}</span>
                                 </div>
                                 <div className="flex justify-between font-bold text-emerald-800">
                                     <span>Interest Paid:</span>
-                                    <span>₹{fmtINR(calculatedInterest)}</span>
+                                    <span>₹{fmtINR(settledResult?.interestRefund ?? calculatedInterest)}</span>
                                 </div>
                                 <div className="flex justify-between font-extrabold text-sm border-t border-gray-300 pt-1 text-blue-900">
                                     <span>Total Settled:</span>
-                                    <span>₹{fmtINR(totalAmount)}</span>
+                                    <span>₹{fmtINR(settledResult?.totalAmount ?? totalAmount)}</span>
                                 </div>
                             </div>
 
