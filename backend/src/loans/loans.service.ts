@@ -1072,7 +1072,10 @@ export class LoansService {
       const packetCode = await this.ids.next('PKT', tx as any);
       let defaultBoxLabel = `Box-${loanCode.slice(-4)}`;
       if (effectiveCustomer.customerCode) {
-        const match = effectiveCustomer.customerCode.match(/\d+$/);
+        const boxSource = /\d+$/.test(serialClaim.serial)
+          ? serialClaim.serial
+          : effectiveCustomer.customerCode;
+        const match = boxSource.match(/\d+$/);
         if (match) {
           const num = parseInt(match[0], 10);
           if (!isNaN(num)) {
