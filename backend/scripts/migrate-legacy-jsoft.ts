@@ -276,7 +276,7 @@ async function main() {
         sanctionedDate: loanDate,
         maturityDate: maturityDate ?? undefined,
         createdById: migrationUser.id,
-        approvedById: status !== 'DRAFT' ? migrationUser.id : undefined,
+        approvedById: migrationUser.id,
         legacyPledgeNo: pno,
         // HOLD is used for any status value we didn't recognize — flag it
         // for manual review rather than silently guessing ACTIVE or CLOSED.
