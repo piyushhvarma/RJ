@@ -8,7 +8,7 @@ export declare class PaymentsService {
     private readonly ids;
     private readonly audit;
     constructor(prisma: PrismaService, ids: IdGeneratorService, audit: AuditService);
-    outstandingPrincipal(loanId: string): Promise<number>;
+    outstandingPrincipal(loanId: string, db?: Pick<PrismaService, 'ledgerEntry'>): Promise<number>;
     receive(dto: ReceivePaymentDto, actor: AuthenticatedUser): Promise<{
         id: string;
         createdAt: Date;
