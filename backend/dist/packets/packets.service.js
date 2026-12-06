@@ -53,15 +53,15 @@ let PacketsService = class PacketsService {
         });
     }
     async storeInLocation(packetId, dto, actor) {
-        const packet = await this.prisma.packet.findUnique({ where: { id: packetId } });
-        if (!packet)
-            throw new NotFoundException('Packet not found');
-        if (packet.status === 'RELEASED') {
-            throw new BadRequestException('Cannot store a released packet');
-        }
-        const branch = dto.branch ?? 'Main Branch';
-        const label = `${dto.safe}-L${dto.locker}-S${dto.shelf}-P${dto.position}`;
         return this.prisma.$transaction(async (tx) => {
+            const packet = await tx.packet.findUnique({ where: { id: packetId } });
+            if (!packet)
+                throw new NotFoundException('Packet not found');
+            if (packet.status === 'RELEASED') {
+                throw new BadRequestException('Cannot store a released packet');
+            }
+            const branch = dto.branch ?? 'Main Branch';
+            const label = `${dto.safe}-L${dto.locker}-S${dto.shelf}-P${dto.position}`;
             const location = await tx.storageLocation.upsert({
                 where: {
                     branch_safe_locker_shelf_position: {
@@ -106,13 +106,13 @@ let PacketsService = class PacketsService {
         });
     }
     async retrieve(packetId, dto, actor) {
-        const packet = await this.prisma.packet.findUnique({ where: { id: packetId } });
-        if (!packet)
-            throw new NotFoundException('Packet not found');
-        if (packet.status !== 'STORED') {
-            throw new BadRequestException(`Cannot retrieve a packet with status ${packet.status}`);
-        }
         return this.prisma.$transaction(async (tx) => {
+            const packet = await tx.packet.findUnique({ where: { id: packetId } });
+            if (!packet)
+                throw new NotFoundException('Packet not found');
+            if (packet.status !== 'STORED') {
+                throw new BadRequestException(`Cannot retrieve a packet with status ${packet.status}`);
+            }
             const updated = await tx.packet.update({
                 where: { id: packetId },
                 data: { status: 'IN_CLOSURE_PROCESS' },
@@ -133,29 +133,6 @@ let PacketsService = class PacketsService {
                 userId: actor.id,
                 roleAtTime: actor.role,
                 reason: dto.reason,
-                result: 'SUCCESS',
-            }, tx);
-            return updated;
-        });
-    }
-    async release(packetId, actor) {
-        const packet = await this.prisma.packet.findUnique({ where: { id: packetId } });
-        if (!packet)
-            throw new NotFoundException('Packet not found');
-        if (packet.status !== 'IN_CLOSURE_PROCESS' && packet.status !== 'RETRIEVED') {
-            throw new BadRequestException(`Packet must be retrieved before release (current status ${packet.status})`);
-        }
-        return this.prisma.$transaction(async (tx) => {
-            const updated = await tx.packet.update({
-                where: { id: packetId },
-                data: { status: 'RELEASED', releasedAt: new Date() },
-            });
-            await this.audit.log({
-                entityType: 'Packet',
-                entityId: packetId,
-                action: 'PACKET_RELEASED',
-                userId: actor.id,
-                roleAtTime: actor.role,
                 result: 'SUCCESS',
             }, tx);
             return updated;
