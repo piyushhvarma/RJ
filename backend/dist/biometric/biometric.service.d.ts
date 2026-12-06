@@ -23,6 +23,7 @@ export declare class BiometricService {
         enrolledById: string;
         enrolledAt: Date;
     }>;
+    private checkLoanCustomer;
     verify(customerId: string, actor: AuthenticatedUser, loanId?: string): Promise<{
         attemptsRemaining: number;
         fallbackAvailable: boolean;
@@ -37,7 +38,7 @@ export declare class BiometricService {
         fallbackUsed: boolean;
         fallbackReason: string | null;
     }>;
-    recordFallback(customerId: string, actor: AuthenticatedUser, reason: string, approvedById: string, loanId?: string): Promise<{
+    recordFallback(customerId: string, actor: AuthenticatedUser, reason: string, loanId?: string): Promise<{
         result: import("@prisma/client").$Enums.BiometricResult;
         id: string;
         deviceId: string;
