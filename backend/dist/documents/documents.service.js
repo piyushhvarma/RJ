@@ -222,7 +222,7 @@ let DocumentsService = class DocumentsService {
             previousPrincipal,
             afterPrincipal,
             previousSanctionedDate: auditNew.previousSanctionedDate ?? auditOld.sanctionedDate ?? loan.sanctionedDate,
-            biometricVerified: auditNew.biometricVerified ?? true,
+            biometricVerified: typeof auditNew.biometricVerificationId === 'string',
             transactionDate: latestAudit?.timestamp ?? targetEntry?.createdAt ?? lastDisbursement?.createdAt ?? lastPayment?.paymentDate ?? new Date(),
             customerPhotoUrl: auditNew.customerPhotoUrl ?? loan.customer?.photoUrl ?? null,
             customerSignatureUrl: auditNew.customerSignatureUrl ?? loan.customer?.signatureUrl ?? null,
