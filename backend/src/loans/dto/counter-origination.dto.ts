@@ -146,6 +146,13 @@ export class CounterOriginationDto {
 }
 
 export class Form9SodReturnDto {
+  @IsBoolean()
+  verifiedJewelleryCount: boolean;
+
+  @IsOptional()
+  @IsString()
+  biometricOverrideReason?: string;
+
   @IsString()
   loanId: string;
 
@@ -170,6 +177,6 @@ export class Form9SodReturnDto {
   notes?: string;
 
   @IsOptional()
-  @IsString()
+  @IsDateString()
   returnDate?: string;
 }
