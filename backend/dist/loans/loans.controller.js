@@ -40,6 +40,9 @@ let LoansController = class LoansController {
     getNextSerial() {
         return this.loansService.getNextSerial();
     }
+    lookupSerial(serial) {
+        return this.loansService.checkSerialAvailability(serial ?? '');
+    }
     verifySerialOverride(pin) {
         return this.loansService.verifySerialOverridePin(pin);
     }
@@ -99,6 +102,13 @@ __decorate([
     __metadata("design:paramtypes", []),
     __metadata("design:returntype", void 0)
 ], LoansController.prototype, "getNextSerial", null);
+__decorate([
+    Get('serial-lookup'),
+    __param(0, Query('serial')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", void 0)
+], LoansController.prototype, "lookupSerial", null);
 __decorate([
     Post('serial-override/verify'),
     Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.STAFF),
