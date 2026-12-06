@@ -1645,22 +1645,22 @@ export default function CounterOriginationPage() {
               </div>
 
               <div className="flex flex-col gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="w-full py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded transition flex items-center justify-center gap-1.5"
-                >
-                  <Printer className="w-4 h-4" /> Print Form No. 1 Pledge Receipt
-                </button>
                 <a
                   href={getPledgeAgreementPdfUrl(submissionResult.loanId)}
                   target="_blank"
                   rel="noreferrer"
-                  className="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs rounded transition text-center flex items-center justify-center gap-1"
+                  className="w-full py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded transition flex items-center justify-center gap-1.5"
                 >
-                  <ExternalLink className="w-3.5 h-3.5" /> View Form 1 Legal
-                  Agreement PDF
+                  <Printer className="w-4 h-4" /> Print Pavti (Office Copy)
                 </a>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs rounded transition text-center flex items-center justify-center gap-1.5"
+                >
+                  <Printer className="w-3.5 h-3.5" /> Print Pledge Receipt
+                  (Customer Copy)
+                </button>
                 <button
                   type="button"
                   onClick={() => setIsBiometricOpen(true)}
