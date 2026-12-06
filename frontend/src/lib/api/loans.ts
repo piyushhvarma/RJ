@@ -208,6 +208,7 @@ export interface CounterOriginationDto {
   customerCity?: string;
   legacyPledgeNo?: string;
   serialOverridePin?: string;
+  overwriteSerial?: boolean;
   customerPhotoUrl?: string;
   customerSignatureUrl?: string;
   principalAmount: number;
@@ -251,6 +252,32 @@ export async function counterOriginateLoan(
 
 export function getNextLoanSerial(): Promise<{ serial: string }> {
   return apiFetch<{ serial: string }>("/loans/next-serial");
+}
+
+export interface SerialLookupResult {
+  exists: boolean;
+  serial: string;
+  loan?: {
+    id: string;
+    loanCode: string;
+    legacyPledgeNo: string | null;
+    principalAmount: number;
+    status: string;
+    createdAt: string;
+    customer: {
+      id: string;
+      customerCode: string;
+      fullName: string;
+      mobile: string | null;
+      city: string | null;
+    };
+  };
+}
+
+export function lookupLoanBySerial(serial: string): Promise<SerialLookupResult> {
+  return apiFetch<SerialLookupResult>(
+    `/loans/serial-lookup?serial=${encodeURIComponent(serial)}`,
+  );
 }
 
 export function verifyLoanSerialPin(pin: string): Promise<{ verified: boolean }> {
