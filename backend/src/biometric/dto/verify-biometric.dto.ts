@@ -10,8 +10,9 @@ export class FallbackBiometricDto {
   @IsString()
   reason: string;
 
+  @IsOptional()
   @IsString()
-  approvedById: string; // owner confirming the fallback
+  approvedById?: string; // owner confirming the fallback
 
   @IsOptional()
   @IsString()
