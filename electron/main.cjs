@@ -1,4 +1,5 @@
 const { app, BrowserWindow, session, dialog } = require('electron');
+const { autoUpdater } = require('electron-updater');
 const { spawn, execSync } = require('node:child_process');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -224,6 +225,7 @@ async function createWindow() {
     await waitForHttp(`http://127.0.0.1:${FRONTEND_PORT}`);
     if (mainWindow && !mainWindow.isDestroyed()) {
       await mainWindow.loadURL(`http://localhost:${FRONTEND_PORT}`);
+      setupAutoUpdater();
     }
   } catch (err) {
     dialog.showErrorBox(
@@ -232,6 +234,37 @@ async function createWindow() {
     );
     app.quit();
   }
+}
+
+function setupAutoUpdater() {
+  if (!app.isPackaged) return;
+
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+
+  autoUpdater.on('error', () => {
+    // Offline or GitHub unreachable — fail silently so counter work is uninterrupted
+  });
+
+  autoUpdater.on('update-downloaded', (info) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    dialog
+      .showMessageBox(mainWindow, {
+        type: 'info',
+        title: 'Update Ready',
+        message: `Radhika Jewellers ERP v${info.version} has been downloaded.`,
+        detail: 'Restart now to install the update, or choose Later to install automatically when you close the app.',
+        buttons: ['Restart Now', 'Later'],
+        defaultId: 0,
+      })
+      .then(({ response }) => {
+        if (response === 0) {
+          autoUpdater.quitAndInstall();
+        }
+      });
+  });
+
+  autoUpdater.checkForUpdatesAndNotify().catch(() => {});
 }
 
 const gotLock = app.requestSingleInstanceLock();
