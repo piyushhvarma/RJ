@@ -13,13 +13,16 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 import { Controller, Post, Get, UploadedFile, UseInterceptors, Body, Param, Res, UseGuards, BadRequestException, NotFoundException, } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import path from 'path';
-import fs from 'fs';
+import { realpath, stat } from 'node:fs/promises';
+import { PrismaService } from '../../prisma/prisma.service.js';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard.js';
 import { StorageService } from './storage.service.js';
 let StorageController = class StorageController {
     storageService;
-    constructor(storageService) {
+    prisma;
+    constructor(storageService, prisma) {
         this.storageService = storageService;
+        this.prisma = prisma;
     }
     async uploadFile(file, category = 'jewellery') {
         if (!file)
@@ -31,23 +34,27 @@ let StorageController = class StorageController {
             size: file.size,
         };
     }
-    serveLocalUpload(category, year, month, file, res) {
-        const safeCategory = path.basename(category);
-        const safeYear = path.basename(year);
-        const safeMonth = path.basename(month);
-        const safeFile = path.basename(file);
-        const fullPath = path.resolve(process.cwd(), 'uploads', safeCategory, safeYear, safeMonth, safeFile);
-        if (!fs.existsSync(fullPath)) {
-            throw new NotFoundException('File not found');
+    async serveLocalUpload(category, year, month, file, res) {
+        if (!['customers', 'jewellery', 'documents', 'signatures', 'kyc'].includes(category) ||
+            !/^\d{4}$/.test(year) || !/^(0[1-9]|1[0-2])$/.test(month) ||
+            !/^[\w-][\w .-]*\.(?:webp|jpe?g|png|pdf|bin)$/i.test(file)) {
+            throw new NotFoundException();
         }
-        res.sendFile(fullPath, {
-            maxAge: 31536000000,
-            immutable: true,
-        });
+        const storage = this.prisma.getStorageInfo();
+        const directory = storage.activeBook === 'book1' ? process.cwd() : path.dirname(storage.book2.path);
+        const root = path.resolve(directory, 'uploads');
+        const fullPath = await realpath(path.join(root, category, year, month, file)).catch(() => null);
+        if (storage.activeBook === 'book2' && !storage.book2.isRemovable)
+            throw new NotFoundException();
+        if (!fullPath || !fullPath.startsWith(root + path.sep) || !(await stat(fullPath)).isFile()) {
+            throw new NotFoundException();
+        }
+        res.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
+            'Content-Security-Policy': "sandbox; default-src 'none'" });
+        res.sendFile(fullPath, { cacheControl: false });
     }
 };
 __decorate([
-    UseGuards(JwtAuthGuard),
     Post(),
     UseInterceptors(FileInterceptor('file', {
         limits: { fileSize: 15 * 1024 * 1024 },
@@ -67,11 +74,12 @@ __decorate([
     __param(4, Res()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String, String, String, String, Object]),
-    __metadata("design:returntype", void 0)
+    __metadata("design:returntype", Promise)
 ], StorageController.prototype, "serveLocalUpload", null);
 StorageController = __decorate([
+    UseGuards(JwtAuthGuard),
     Controller('uploads'),
-    __metadata("design:paramtypes", [StorageService])
+    __metadata("design:paramtypes", [StorageService, PrismaService])
 ], StorageController);
 export { StorageController };
 //# sourceMappingURL=storage.controller.js.map
