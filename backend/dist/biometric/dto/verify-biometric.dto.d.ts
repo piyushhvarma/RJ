@@ -3,6 +3,6 @@ export declare class VerifyBiometricDto {
 }
 export declare class FallbackBiometricDto {
     reason: string;
-    approvedById: string;
+    approvedById?: string;
     loanId?: string;
 }
