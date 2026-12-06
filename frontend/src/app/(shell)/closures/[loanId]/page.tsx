@@ -1,5 +1,7 @@
 'use client';
 
+import { mediaUrl } from '@/lib/api/client';
+
 import * as React from 'react';
 import { use, useState } from 'react';
 import Link from 'next/link';
@@ -525,7 +527,7 @@ export default function LoanClosurePage({ params }: { params: Promise<{ loanId: 
                                 <p className="mb-1 text-[11px] font-semibold text-slate-500">Signature on file (match below)</p>
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img
-                                    src={loan.customer.signatureUrl}
+                                    src={mediaUrl(loan.customer.signatureUrl)}
                                     alt="Signature on file"
                                     className="h-12 w-full rounded bg-white object-contain border border-slate-100"
                                 />
