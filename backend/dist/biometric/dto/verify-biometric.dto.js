@@ -26,6 +26,7 @@ __decorate([
     __metadata("design:type", String)
 ], FallbackBiometricDto.prototype, "reason", void 0);
 __decorate([
+    IsOptional(),
     IsString(),
     __metadata("design:type", String)
 ], FallbackBiometricDto.prototype, "approvedById", void 0);
