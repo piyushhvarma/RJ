@@ -1,5 +1,7 @@
 'use client';
 
+import { mediaUrl } from '@/lib/api/client';
+
 import { use, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getCustomer, updateCustomerPhoto, getCustomerAccessHistory } from '@/lib/api/customers';
@@ -125,7 +127,7 @@ export default function CustomerProfilePage({ params }: { params: Promise<{ id: 
                                 {customer.photoUrl ? (
                                     // eslint-disable-next-line @next/next/no-img-element
                                     <img
-                                        src={customer.photoUrl}
+                                        src={mediaUrl(customer.photoUrl)}
                                         alt={customer.fullName}
                                         className="w-full h-full object-cover"
                                     />
