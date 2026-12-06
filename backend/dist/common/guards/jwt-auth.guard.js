@@ -8,6 +8,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 import { Injectable, UnauthorizedException, ServiceUnavailableException, } from '@nestjs/common';
+import { getActiveBook } from '../../prisma/book-context.js';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../prisma/prisma.service.js';
 let JwtAuthGuard = class JwtAuthGuard {
@@ -20,29 +21,22 @@ let JwtAuthGuard = class JwtAuthGuard {
     async canActivate(context) {
         const request = context.switchToHttp().getRequest();
         const authHeader = request.headers['authorization'];
-        let token;
-        if (authHeader && authHeader.startsWith('Bearer ')) {
-            token = authHeader.slice('Bearer '.length);
-        }
-        else if (request.query && typeof request.query.token === 'string' && request.query.token.length > 0) {
-            token = request.query.token;
-        }
-        else if (request.cookies && typeof request.cookies.gl_token === 'string' && request.cookies.gl_token.length > 0) {
-            token = request.cookies.gl_token;
-        }
-        if (!token) {
-            throw new UnauthorizedException('Authentication required: Missing session token in header, query param, or cookie');
-        }
+        const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : undefined;
+        if (!token)
+            throw new UnauthorizedException('Authentication required');
         try {
-            const payload = await this.jwtService.verifyAsync(token);
+            const payload = await this.jwtService.verifyAsync(token, { algorithms: ['HS256'] });
+            if (payload.book !== getActiveBook() || typeof payload.sub !== 'string') {
+                throw new UnauthorizedException();
+            }
             const owner = await this.prisma.user.findUnique({
-                where: { employeeCode: payload.employeeCode },
-                select: { id: true, active: true, role: true },
+                where: { id: payload.sub },
+                select: { id: true, employeeCode: true, active: true, role: true },
             });
             if (!owner?.active || owner.role !== 'OWNER' || payload.role !== 'OWNER') {
                 throw new UnauthorizedException('Owner access required');
             }
-            request.user = { id: owner.id, employeeCode: payload.employeeCode, role: owner.role };
+            request.user = { id: owner.id, employeeCode: owner.employeeCode, role: owner.role };
             return true;
         }
         catch (error) {
