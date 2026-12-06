@@ -65,7 +65,7 @@ export class LoansController {
   }
 
   @Post('form9-settle-release')
-  @Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.CASHIER)
+  @Roles(UserRole.OWNER, UserRole.MANAGER)
   settleAndReleaseForm9(
     @Body() dto: Form9SodReturnDto,
     @CurrentUser() user: AuthenticatedUser,
