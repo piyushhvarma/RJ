@@ -66,7 +66,14 @@ let BiometricService = class BiometricService {
         });
         return enrollment;
     }
+    async checkLoanCustomer(customerId, loanId) {
+        if (loanId && !(await this.prisma.loan.findFirst({
+            where: { id: loanId, customerId }, select: { id: true },
+        })))
+            throw new BadRequestException('Loan does not belong to this customer');
+    }
     async verify(customerId, actor, loanId) {
+        await this.checkLoanCustomer(customerId, loanId);
         const enrollment = await this.prisma.biometricEnrollment.findUnique({ where: { customerId } });
         if (!enrollment) {
             throw new NotFoundException('Customer has no biometric enrollment on file');
@@ -103,30 +110,35 @@ let BiometricService = class BiometricService {
             fallbackAvailable: attemptNumber >= MAX_ATTEMPTS,
         };
     }
-    async recordFallback(customerId, actor, reason, approvedById, loanId) {
-        const log = await this.prisma.biometricVerificationLog.create({
-            data: {
-                customerId,
-                loanId,
-                deviceId: 'MANUAL_FALLBACK',
-                result: 'NO_MATCH',
-                attemptNumber: MAX_ATTEMPTS + 1,
-                fallbackUsed: true,
-                fallbackReason: reason,
-                verifiedById: actor.id,
-            },
+    async recordFallback(customerId, actor, reason, loanId) {
+        if (!reason.trim())
+            throw new BadRequestException('An override reason is required');
+        await this.checkLoanCustomer(customerId, loanId);
+        return this.prisma.$transaction(async (tx) => {
+            const log = await tx.biometricVerificationLog.create({
+                data: {
+                    customerId,
+                    loanId,
+                    deviceId: 'MANUAL_FALLBACK',
+                    result: 'NO_MATCH',
+                    attemptNumber: MAX_ATTEMPTS + 1,
+                    fallbackUsed: true,
+                    fallbackReason: reason,
+                    verifiedById: actor.id,
+                },
+            });
+            await this.audit.log({
+                entityType: 'Loan',
+                entityId: loanId ?? customerId,
+                action: 'BIOMETRIC_FALLBACK_AUTHORIZED',
+                userId: actor.id,
+                roleAtTime: actor.role,
+                reason,
+                approvedById: actor.id,
+                result: 'SUCCESS',
+            }, tx);
+            return log;
         });
-        await this.audit.log({
-            entityType: 'Loan',
-            entityId: loanId ?? customerId,
-            action: 'BIOMETRIC_FALLBACK_AUTHORIZED',
-            userId: actor.id,
-            roleAtTime: actor.role,
-            reason,
-            approvedById,
-            result: 'SUCCESS',
-        });
-        return log;
     }
 };
 BiometricService = __decorate([
