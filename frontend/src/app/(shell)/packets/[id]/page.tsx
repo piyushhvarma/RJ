@@ -2,7 +2,7 @@
 
 import { use } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getPacket, storePacket, retrievePacket, releasePacket } from '@/lib/api/packets';
+import { getPacket, storePacket, retrievePacket } from '@/lib/api/packets';
 import { PacketStatusBadge } from '@/components/shared/StatusBadge';
 import { RoleGate } from '@/components/shared/RoleGate';
 import { ArrowLeft, MapPin, AlertTriangle } from 'lucide-react';
@@ -34,12 +34,6 @@ export default function PacketDetailPage({ params }: { params: Promise<{ id: str
 
     const retrieveMut = useMutation({
         mutationFn: () => retrievePacket(id, retrieveReason),
-        onSuccess: () => qc.invalidateQueries({ queryKey: ['packet', id] }),
-        onError: (e: Error) => setError(e.message),
-    });
-
-    const releaseMut = useMutation({
-        mutationFn: () => releasePacket(id),
         onSuccess: () => qc.invalidateQueries({ queryKey: ['packet', id] }),
         onError: (e: Error) => setError(e.message),
     });
@@ -109,13 +103,10 @@ export default function PacketDetailPage({ params }: { params: Promise<{ id: str
                             </button>
                         )}
                         {(packet.status === 'IN_CLOSURE_PROCESS' || packet.status === 'RETRIEVED') && (
-                            <button
-                                onClick={() => { setError(null); releaseMut.mutate(); }}
-                                disabled={releaseMut.isPending}
-                                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
-                            >
-                                {releaseMut.isPending ? 'Releasing…' : 'Release Gold'}
-                            </button>
+                            <Link href={`/closures/${packet.loanId}`}
+                                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">
+                                Complete loan closure
+                            </Link>
                         )}
                     </RoleGate>
                 </div>
