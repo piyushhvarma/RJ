@@ -4,7 +4,6 @@ export declare class IdGeneratorService {
     private readonly prisma;
     constructor(prisma: PrismaService);
     next(prefix: IdPrefix, tx?: Pick<PrismaService, 'idSequence'>): Promise<string>;
-    private serialOverridePin;
     private normalizeSerial;
     verifySerialOverridePin(pin?: string): void;
     private currentLoanSerialValue;
