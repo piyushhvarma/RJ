@@ -32,9 +32,6 @@ let PacketsController = class PacketsController {
     retrieve(id, dto, user) {
         return this.packetsService.retrieve(id, dto, user);
     }
-    release(id, user) {
-        return this.packetsService.release(id, user);
-    }
     findAll(q, status, page, limit) {
         return this.packetsService.findAll({ q, status, page, limit });
     }
@@ -71,15 +68,6 @@ __decorate([
     __metadata("design:paramtypes", [String, RetrievePacketDto, Object]),
     __metadata("design:returntype", void 0)
 ], PacketsController.prototype, "retrieve", null);
-__decorate([
-    Post(':id/release'),
-    Roles(UserRole.OWNER, UserRole.MANAGER),
-    __param(0, Param('id')),
-    __param(1, CurrentUser()),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, Object]),
-    __metadata("design:returntype", void 0)
-], PacketsController.prototype, "release", null);
 __decorate([
     Get(),
     __param(0, Query('q')),
