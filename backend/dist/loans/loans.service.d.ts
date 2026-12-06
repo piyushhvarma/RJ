@@ -388,6 +388,7 @@ export declare class LoansService {
         packetCode: string;
         message: string;
     }>;
+    private closeInTransaction;
     getNextSerial(): Promise<{
         serial: string;
     }>;
