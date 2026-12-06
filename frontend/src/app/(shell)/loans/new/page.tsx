@@ -47,7 +47,10 @@ import {
   type CounterJewelleryItemDto,
   type CounterOriginationResponse,
 } from "@/lib/api/loans";
-import { getPledgeAgreementPdfUrl } from "@/lib/api/documents";
+import {
+  getPledgeAgreementPdfUrl,
+  printPdfDocument,
+} from "@/lib/api/documents";
 import type { Customer } from "@/lib/api/types";
 
 // Standard Karat / Purity options
@@ -533,6 +536,7 @@ export default function CounterOriginationPage() {
     useState<CounterOriginationResponse | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
+  const [isPrintingPavti, setIsPrintingPavti] = useState(false);
 
   // Fetch Directory
   const { data: customerData, isLoading: isLoadingCustomers } = useQuery({
@@ -1645,14 +1649,26 @@ export default function CounterOriginationPage() {
               </div>
 
               <div className="flex flex-col gap-2 pt-2">
-                <a
-                  href={getPledgeAgreementPdfUrl(submissionResult.loanId)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="w-full py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded transition flex items-center justify-center gap-1.5"
+                <button
+                  type="button"
+                  disabled={isPrintingPavti}
+                  onClick={async () => {
+                    setIsPrintingPavti(true);
+                    try {
+                      await printPdfDocument(
+                        getPledgeAgreementPdfUrl(submissionResult.loanId),
+                      );
+                    } finally {
+                      setIsPrintingPavti(false);
+                    }
+                  }}
+                  className="w-full py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white font-bold text-xs rounded transition flex items-center justify-center gap-1.5"
                 >
-                  <Printer className="w-4 h-4" /> Print Pavti (Office Copy)
-                </a>
+                  <Printer className="w-4 h-4" />
+                  {isPrintingPavti
+                    ? "Preparing Pavti..."
+                    : "Print Pavti (Office Copy)"}
+                </button>
                 <button
                   type="button"
                   onClick={() => window.print()}
