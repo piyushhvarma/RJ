@@ -24,9 +24,6 @@ let IdGeneratorService = class IdGeneratorService {
         const padded = String(sequence.lastValue).padStart(6, '0');
         return `${prefix}-${year}-${padded}`;
     }
-    serialOverridePin() {
-        return process.env.SERIAL_OVERRIDE_PIN?.trim() || '1968';
-    }
     normalizeSerial(value) {
         const trimmed = value.trim();
         if (!/^\d+$/.test(trimmed)) {
@@ -39,7 +36,7 @@ let IdGeneratorService = class IdGeneratorService {
         return String(numeric).padStart(3, '0');
     }
     verifySerialOverridePin(pin) {
-        if (!pin || pin !== this.serialOverridePin()) {
+        if (!pin || pin === '1968' || pin !== process.env.SERIAL_OVERRIDE_PIN?.trim()) {
             throw new UnauthorizedException('Incorrect serial edit PIN');
         }
     }
