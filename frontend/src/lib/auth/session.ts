@@ -1,8 +1,3 @@
-/**
- * Session storage — stores JWT + user info in localStorage.
- * Also sets/reads a cookie so Next.js middleware can gate routes server-side.
- */
-
 export type UserRole = 'OWNER' | 'MANAGER' | 'APPRAISER' | 'CASHIER' | 'STAFF';
 
 export interface SessionUser {
@@ -13,18 +8,14 @@ export interface SessionUser {
 }
 
 export interface Session {
-    accessToken: string;
     user: SessionUser;
 }
 
 const SESSION_KEY = 'gl_session';
-const COOKIE_NAME = 'gl_token';
 
 export function setSession(session: Session): void {
     if (typeof window === 'undefined') return;
     localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-    // Also set a cookie for middleware route protection
-    document.cookie = `${COOKIE_NAME}=${session.accessToken}; path=/; SameSite=Lax`;
 }
 
 export function getSession(): Session | null {
@@ -32,16 +23,22 @@ export function getSession(): Session | null {
     try {
         const raw = localStorage.getItem(SESSION_KEY);
         if (!raw) return null;
-        return JSON.parse(raw) as Session;
+        const session = JSON.parse(raw);
+        if (!session.user || 'accessToken' in session) {
+            localStorage.removeItem(SESSION_KEY);
+            return null;
+        }
+        return { user: session.user };
     } catch {
         return null;
     }
 }
 
-export function clearSession(): void {
+export async function clearSession(): Promise<void> {
     if (typeof window === 'undefined') return;
+    const res = await fetch('/api/erp/auth/logout', { method: 'POST' });
+    if (!res.ok) throw new Error('Sign-out failed. Please try again.');
     localStorage.removeItem(SESSION_KEY);
-    document.cookie = `${COOKIE_NAME}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
 }
 
 export function getRole(): UserRole | null {
