@@ -67,7 +67,14 @@ export class BiometricService {
    * fallback after that — this method just records one attempt honestly
    * and never silently converts a NO_MATCH into a pass (§13.4, BR-013).
    */
+  private async checkLoanCustomer(customerId: string, loanId?: string) {
+    if (loanId && !(await this.prisma.loan.findFirst({
+      where: { id: loanId, customerId }, select: { id: true },
+    }))) throw new BadRequestException('Loan does not belong to this customer');
+  }
+
   async verify(customerId: string, actor: AuthenticatedUser, loanId?: string) {
+    await this.checkLoanCustomer(customerId, loanId);
     const enrollment = await this.prisma.biometricEnrollment.findUnique({ where: { customerId } });
     if (!enrollment) {
       throw new NotFoundException('Customer has no biometric enrollment on file');
@@ -116,35 +123,37 @@ export class BiometricService {
     customerId: string,
     actor: AuthenticatedUser,
     reason: string,
-    approvedById: string,
     loanId?: string,
   ) {
-    const log = await this.prisma.biometricVerificationLog.create({
-      data: {
-        customerId,
-        loanId,
-        deviceId: 'MANUAL_FALLBACK',
-        result: 'NO_MATCH',
-        attemptNumber: MAX_ATTEMPTS + 1,
-        fallbackUsed: true,
-        fallbackReason: reason,
-        verifiedById: actor.id,
-      },
-    });
+    if (!reason.trim()) throw new BadRequestException('An override reason is required');
+    await this.checkLoanCustomer(customerId, loanId);
+    return this.prisma.$transaction(async tx => {
+      const log = await tx.biometricVerificationLog.create({
+        data: {
+          customerId,
+          loanId,
+          deviceId: 'MANUAL_FALLBACK',
+          result: 'NO_MATCH',
+          attemptNumber: MAX_ATTEMPTS + 1,
+          fallbackUsed: true,
+          fallbackReason: reason,
+          verifiedById: actor.id,
+        },
+      });
 
-    // Manual biometric override requires authorization and reason — no
-    // anonymous override (§91, BR-014).
-    await this.audit.log({
-      entityType: 'Loan',
-      entityId: loanId ?? customerId,
-      action: 'BIOMETRIC_FALLBACK_AUTHORIZED',
-      userId: actor.id,
-      roleAtTime: actor.role,
-      reason,
-      approvedById,
-      result: 'SUCCESS',
+      // Manual biometric override requires authorization and reason — no
+      // anonymous override (§91, BR-014).
+      await this.audit.log({
+        entityType: 'Loan',
+        entityId: loanId ?? customerId,
+        action: 'BIOMETRIC_FALLBACK_AUTHORIZED',
+        userId: actor.id,
+        roleAtTime: actor.role,
+        reason,
+        approvedById: actor.id,
+        result: 'SUCCESS',
+      }, tx);
+      return log;
     });
-
-    return log;
   }
 }
