@@ -9,6 +9,7 @@
     "dev:backend": "npm run start:dev --prefix backend",
     "electron:start": "electron .",
     "electron:build": "npm run build && electron-builder --win",
+    "electron:release": "npm run build && electron-builder --win --publish always",
     "build": "npm run build:backend && npm run build:frontend",
     "build:frontend": "npm run build --prefix frontend",
     "build:backend": "npm run build --prefix backend",
@@ -71,11 +72,21 @@
         "portable"
       ]
     },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "piyushhvarma",
+        "repo": "RJ"
+      }
+    ],
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
     }
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }
