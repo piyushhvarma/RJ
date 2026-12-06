@@ -976,28 +976,81 @@ export class LoansService {
         fullName: string;
       };
       if (!dto.customerId) {
-        const name = dto.customerFullName?.trim();
+        const name = dto.customerFullName?.trim().replace(/\s+/g, ' ');
         if (!name) {
           throw new BadRequestException('Customer name or ID is required');
         }
-        const customerCode = await this.ids.next('CUS', tx as any);
-        const newCustomer = await tx.customer.create({
-          data: {
-            customerCode,
-            fullName: name,
-            mobile: dto.customerMobile?.trim() || null,
-            guardianName: dto.customerGuardianName?.trim() || null,
-            city: dto.customerCity?.trim() || null,
-            photoUrl: dto.customerPhotoUrl
-              ? await this.storage.normalizeAndStore(
+        const mobile = dto.customerMobile?.trim() || null;
+        const normalizedTargetName = name.toLowerCase();
+        const candidates = await tx.customer.findMany({
+          where: mobile
+            ? { OR: [{ mobile }, { fullName: name }] }
+            : { fullName: name },
+          orderBy: { createdAt: 'asc' },
+        });
+        const matchedCustomer =
+          candidates.find((c) => {
+            const sameName =
+              c.fullName.trim().replace(/\s+/g, ' ').toLowerCase() ===
+              normalizedTargetName;
+            if (!sameName) return false;
+            if (!mobile || !c.mobile) return true;
+            return c.mobile.trim() === mobile;
+          }) ?? null;
+
+        if (matchedCustomer) {
+          const custUpdate: any = {};
+          if (mobile && !matchedCustomer.mobile) custUpdate.mobile = mobile;
+          if (dto.customerCity?.trim() && !matchedCustomer.city) {
+            custUpdate.city = dto.customerCity.trim();
+          }
+          if (dto.customerPhotoUrl && dto.customerPhotoUrl.length > 50) {
+            custUpdate.photoUrl =
+              (await this.storage.normalizeAndStore(
                 dto.customerPhotoUrl,
                 'customers',
-              )
-              : null,
-            createdById: actor.id,
-          },
-        });
-        effectiveCustomer = newCustomer;
+              )) ?? dto.customerPhotoUrl;
+          }
+          if (dto.customerSignatureUrl && dto.customerSignatureUrl.length > 50) {
+            custUpdate.signatureUrl =
+              (await this.storage.normalizeAndStore(
+                dto.customerSignatureUrl,
+                'signatures',
+              )) ?? dto.customerSignatureUrl;
+          }
+          if (Object.keys(custUpdate).length > 0) {
+            await tx.customer.update({
+              where: { id: matchedCustomer.id },
+              data: custUpdate,
+            });
+          }
+          effectiveCustomer = matchedCustomer;
+        } else {
+          const customerCode = await this.ids.next('CUS', tx as any);
+          const newCustomer = await tx.customer.create({
+            data: {
+              customerCode,
+              fullName: name,
+              mobile,
+              guardianName: dto.customerGuardianName?.trim() || null,
+              city: dto.customerCity?.trim() || null,
+              photoUrl: dto.customerPhotoUrl
+                ? await this.storage.normalizeAndStore(
+                    dto.customerPhotoUrl,
+                    'customers',
+                  )
+                : null,
+              signatureUrl: dto.customerSignatureUrl
+                ? await this.storage.normalizeAndStore(
+                    dto.customerSignatureUrl,
+                    'signatures',
+                  )
+                : null,
+              createdById: actor.id,
+            },
+          });
+          effectiveCustomer = newCustomer;
+        }
       } else {
         const customer = await tx.customer.findUnique({
           where: { id: dto.customerId },
