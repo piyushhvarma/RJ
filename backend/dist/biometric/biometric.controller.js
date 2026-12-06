@@ -33,7 +33,7 @@ let BiometricController = class BiometricController {
         return this.biometricService.verify(customerId, user, dto.loanId);
     }
     fallback(customerId, dto, user) {
-        return this.biometricService.recordFallback(customerId, user, dto.reason, dto.approvedById, dto.loanId);
+        return this.biometricService.recordFallback(customerId, user, dto.reason, dto.loanId);
     }
 };
 __decorate([
