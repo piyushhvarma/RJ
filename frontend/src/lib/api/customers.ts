@@ -2,8 +2,7 @@ import { apiFetch } from './client';
 import type { Customer, PaginatedResponse, AuditLogEntry } from './types';
 
 export interface LoginResponse {
-    accessToken: string;
-    user: { id: string; employeeCode: string; name: string; role: string };
+    user: import('../auth/session').SessionUser;
 }
 
 export interface CustomerSearchParams {
