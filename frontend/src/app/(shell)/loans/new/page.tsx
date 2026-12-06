@@ -43,9 +43,11 @@ import { getCustomers } from "@/lib/api/customers";
 import {
   counterOriginateLoan,
   getNextLoanSerial,
+  lookupLoanBySerial,
   verifyLoanSerialPin,
   type CounterJewelleryItemDto,
   type CounterOriginationResponse,
+  type SerialLookupResult,
 } from "@/lib/api/loans";
 import {
   getPledgeAgreementPdfUrl,
@@ -515,6 +517,10 @@ export default function CounterOriginationPage() {
   const [serialPin, setSerialPin] = useState("");
   const [serialOverridePin, setSerialOverridePin] = useState("");
   const [isCheckingSerialPin, setIsCheckingSerialPin] = useState(false);
+  const [serialConflict, setSerialConflict] =
+    useState<SerialLookupResult | null>(null);
+  const [overwriteSerialApproved, setOverwriteSerialApproved] = useState(false);
+  const [isOverwriteConfirmOpen, setIsOverwriteConfirmOpen] = useState(false);
   const [startDate, setStartDate] = useState<string>(
     () => new Date().toISOString().split("T")[0],
   );
@@ -573,6 +579,36 @@ export default function CounterOriginationPage() {
       setPacketBoxNo(deriveBoxNumber(displayedSerial));
     }
   }, [displayedSerial, isBoxUnlocked]);
+
+  useEffect(() => {
+    setOverwriteSerialApproved(false);
+    setIsOverwriteConfirmOpen(false);
+    if (!isSerialUnlocked) {
+      setSerialConflict(null);
+      return;
+    }
+    const candidate = legacyPledgeNo.trim();
+    if (!candidate) {
+      setSerialConflict(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      lookupLoanBySerial(candidate)
+        .then((res) => {
+          if (!cancelled) {
+            setSerialConflict(res.exists ? res : null);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setSerialConflict(null);
+        });
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isSerialUnlocked, legacyPledgeNo]);
   const [isSuggestionsDismissed, setIsSuggestionsDismissed] = useState(false);
   const showCustomerSuggestions =
     !selectedCustomer &&
@@ -800,12 +836,20 @@ export default function CounterOriginationPage() {
     setIsSerialPinOpen(false);
     setSerialPin("");
     setSerialOverridePin("");
+    setSerialConflict(null);
+    setOverwriteSerialApproved(false);
+    setIsOverwriteConfirmOpen(false);
     setSubmissionResult(null);
     showToast("Form reset", "info", "Cleared");
   };
 
   // Submit
   const handleSubmitLoan = async () => {
+    if (isSerialUnlocked && serialConflict?.exists && !overwriteSerialApproved) {
+      setIsOverwriteConfirmOpen(true);
+      return;
+    }
+
     if (!selectedCustomer && !borrowerName.trim()) {
       showToast(
         "Enter borrower name or pick an existing customer from the list.",
@@ -904,6 +948,12 @@ export default function CounterOriginationPage() {
         serialOverridePin:
           isSerialUnlocked && legacyPledgeNo.trim() !== automaticSerial
             ? serialOverridePin
+            : undefined,
+        overwriteSerial:
+          isSerialUnlocked &&
+          legacyPledgeNo.trim() !== automaticSerial &&
+          overwriteSerialApproved
+            ? true
             : undefined,
         principalAmount: Number(principalAmount),
         interestRate: annualRate,
@@ -1178,6 +1228,74 @@ export default function CounterOriginationPage() {
                 <span className="font-mono text-sm font-black text-emerald-800">{fmtINR(netCashToDisburse)}</span>
               </div>
             </div>
+
+            {isSerialUnlocked && serialConflict?.exists && serialConflict.loan && (
+              <div
+                className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
+                  overwriteSerialApproved
+                    ? "border-amber-400 bg-amber-50 text-amber-950"
+                    : "border-red-300 bg-red-50 text-red-900"
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>
+                    {overwriteSerialApproved ? (
+                      <>
+                        <strong>Overwrite confirmed:</strong> saving this loan will
+                        delete{" "}
+                        <span className="font-mono font-bold">
+                          {serialConflict.loan.loanCode}
+                        </span>{" "}
+                        ({serialConflict.loan.customer.fullName}) and replace{" "}
+                        <span className="font-mono font-bold">
+                          {serialConflict.serial}
+                        </span>
+                        .
+                      </>
+                    ) : (
+                      <>
+                        <strong>{serialConflict.serial}</strong> already has an
+                        existing customer:{" "}
+                        <strong>{serialConflict.loan.customer.fullName}</strong> (
+                        <span className="font-mono">
+                          {serialConflict.loan.loanCode}
+                        </span>{" "}
+                        · {fmtINR(serialConflict.loan.principalAmount)})
+                      </>
+                    )}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      router.push(`/loans/${serialConflict.loan!.id}`)
+                    }
+                    className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                  >
+                    Show Customer
+                  </button>
+                  {overwriteSerialApproved ? (
+                    <button
+                      type="button"
+                      onClick={() => setOverwriteSerialApproved(false)}
+                      className="rounded border border-amber-400 bg-white px-2.5 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                    >
+                      Cancel Overwrite
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setIsOverwriteConfirmOpen(true)}
+                      className="rounded bg-red-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-red-700"
+                    >
+                      Overwrite
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* Row 2: Phone Number, City/Village, Customer Photo, Biometric */}
             <div className="flex flex-wrap items-center gap-2.5 pt-1.5 border-t border-slate-100">
@@ -1589,6 +1707,66 @@ export default function CounterOriginationPage() {
               <button type="button" onClick={() => setIsSerialPinOpen(false)} className="rounded border border-slate-300 px-3 py-1.5 text-xs font-semibold">Cancel</button>
               <button type="button" disabled={!serialPin || isCheckingSerialPin} onClick={() => void unlockSerial()} className="rounded bg-amber-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50">
                 {isCheckingSerialPin ? "Checking…" : "Unlock once"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isOverwriteConfirmOpen && serialConflict?.loan && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-md rounded-xl border border-red-200 bg-white p-5 shadow-2xl">
+            <h3 className="text-base font-bold text-red-900">
+              Overwrite Existing Loan {serialConflict.serial}?
+            </h3>
+            <p className="mt-2 text-xs text-slate-700 leading-relaxed">
+              Serial{" "}
+              <span className="font-mono font-bold">
+                {serialConflict.serial}
+              </span>{" "}
+              currently belongs to{" "}
+              <strong>{serialConflict.loan.customer.fullName}</strong> (
+              <span className="font-mono font-semibold">
+                {serialConflict.loan.loanCode}
+              </span>{" "}
+              · Principal {fmtINR(serialConflict.loan.principalAmount)}).
+            </p>
+            <p className="mt-2 text-xs font-semibold text-red-700">
+              Confirming overwrite will permanently delete the old{" "}
+              {serialConflict.loan.loanCode} entry and replace it with this new
+              loan when you save.
+            </p>
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsOverwriteConfirmOpen(false)}
+                className="rounded border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  router.push(`/loans/${serialConflict.loan!.id}`)
+                }
+                className="rounded border border-slate-300 bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-200"
+              >
+                Show Customer
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setOverwriteSerialApproved(true);
+                  setIsOverwriteConfirmOpen(false);
+                  showToast(
+                    `Overwrite confirmed for ${serialConflict.serial}. Click Save / Disburse to replace ${serialConflict.loan!.loanCode}.`,
+                    "warning",
+                    "Overwrite Armed",
+                  );
+                }}
+                className="rounded bg-red-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-700"
+              >
+                Confirm Overwrite
               </button>
             </div>
           </div>
