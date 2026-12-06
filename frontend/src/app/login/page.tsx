@@ -1,15 +1,16 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { loginSchema, type LoginDto } from '@/lib/schemas';
 import { login } from '@/lib/api/customers';
-import { setSession, setActiveBook, type ActiveBook } from '@/lib/auth/session';
+import { setSession, getActiveBook, setActiveBook, type ActiveBook } from '@/lib/auth/session';
 
 export default function LoginPage() {
     const [book, setBook] = useState<ActiveBook>('book1');
+    useEffect(() => setBook(getActiveBook()), []);
     const router = useRouter();
     const [error, setError] = useState<string | null>(null);
 
@@ -28,8 +29,7 @@ export default function LoginPage() {
             setActiveBook(book);
             const res = await login(data.email, data.password);
             setSession({
-                accessToken: res.accessToken,
-                user: res.user as any,
+                user: res.user,
             });
             router.push('/dashboard');
         } catch (err: any) {
