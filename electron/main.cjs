@@ -47,6 +47,23 @@ function loadEnvFile(envPath) {
   return vars;
 }
 
+function findPairedPendriveMount(expectedVolumeId) {
+  if (!expectedVolumeId) return null;
+  for (let code = 68; code <= 90; code += 1) {
+    const driveLetter = String.fromCharCode(code);
+    const mountDir = `${driveLetter}:\\RadhikaERP\\xyz`;
+    const markerPath = path.join(mountDir, '.xyz-volume');
+    try {
+      if (fs.existsSync(markerPath) && fs.readFileSync(markerPath, 'utf8').trim() === expectedVolumeId.trim()) {
+        return mountDir.replace(/\\/g, '/');
+      }
+    } catch {
+      // Ignore unreadable or disconnected drives
+    }
+  }
+  return null;
+}
+
 function prepareRuntimePaths() {
   const bundleRoot = getBundleRoot();
   const backendDir = path.join(bundleRoot, 'backend');
@@ -54,6 +71,8 @@ function prepareRuntimePaths() {
 
   if (!app.isPackaged) {
     const envVars = loadEnvFile(path.join(backendDir, '.env'));
+    const detectedMount = findPairedPendriveMount(envVars.XYZ_VOLUME_ID);
+    if (detectedMount) envVars.PENDRIVE_MOUNT_DIR = detectedMount;
     return { backendDir, frontendDir, dataCwd: backendDir, envVars };
   }
 
@@ -63,11 +82,19 @@ function prepareRuntimePaths() {
 
   const userEnvPath = path.join(userDataDir, '.env');
   const bundledEnvPath = path.join(backendDir, '.env');
+  const bundledEnv = loadEnvFile(bundledEnvPath);
   if (!fs.existsSync(userEnvPath) && fs.existsSync(bundledEnvPath)) {
     fs.copyFileSync(bundledEnvPath, userEnvPath);
   }
 
   const envVars = loadEnvFile(userEnvPath);
+  if (!envVars.XYZ_VOLUME_ID && bundledEnv.XYZ_VOLUME_ID) {
+    envVars.XYZ_VOLUME_ID = bundledEnv.XYZ_VOLUME_ID;
+  }
+  const detectedMount = findPairedPendriveMount(envVars.XYZ_VOLUME_ID);
+  if (detectedMount) {
+    envVars.PENDRIVE_MOUNT_DIR = detectedMount;
+  }
   const book1Path = path.join(userDataDir, 'data', 'book1_pakka.db').replace(/\\/g, '/');
   const book2Path = path.join(userDataDir, 'data', 'book2_kaccha.db').replace(/\\/g, '/');
   envVars.DATABASE_URL = envVars.DATABASE_URL || `file:${book1Path}`;
