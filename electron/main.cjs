@@ -149,6 +149,12 @@ function startServers() {
 }
 
 function createSplashHtml() {
+  const iconPath = path.join(__dirname, 'assets', 'icon.png');
+  let logoTag = '';
+  if (fs.existsSync(iconPath)) {
+    const b64 = fs.readFileSync(iconPath).toString('base64');
+    logoTag = `<img src="data:image/png;base64,${b64}" alt="Radhika Jewellers" style="width:84px;height:84px;object-fit:contain;margin:0 auto 12px;display:block;" />`;
+  }
   const html = `<!doctype html>
 <html>
 <head><meta charset="utf-8"><title>Radhika Jewellers ERP</title>
@@ -164,6 +170,7 @@ function createSplashHtml() {
   @keyframes slide { 0%{transform:translateX(-100%)} 100%{transform:translateX(260%)} }
 </style></head>
 <body><div class="card">
+  ${logoTag}
   <p class="title">Radhika Jewellers ERP</p>
   <p class="sub">Starting local vault &amp; ledger services…</p>
   <div class="bar"><div></div></div>
@@ -186,6 +193,7 @@ async function createWindow() {
     minWidth: 1080,
     minHeight: 700,
     title: 'Radhika Jewellers — Gold Loan ERP',
+    icon: path.join(__dirname, 'assets', 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,
