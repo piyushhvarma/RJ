@@ -42,7 +42,7 @@ export class IdGeneratorService {
     return match ? Number(match[1]) : 0;
   }
 
-  private normalizeSerial(value: string): string {
+  normalizeSerial(value: string): string {
     const trimmed = value.trim().toUpperCase();
     const formattedMatch = trimmed.match(/^GL-(\d{2})(\d{4})-(\d{1,8})$/);
     if (formattedMatch) {
