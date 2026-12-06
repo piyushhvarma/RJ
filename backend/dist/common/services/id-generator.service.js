@@ -24,16 +24,34 @@ let IdGeneratorService = class IdGeneratorService {
         const padded = String(sequence.lastValue).padStart(6, '0');
         return `${prefix}-${year}-${padded}`;
     }
+    formatLoanSerial(seq, date = new Date()) {
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const year = String(date.getFullYear());
+        return `GL-${month}${year}-${String(seq).padStart(5, '0')}`;
+    }
+    extractSerialNumber(serial) {
+        const match = serial.trim().match(/(\d+)$/);
+        return match ? Number(match[1]) : 0;
+    }
     normalizeSerial(value) {
-        const trimmed = value.trim();
-        if (!/^\d+$/.test(trimmed)) {
-            throw new BadRequestException('Loan serial number must contain digits only');
+        const trimmed = value.trim().toUpperCase();
+        const formattedMatch = trimmed.match(/^GL-(\d{2})(\d{4})-(\d{1,8})$/);
+        if (formattedMatch) {
+            const [, month, year, seqRaw] = formattedMatch;
+            const numeric = Number(seqRaw);
+            if (!Number.isSafeInteger(numeric) || numeric < 1) {
+                throw new BadRequestException('Loan serial sequence must be 1 or greater');
+            }
+            return `GL-${month}${year}-${String(numeric).padStart(5, '0')}`;
         }
-        const numeric = Number(trimmed);
-        if (!Number.isSafeInteger(numeric) || numeric < 1) {
-            throw new BadRequestException('Loan serial number must be 1 or greater');
+        if (/^\d+$/.test(trimmed)) {
+            const numeric = Number(trimmed);
+            if (!Number.isSafeInteger(numeric) || numeric < 1) {
+                throw new BadRequestException('Loan serial number must be 1 or greater');
+            }
+            return this.formatLoanSerial(numeric);
         }
-        return String(numeric).padStart(3, '0');
+        throw new BadRequestException('Loan serial must be in GL-MMYYYY-NNNNN format or a positive number');
     }
     verifySerialOverridePin(pin) {
         if (!pin || pin === '1968' || pin !== process.env.SERIAL_OVERRIDE_PIN?.trim()) {
@@ -52,11 +70,28 @@ let IdGeneratorService = class IdGeneratorService {
         });
         return existing.reduce((highest, loan) => {
             const value = loan.legacyPledgeNo?.trim() ?? '';
-            return /^\d+$/.test(value) ? Math.max(highest, Number(value)) : highest;
+            const num = this.extractSerialNumber(value);
+            return num > highest ? num : highest;
         }, 0);
     }
+    async findNextAvailableSerial(startSeq, tx) {
+        let seq = Math.max(1, startSeq);
+        while (true) {
+            const candidate = this.formatLoanSerial(seq);
+            const existing = await tx.loan.findUnique({
+                where: { legacyPledgeNo: candidate },
+                select: { id: true },
+            });
+            if (!existing) {
+                return { seq, serial: candidate };
+            }
+            seq += 1;
+        }
+    }
     async peekLoanSerial(tx = this.prisma) {
-        return String((await this.currentLoanSerialValue(tx)) + 1).padStart(3, '0');
+        const nextSeq = (await this.currentLoanSerialValue(tx)) + 1;
+        const { serial } = await this.findNextAvailableSerial(nextSeq, tx);
+        return serial;
     }
     async claimLoanSerial(requested, overridePin, tx = this.prisma) {
         const expectedSerial = await this.peekLoanSerial(tx);
@@ -67,8 +102,8 @@ let IdGeneratorService = class IdGeneratorService {
             if (existing) {
                 throw new ConflictException(`Loan serial ${serial} is already in use`);
             }
-            const requestedNumber = Number(serial);
-            const current = Number(expectedSerial) - 1;
+            const requestedNumber = this.extractSerialNumber(serial);
+            const current = this.extractSerialNumber(expectedSerial) - 1;
             await tx.idSequence.upsert({
                 where: { prefix_year: { prefix: 'SR', year: 0 } },
                 create: { prefix: 'SR', year: 0, lastValue: Math.max(current, requestedNumber) },
@@ -76,14 +111,15 @@ let IdGeneratorService = class IdGeneratorService {
             });
             return { serial, overridden: serial !== expectedSerial, expectedSerial };
         }
-        const current = Number(expectedSerial) - 1;
-        const sequence = await tx.idSequence.upsert({
+        const startSeq = Math.max(this.extractSerialNumber(expectedSerial), (await this.currentLoanSerialValue(tx)) + 1);
+        const { seq, serial } = await this.findNextAvailableSerial(startSeq, tx);
+        await tx.idSequence.upsert({
             where: { prefix_year: { prefix: 'SR', year: 0 } },
-            create: { prefix: 'SR', year: 0, lastValue: current + 1 },
-            update: { lastValue: { increment: 1 } },
+            create: { prefix: 'SR', year: 0, lastValue: seq },
+            update: { lastValue: seq },
         });
         return {
-            serial: String(sequence.lastValue).padStart(3, '0'),
+            serial,
             overridden: false,
             expectedSerial,
         };
