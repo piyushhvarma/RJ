@@ -1,14 +1,18 @@
-/**
- * Central fetch wrapper.
- * - Attaches Authorization: Bearer <token> from session
- * - Normalizes NestJS error shape { statusCode, message, error }
- * - On 401 → clears session + redirects to /login
- */
+import { clearSession, getActiveBook } from '@/lib/auth/session';
 
-import { getSession, clearSession, getActiveBook } from '@/lib/auth/session';
+export const API_BASE_URL = '/api/erp';
 
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000';
+export function mediaUrl(value: string): string {
+  if (!value.includes('/uploads/') || value.startsWith('data:')) return value;
+  const backend = new URL(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000');
+  try {
+    const url = new URL(value, backend);
+    if (url.origin === backend.origin && url.pathname.startsWith('/uploads/')) {
+      return API_BASE_URL + url.pathname + '?book=' + getActiveBook();
+    }
+  } catch { /* Legacy non-URL media references are handled by the browser. */ }
+  return value;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -44,8 +48,8 @@ async function handleResponse<T>(res: Response): Promise<T> {
         ? (body.message as string[]).join('; ')
         : `HTTP ${res.status}`;
 
-  if (res.status === 401) {
-    clearSession();
+  if (res.status === 401 && typeof window !== 'undefined' && window.location.pathname !== '/login') {
+    await clearSession();
     if (typeof window !== 'undefined') {
       window.location.href = '/login';
     }
@@ -58,16 +62,12 @@ export async function apiFetch<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
-  const session = getSession();
   const book = getActiveBook();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     'x-book': book,
     ...(options.headers as Record<string, string>),
   };
-  if (session?.accessToken) {
-    headers['Authorization'] = `Bearer ${session.accessToken}`;
-  }
 
   const res = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
