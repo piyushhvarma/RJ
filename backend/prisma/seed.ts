@@ -5,15 +5,26 @@ const prisma = new PrismaClient();
 
 async function main() {
   const email = process.env.SEED_OWNER_EMAIL ?? 'owner@radhikajewellers.example';
-  const password = process.env.SEED_OWNER_PASSWORD ?? 'ChangeMe123!';
 
   const existing = await prisma.user.findUnique({ where: { email } });
-  if (existing) {
+  // Upgrade only accounts still using the retired seed password.
+  if (existing && (existing.role !== 'OWNER' || !await bcrypt.compare('ChangeMe123!', existing.passwordHash))) {
     console.log(`Owner user already exists: ${email}`);
     return;
   }
 
+  const password = process.env.SEED_OWNER_PASSWORD;
+  if (!password || password.length < 12 || Buffer.byteLength(password) > 72) {
+    throw new Error('Set SEED_OWNER_PASSWORD to at least 12 characters and at most 72 UTF-8 bytes.');
+  }
   const passwordHash = await bcrypt.hash(password, 12);
+
+  if (existing) {
+    await prisma.user.updateMany({
+      where: { id: existing.id, passwordHash: existing.passwordHash }, data: { passwordHash },
+    });
+    return;
+  }
 
   const owner = await prisma.user.create({
     data: {
@@ -26,7 +37,6 @@ async function main() {
   });
 
   console.log(`Created owner user ${owner.email} (employeeCode: ${owner.employeeCode})`);
-  console.log(`Login with email="${email}" password="${password}" — change this immediately.`);
 }
 
 main()
