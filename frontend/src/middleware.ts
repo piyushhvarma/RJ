@@ -12,7 +12,7 @@ export function middleware(request: NextRequest) {
     }
 
     // Check for the auth cookie set by session.ts
-    const token = request.cookies.get('gl_token')?.value;
+    const token = request.cookies.get('gl_owner_session')?.value;
     if (!token) {
         const loginUrl = new URL('/login', request.url);
         loginUrl.searchParams.set('from', pathname);
