@@ -74,30 +74,6 @@ export declare class CustomersService {
         verifiedAt: Date | null;
     }>;
     findById(id: string, actor?: AuthenticatedUser): Promise<{
-        documents: {
-            id: string;
-            createdAt: Date;
-            documentCode: string;
-            customerId: string;
-            docType: import("@prisma/client").$Enums.KycDocType;
-            docNumberMasked: string;
-            fileUrl: string;
-            issueDate: Date | null;
-            expiryDate: Date | null;
-            verificationStatus: import("@prisma/client").$Enums.VerificationStatus;
-            verifiedById: string | null;
-            verifiedAt: Date | null;
-        }[];
-        biometric: {
-            id: string;
-            deviceId: string;
-            status: import("@prisma/client").$Enums.BiometricStatus;
-            customerId: string;
-            enrollmentCode: string;
-            templateRef: string;
-            enrolledById: string;
-            enrolledAt: Date;
-        } | null;
         loans: ({
             packet: ({
                 storageLocation: {
@@ -194,7 +170,30 @@ export declare class CustomersService {
             holdNotes: string | null;
             legacyPledgeNo: string | null;
         })[];
-    } & {
+        documents: {
+            id: string;
+            createdAt: Date;
+            documentCode: string;
+            customerId: string;
+            docType: import("@prisma/client").$Enums.KycDocType;
+            docNumberMasked: string;
+            fileUrl: string;
+            issueDate: Date | null;
+            expiryDate: Date | null;
+            verificationStatus: import("@prisma/client").$Enums.VerificationStatus;
+            verifiedById: string | null;
+            verifiedAt: Date | null;
+        }[];
+        biometric: {
+            id: string;
+            deviceId: string;
+            status: import("@prisma/client").$Enums.BiometricStatus;
+            customerId: string;
+            enrollmentCode: string;
+            templateRef: string;
+            enrolledById: string;
+            enrolledAt: Date;
+        } | null;
         id: string;
         createdAt: Date;
         updatedAt: Date;
