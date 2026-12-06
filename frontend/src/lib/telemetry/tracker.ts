@@ -29,11 +29,11 @@ class TelemetryTracker {
   }
 
   track(eventType: TelemetryPayload['eventType'], details: Record<string, any>) {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || !getSession()) return;
 
     this.queue.push({
       eventType,
-      pageUrl: window.location.pathname + window.location.search,
+      pageUrl: window.location.pathname,
       details,
       timestamp: new Date().toISOString(),
     });
@@ -45,7 +45,7 @@ class TelemetryTracker {
 
   trackSearch(query: string, resultsCount?: number) {
     if (!query || query.trim().length === 0) return;
-    this.track('SEARCH', { query: query.trim(), resultsCount });
+    this.track('SEARCH', { queryLength: query.trim().length, resultsCount });
   }
 
   trackScroll(scrolledDepthPercent: number, targetElement?: string) {
@@ -61,32 +61,13 @@ class TelemetryTracker {
     const batch = [...this.queue];
     this.queue = [];
 
-    const session = getSession();
-    const book = getActiveBook();
-
-    const payload = {
-      events: batch.map((item) => ({
-        ...item,
-        userId: session?.user?.id,
-        userEmail: (session?.user as any)?.email,
-        book,
-      })),
-    };
-
-    try {
-      const url = `${API_BASE_URL}/audit/telemetry`;
-      if (navigator.sendBeacon) {
-        const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
-        navigator.sendBeacon(url, blob);
-      } else {
-        fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-          keepalive: true,
-        }).catch(() => {});
-      }
-    } catch {}
+    if (!getSession()) return;
+    void fetch(API_BASE_URL + '/audit/telemetry', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-book': getActiveBook() },
+      body: JSON.stringify({ events: batch }),
+      keepalive: true,
+    }).catch(() => {});
   }
 }
 
