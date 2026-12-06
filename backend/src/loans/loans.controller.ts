@@ -49,6 +49,11 @@ export class LoansController {
     return this.loansService.getNextSerial();
   }
 
+  @Get('serial-lookup')
+  lookupSerial(@Query('serial') serial?: string) {
+    return this.loansService.checkSerialAvailability(serial ?? '');
+  }
+
   @Post('serial-override/verify')
   @Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.STAFF)
   verifySerialOverride(@Body('pin') pin?: string) {
