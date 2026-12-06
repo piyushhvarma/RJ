@@ -90,6 +90,7 @@ export class CounterOriginationDto {
     customerCity;
     legacyPledgeNo;
     serialOverridePin;
+    overwriteSerial;
     customerPhotoUrl;
     customerSignatureUrl;
     principalAmount;
@@ -139,6 +140,11 @@ __decorate([
     IsString(),
     __metadata("design:type", String)
 ], CounterOriginationDto.prototype, "serialOverridePin", void 0);
+__decorate([
+    IsOptional(),
+    IsBoolean(),
+    __metadata("design:type", Boolean)
+], CounterOriginationDto.prototype, "overwriteSerial", void 0);
 __decorate([
     IsOptional(),
     IsString(),
