@@ -91,6 +91,10 @@ export class CounterOriginationDto {
   serialOverridePin?: string;
 
   @IsOptional()
+  @IsBoolean()
+  overwriteSerial?: boolean;
+
+  @IsOptional()
   @IsString()
   customerPhotoUrl?: string;
 
