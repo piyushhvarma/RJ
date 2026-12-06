@@ -43,19 +43,6 @@ export declare class PacketsController {
         sealedAt: Date | null;
         storedAt: Date | null;
     }>;
-    release(id: string, user: AuthenticatedUser): Promise<{
-        id: string;
-        createdAt: Date;
-        updatedAt: Date;
-        status: import("@prisma/client").$Enums.PacketStatus;
-        createdById: string;
-        loanId: string;
-        releasedAt: Date | null;
-        packetCode: string;
-        storageLocationId: string | null;
-        sealedAt: Date | null;
-        storedAt: Date | null;
-    }>;
     findAll(q?: string, status?: string, page?: number, limit?: number): Promise<{
         items: ({
             loan: {
