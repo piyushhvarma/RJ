@@ -1,5 +1,7 @@
 'use client';
 
+import { mediaUrl } from '@/lib/api/client';
+
 import { use, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -408,7 +410,7 @@ export default function LoanProfilePage({ params }: { params: Promise<{ id: stri
                                                             <div
                                                                 key={photo.id}
                                                                 onClick={() => setEnlargedPhoto({
-                                                                    url: photo.fileUrl,
+                                                                    url: mediaUrl(photo.fileUrl),
                                                                     title: item.description || item.itemCode,
                                                                     angle: photo.angle
                                                                 })}
@@ -416,7 +418,7 @@ export default function LoanProfilePage({ params }: { params: Promise<{ id: stri
                                                             >
                                                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                                                 <img
-                                                                    src={photo.fileUrl}
+                                                                    src={mediaUrl(photo.fileUrl)}
                                                                     alt={photo.angle}
                                                                     className="w-full h-full object-cover"
                                                                 />
