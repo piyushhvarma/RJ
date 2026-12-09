@@ -768,7 +768,8 @@ export class ReportsService {
     endDate?: string;
     openingBalance?: number;
   }) {
-    const opening = Number(params?.openingBalance) || 20050700;
+    // CAPITAL_OPENING_BALANCE in .env is the register's carried-forward balance for this shop.
+    const opening = Number(params?.openingBalance) || Number(process.env.CAPITAL_OPENING_BALANCE) || 0;
 
     let start: Date;
     let end: Date;
@@ -895,6 +896,7 @@ export class ReportsService {
     if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1 || limit > 365))
       throw new BadRequestException('Limit must be between 1 and 365');
     const [disbursements, payments, closures, jewelleryReleases] = await Promise.all([
+      // Raw SQL skips the paise layer (src/prisma/money.ts): money sums are divided by 100.0 here.
       // 1. Disbursements / Lending
       this.prisma.$queryRawUnsafe<Array<{
         period: string;
@@ -904,7 +906,7 @@ export class ReportsService {
         SELECT 
           ${period('sanctionedDate')} as period,
           CAST(COUNT(id) AS REAL) as "loansDisbursedCount",
-          ROUND(COALESCE(SUM("principalAmount"), 0), 2) as "capitalLent"
+          ROUND(COALESCE(SUM("principalAmount"), 0) / 100.0, 2) as "capitalLent"
         FROM loans
         WHERE status != 'DRAFT' AND "sanctionedDate" IS NOT NULL ${dateFilter('sanctionedDate')}
         GROUP BY period
@@ -923,10 +925,10 @@ export class ReportsService {
         SELECT 
           ${period('paymentDate')} as period,
           CAST(COUNT(id) AS REAL) as "paymentsCount",
-          ROUND(COALESCE(SUM("principalComponent"), 0), 2) as "principalRepaid",
-          ROUND(COALESCE(SUM("interestComponent"), 0), 2) as "interestCollected",
-          ROUND(COALESCE(SUM("penaltyComponent" + "otherCharges"), 0), 2) as "penaltiesAndFees",
-          ROUND(COALESCE(SUM(amount), 0), 2) as "totalCashReceived"
+          ROUND(COALESCE(SUM("principalComponent"), 0) / 100.0, 2) as "principalRepaid",
+          ROUND(COALESCE(SUM("interestComponent"), 0) / 100.0, 2) as "interestCollected",
+          ROUND(COALESCE(SUM("penaltyComponent" + "otherCharges"), 0) / 100.0, 2) as "penaltiesAndFees",
+          ROUND(COALESCE(SUM(amount), 0) / 100.0, 2) as "totalCashReceived"
         FROM payments
         WHERE lifecycle = 'ACTIVE' ${dateFilter('paymentDate')}
         GROUP BY period
@@ -952,7 +954,7 @@ export class ReportsService {
         SELECT 
           ${period('closureDate')} as period,
           CAST(COUNT(id) AS REAL) as "loansClosedCount",
-          ROUND(COALESCE(SUM("principalAmount"), 0), 2) as "releasedPrincipal"
+          ROUND(COALESCE(SUM("principalAmount"), 0) / 100.0, 2) as "releasedPrincipal"
         FROM closed_loans
         WHERE 1=1 ${dateFilter('closureDate')}
         GROUP BY period
@@ -970,7 +972,7 @@ export class ReportsService {
           ${period('releasedAt')} as period,
           CAST(COUNT(id) AS REAL) as "itemsReleasedCount",
           ROUND(COALESCE(SUM("netWeight"), 0), 3) as "netWeightReleased",
-          ROUND(COALESCE(SUM("valuation"), 0), 2) as "releasedValuation"
+          ROUND(COALESCE(SUM("valuation"), 0) / 100.0, 2) as "releasedValuation"
         FROM jewellery_items
         WHERE "releasedAt" IS NOT NULL ${dateFilter('releasedAt')}
         GROUP BY period
@@ -1618,16 +1620,35 @@ export class ReportsService {
 
   async getCollectionsSummary() {
     const data = await this.getDailyOperations();
+    const now = new Date();
+    const byMode = await this.prisma.payment.groupBy({
+      by: ['mode'],
+      where: {
+        paymentDate: {
+          gte: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0),
+          lte: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999),
+        },
+        lifecycle: 'ACTIVE',
+      },
+      _count: { _all: true },
+      _sum: { amount: true, principalComponent: true, interestComponent: true },
+    });
+    const mode = (name: string) => {
+      const g = byMode.find((m) => m.mode === name);
+      return {
+        mode: name,
+        count: g?._count._all ?? 0,
+        amount: g?._sum.amount ?? 0,
+        principal: g?._sum.principalComponent ?? 0,
+        interest: g?._sum.interestComponent ?? 0,
+      };
+    };
     return {
       totalCount: data.summary.paymentsReceived.count,
       totalAmount: data.summary.paymentsReceived.totalAmount,
       totalPrincipalRecovered: data.summary.paymentsReceived.principalRecovered,
       totalInterestEarned: data.interestToday.realized,
-      modes: [
-        { mode: 'CASH', count: 0, amount: data.summary.paymentsReceived.cash, principal: 0, interest: 0 },
-        { mode: 'UPI', count: 0, amount: data.summary.paymentsReceived.upi, principal: 0, interest: 0 },
-        { mode: 'BANK_TRANSFER', count: 0, amount: data.summary.paymentsReceived.bankTransfer, principal: 0, interest: 0 },
-      ],
+      modes: [mode('CASH'), mode('UPI'), mode('BANK_TRANSFER')],
     };
   }
 }

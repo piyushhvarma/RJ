@@ -4,6 +4,8 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getCustomers } from '@/lib/api/customers';
 import { getLoans, getClosureChecklist, settleAndReleaseForm9 } from '@/lib/api/loans';
+import { getSettlementQuote } from '@/lib/api/interest';
+import { retrievePacket } from '@/lib/api/packets';
 import type { Customer, Loan } from '@/lib/api/types';
 import {
     Search,
@@ -105,6 +107,11 @@ export default function Form9PledgeReturnPage() {
     }, [activeLoans, selectedLoanId]);
 
     const selectedLoan = activeLoans.find((l) => l.id === selectedLoanId);
+
+    // Start from the loan's own rate (stored per year). The owner can still change it.
+    useEffect(() => {
+        if (selectedLoan?.interestRate) setInterestRatePm(Math.round((selectedLoan.interestRate / 12) * 100) / 100);
+    }, [selectedLoan?.id, selectedLoan?.interestRate]);
     const selectedCustomer = customers.find((c) => c.id === selectedCustomerId) || selectedLoan?.customer;
 
     // Derived dates & durations
@@ -125,6 +132,16 @@ export default function Form9PledgeReturnPage() {
         enabled: Boolean(selectedLoanId),
     });
     const principalAmount = checklist.data?.outstandingPrincipal ?? 0;
+    // The app's own figure for this date: counts each principal change and subtracts interest already paid.
+    const quote = useQuery({
+        queryKey: ['form9-quote', selectedLoanId, returnDate],
+        queryFn: () => getSettlementQuote(selectedLoanId!, returnDate),
+        enabled: Boolean(selectedLoanId),
+    });
+    const retrieve = useMutation({
+        mutationFn: () => retrievePacket(selectedLoan!.packet!.id, 'Form 9 release'),
+        onSuccess: () => qc.invalidateQueries({ queryKey: ['closure-checklist', selectedLoanId] }),
+    });
     const [verifiedLoan, setVerifiedLoan] = useState<string | null>(null);
     const [override, setOverride] = useState({ loanId: '', reason: '' });
     const reason = override.loanId === selectedLoanId ? override.reason.trim() : '';
@@ -135,21 +152,28 @@ export default function Form9PledgeReturnPage() {
         if (!principalAmount) return 0;
         if (customInterest !== '') return Number(customInterest);
 
+        // Start from the app's figure; a changed % p.m. scales it.
+        const loanRatePm = selectedLoan?.interestRate ? Math.round((selectedLoan.interestRate / 12) * 100) / 100 : 0;
+        if (quote.data && loanRatePm > 0) {
+            return Math.round(quote.data.interestDue * (interestRatePm / loanRatePm));
+        }
+
         const from = new Date(sanctionedDateStr);
         const to = new Date(returnDate);
         const days = Math.max(1, differenceInDays(to, from));
         const months = days / 30;
         const interest = (principalAmount * (interestRatePm / 100)) * months;
         return Math.round(interest);
-    }, [principalAmount, customInterest, sanctionedDateStr, returnDate, interestRatePm]);
+    }, [principalAmount, customInterest, sanctionedDateStr, returnDate, interestRatePm, quote.data, selectedLoan?.interestRate]);
 
     const totalAmount = principalAmount + calculatedInterest;
 
     // Collateral Ornaments aggregated
     const items: any[] = selectedLoan?.jewelleryItems || [];
     const totalQty = items.length || 1;
-    const totalGrossWt = items.reduce((s: number, i: any) => s + (i.grossWeight || 0), 0);
-    const totalNetWt = items.reduce((s: number, i: any) => s + (i.netWeight || 0), 0);
+    // The loan list carries no ornaments, so take the weights from the closure checklist.
+    const totalGrossWt = checklist.data?.totalGrossWeight ?? items.reduce((s: number, i: any) => s + (i.grossWeight || 0), 0);
+    const totalNetWt = checklist.data?.totalNetWeight ?? items.reduce((s: number, i: any) => s + (i.netWeight || 0), 0);
     const totalValuation = items.reduce((s: number, i: any) => s + (i.valuation || 0), 0);
     const itemsDescription = items.map((i: any) => i.description || i.category).join(', ') || 'Gold Ornaments';
     const avgFineness = items.length > 0 ? (items[0].fineness || 80.0) : 80.0;
@@ -356,7 +380,7 @@ export default function Form9PledgeReturnPage() {
                         <div className="bg-slate-100 px-3 py-2 border-b border-gray-300 flex items-center justify-between text-xs font-bold text-gray-800">
                             <span className="flex items-center gap-1.5">
                                 <Coins className="w-4 h-4 text-amber-600" />
-                                Active Pledges of {selectedCustomer?.fullName || 'Customer'}
+                                {selectedCustomerId ? `Active Pledges of ${selectedCustomer?.fullName ?? 'Customer'}` : 'Active Pledges'}
                             </span>
                             <span className="text-[11px] font-normal text-gray-500">
                                 Click row to select for Form 9 return
@@ -584,7 +608,10 @@ export default function Form9PledgeReturnPage() {
 
                     {selectedLoan && <div className="space-y-3 rounded-xl border bg-white p-4 text-sm">
                         {selectedLoan.packet && !checklist.data?.packetRetrieved &&
-                            <Link href={`/packets/${selectedLoan.packet.id}`} className="block underline">Retrieve the packet before release</Link>}
+                            <button type="button" className="block underline" disabled={retrieve.isPending} onClick={() => retrieve.mutate()}>
+                                {retrieve.isPending ? 'Retrieving packet…' : 'Retrieve the packet before release'}
+                            </button>}
+                        {retrieve.error && <p role="alert">{retrieve.error.message}</p>}
                         <label className="block"><input type="checkbox" checked={verifiedLoan === selectedLoanId}
                             onChange={event => setVerifiedLoan(event.target.checked ? selectedLoanId : null)} /> I checked the jewellery count and weights against the appraisal.</label>
                         {!checklist.data?.biometricVerified && <label className="block">How did you verify the borrower’s identity?

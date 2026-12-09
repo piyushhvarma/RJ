@@ -139,16 +139,22 @@ export class InterestService {
     // We identify all events that changed the principal balance (DISBURSEMENT, PRINCIPAL_PAID, REVERSAL).
     const principalEvents: Array<{ date: Date; type: string; amount: number; balanceAfter: number }> = [];
 
+    let seenDisbursement = false;
     for (const entry of loan.ledgerEntries) {
       if (
         entry.type === 'DISBURSEMENT' ||
         entry.type === 'PRINCIPAL_PAID' ||
         entry.type === 'REVERSAL'
       ) {
-        // For disbursement, use sanctionedDate if available, else entry.createdAt
-        const eventDate = entry.type === 'DISBURSEMENT' 
-          ? (loan.sanctionedDate ?? entry.createdAt)
-          : entry.createdAt;
+        // The first disbursement counts from the sanction date. Later disbursements are
+        // top-ups and earn interest only from the day they were given, never before.
+        let eventDate = entry.createdAt;
+        if (entry.type === 'DISBURSEMENT') {
+          eventDate = !seenDisbursement
+            ? (loan.sanctionedDate ?? entry.createdAt)
+            : entry.createdAt > startDate ? entry.createdAt : startDate;
+          seenDisbursement = true;
+        }
 
         principalEvents.push({
           date: eventDate,

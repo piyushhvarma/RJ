@@ -40,11 +40,13 @@ import {
   PaymentMode,
   LedgerEntryType,
 } from '@prisma/client';
+import { moneyExtension } from '../src/prisma/money.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const prisma = new PrismaClient();
+// Money columns hold paise; this layer converts to and from rupees (see src/prisma/money.ts).
+const prisma = new PrismaClient().$extends(moneyExtension) as unknown as PrismaClient;
 
 const LEGACY_DATA_DIR = path.join(__dirname, 'legacy-data');
 const BATCH_LOG_EVERY = 500;

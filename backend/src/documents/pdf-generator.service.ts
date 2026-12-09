@@ -188,8 +188,13 @@ export class PdfGeneratorService {
       doc.font('Helvetica').fontSize(8.5).fillColor('#111827')
         .text(label, x0 + 8, ry + 4.5, { width: 85, lineBreak: false })
         .text(':', x0 + 94, ry + 4.5, { lineBreak: false });
-      doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#000000')
-        .text(val, x0 + 104, ry + 4.5, { width: leftW - 112, ellipsis: true, lineBreak: false });
+      // A long amount in words would wrap onto the next row: shrink it to fit one line instead.
+      const valW = leftW - 112;
+      let size = 8.5;
+      doc.font('Helvetica-Bold');
+      while (size > 6.5 && doc.fontSize(size).widthOfString(val) > valW) size -= 0.25;
+      doc.fontSize(size).fillColor('#000000')
+        .text(val, x0 + 104, ry + 4.5 + (8.5 - size) / 2, { width: valW, height: rowH - 4, ellipsis: true, lineBreak: false });
     });
 
     const divX = x0 + leftW + gap / 2;

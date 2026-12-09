@@ -54,14 +54,10 @@ export class CustomersService {
             docType: 'AADHAAR',
             docNumberMasked: masked,
             fileUrl: aadhaarFileUrl ?? dto.aadhaarFileUrl ?? '',
-            verificationStatus: 'VERIFIED',
-            verifiedById: actor.id,
-            verifiedAt: new Date(),
+            // A number typed at registration is recorded, not verified. Staff verify it
+            // from the customer page, with the card in hand.
+            verificationStatus: 'PENDING',
           },
-        });
-        await tx.customer.update({
-          where: { id: customer.id },
-          data: { kycStatus: 'VERIFIED' },
         });
       }
 
@@ -258,7 +254,7 @@ export class CustomersService {
         user: {
           select: {
             id: true,
-            fullName: true,
+            name: true,
             role: true,
             email: true,
           },
@@ -281,15 +277,28 @@ export class CustomersService {
 
     if (dto.q && dto.q.trim().length > 0) {
       const q = dto.q.trim();
+      // Find matching loans once, instead of a nested loan and ornament search per customer,
+      // which took over a minute on a book with 26,000 loans. Capped: a word such as "gold"
+      // matches most loans and is not a useful customer search.
+      const loanMatches = await this.prisma.loan.findMany({
+        where: {
+          OR: [
+            { legacyPledgeNo: { contains: q } },
+            { loanCode: { contains: q } },
+            { jewelleryItems: { some: { description: { contains: q } } } },
+          ],
+        },
+        select: { customerId: true },
+        distinct: ['customerId'],
+        take: 1000,
+      });
       where.OR = [
         { fullName: { contains: q } },
         { mobile: { contains: q } },
         { customerCode: { contains: q } },
         { guardianName: { contains: q } },
         { city: { contains: q } },
-        { loans: { some: { legacyPledgeNo: { contains: q } } } },
-        { loans: { some: { loanCode: { contains: q } } } },
-        { loans: { some: { jewelleryItems: { some: { description: { contains: q } } } } } },
+        ...(loanMatches.length ? [{ id: { in: loanMatches.map((l) => l.customerId) } }] : []),
       ];
     }
 

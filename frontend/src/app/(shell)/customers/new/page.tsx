@@ -55,7 +55,8 @@ export default function NewCustomerPage() {
     // Photo & Biometric states
     const [photoUrl, setPhotoUrl] = useState<string | null>(null);
     const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
-    const [enrollBiometricsDirectly, setEnrollBiometricsDirectly] = useState(true);
+    // Off by default: enrolment needs a scanner attached, and without one it fails.
+    const [enrollBiometricsDirectly, setEnrollBiometricsDirectly] = useState(false);
     const [aadhaarInput, setAadhaarInput] = useState('');
 
     const {
@@ -246,7 +247,7 @@ export default function NewCustomerPage() {
                                         Register fingerprint biometric on save
                                     </span>
                                     <span className="text-[11px] text-slate-500 block mt-0.5">
-                                        Creates biometric template reference upon registration
+                                        Needs the fingerprint scanner connected. You can also enrol later from the customer page.
                                     </span>
                                 </div>
                             </label>

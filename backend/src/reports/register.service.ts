@@ -11,8 +11,10 @@ interface Register {
   loanId?: string;
 }
 const loan = 'loans l JOIN customers c ON c.id=l.customerId';
+/** Money columns hold paise; raw SQL skips the paise layer, so show them as rupees here. */
+const rupees = (column: string) => `CASE WHEN ${column} IS NULL THEN NULL ELSE printf('%.2f', ${column} / 100.0) END`;
 const identity = { 'Loan number': 'l.loanCode', 'Serial number': 'l.legacyPledgeNo', Customer: 'c.fullName' };
-const pledges = { ...identity, Status: 'l.status', 'Principal (₹)': 'l.principalAmount', 'Annual rate (%)': 'l.interestRate' };
+const pledges = { ...identity, Status: 'l.status', 'Principal (₹)': rupees('l.principalAmount'), 'Annual rate (%)': 'l.interestRate' };
 const fromLoan = (title: string, filter?: string): Register => ({
   title, source: loan, date: 'coalesce(l.sanctionedDate,l.createdAt)', columns: pledges, filter,
 });
@@ -24,13 +26,13 @@ const registers: Record<string, Register> = {
   holds: fromLoan('Pledges on hold', "l.status='HOLD'"),
   closures: { ...fromLoan('Closed pledges', "l.status='CLOSED'"), date: 'l.updatedAt' },
   ornaments: { title: 'Ornament valuations', source: loan + ' JOIN jewellery_items j ON j.loanId=l.id', date: 'j.createdAt',
-    columns: { ...identity, Item: 'j.itemCode', Ornament: 'j.description', Metal: 'j.metalType', Purity: 'j.purityKarat', 'Gross (g)': 'j.grossWeight', 'Net (g)': 'j.netWeight', 'Rate (₹/g)': 'j.valuationRate', 'Value (₹)': 'j.valuation', Status: 'j.status' } },
+    columns: { ...identity, Item: 'j.itemCode', Ornament: 'j.description', Metal: 'j.metalType', Purity: 'j.purityKarat', 'Gross (g)': 'j.grossWeight', 'Net (g)': 'j.netWeight', 'Rate (₹/g)': 'j.valuationRate', 'Value (₹)': rupees('j.valuation'), Status: 'j.status' } },
   releases: { title: 'Ornaments released', source: loan + ' JOIN jewellery_items j ON j.loanId=l.id', date: 'j.releasedAt', filter: "j.status='RELEASED'",
-    columns: { ...identity, Item: 'j.itemCode', Ornament: 'j.description', 'Net (g)': 'j.netWeight', 'Value (₹)': 'j.valuation' } },
+    columns: { ...identity, Item: 'j.itemCode', Ornament: 'j.description', 'Net (g)': 'j.netWeight', 'Value (₹)': rupees('j.valuation') } },
   collections: { title: 'Payment receipts and reversals', source: loan + ' JOIN payments p ON p.loanId=l.id', date: 'p.paymentDate',
-    columns: { ...identity, Receipt: 'p.receiptNumber', Mode: 'p.mode', Status: 'p.lifecycle', 'Received (₹)': 'p.amount', 'Principal (₹)': 'p.principalComponent', 'Interest (₹)': 'p.interestComponent', 'Penalty (₹)': 'p.penaltyComponent', 'Charges (₹)': 'p.otherCharges' } },
+    columns: { ...identity, Receipt: 'p.receiptNumber', Mode: 'p.mode', Status: 'p.lifecycle', 'Received (₹)': rupees('p.amount'), 'Principal (₹)': rupees('p.principalComponent'), 'Interest (₹)': rupees('p.interestComponent'), 'Penalty (₹)': rupees('p.penaltyComponent'), 'Charges (₹)': rupees('p.otherCharges') } },
   ledger: { title: 'Loan ledger entries', source: loan + ' JOIN ledger_entries e ON e.loanId=l.id', date: 'e.createdAt',
-    columns: { ...identity, Entry: 'e.type', 'Amount (₹)': 'e.amount', 'Balance after (₹)': 'e.balanceAfter', Reason: 'e.reason' } },
+    columns: { ...identity, Entry: 'e.type', 'Amount (₹)': rupees('e.amount'), 'Balance after (₹)': rupees('e.balanceAfter'), Reason: 'e.reason' } },
   packets: { title: 'Packet and locker register', source: loan + ' JOIN packets p ON p.loanId=l.id LEFT JOIN storage_locations s ON s.id=p.storageLocationId', date: 'p.createdAt',
     columns: { ...identity, Packet: 'p.packetCode', Location: 's.label', Status: 'p.status' } },
   movements: { title: 'Packet movement history', source: loan + ' JOIN packets p ON p.loanId=l.id JOIN packet_movements m ON m.packetId=p.id LEFT JOIN storage_locations a ON a.id=m.fromLocationId LEFT JOIN storage_locations b ON b.id=m.toLocationId',

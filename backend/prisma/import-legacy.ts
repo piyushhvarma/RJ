@@ -1,8 +1,10 @@
 import { PrismaClient, LoanStatus, InterestType, RecordLifecycle } from '@prisma/client';
 import * as fs from 'fs';
 import { parse } from 'csv-parse';
+import { moneyExtension } from '../src/prisma/money.js';
 
-const prisma = new PrismaClient();
+// Money columns hold paise; this layer converts to and from rupees (see src/prisma/money.ts).
+const prisma = new PrismaClient().$extends(moneyExtension) as unknown as PrismaClient;
 
 function parseMsDate(dateStr: string): Date | null {
     if (!dateStr) return null;

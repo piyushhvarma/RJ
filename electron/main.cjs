@@ -1,6 +1,7 @@
 const { app, BrowserWindow, session, dialog } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const { spawn, execSync } = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
@@ -12,6 +13,7 @@ let mainWindow = null;
 let backendProc = null;
 let frontendProc = null;
 let isQuitting = false;
+let backendLog = '';
 
 function getBundleRoot() {
   if (app.isPackaged) {
@@ -20,12 +22,21 @@ function getBundleRoot() {
   return path.join(__dirname, '..');
 }
 
-function copyDirIfMissing(src, dest) {
-  if (!fs.existsSync(src)) return;
-  if (!fs.existsSync(dest)) {
-    fs.mkdirSync(dest, { recursive: true });
-    fs.cpSync(src, dest, { recursive: true });
-  }
+/**
+ * The installer ships no settings and no ledgers. Each PC gets its own .env in
+ * %APPDATA% on first run, with a JWT secret generated on that machine. Backup
+ * (R2) settings and XYZ pairing are added to that file by the owner.
+ */
+function ensureUserEnv(userEnvPath) {
+  if (fs.existsSync(userEnvPath)) return;
+  fs.mkdirSync(path.dirname(userEnvPath), { recursive: true });
+  const lines = [
+    '# Created on first run. Private to this PC: never copy it into the installer or git.',
+    `JWT_SECRET="${crypto.randomBytes(48).toString('hex')}"`,
+    'JWT_EXPIRES_IN="8h"',
+    '',
+  ];
+  fs.writeFileSync(userEnvPath, lines.join('\n'), { encoding: 'utf8', mode: 0o600, flag: 'wx' });
 }
 
 function loadEnvFile(envPath) {
@@ -77,20 +88,11 @@ function prepareRuntimePaths() {
   }
 
   const userDataDir = app.getPath('userData');
-  copyDirIfMissing(path.join(backendDir, 'data'), path.join(userDataDir, 'data'));
-  copyDirIfMissing(path.join(backendDir, 'uploads'), path.join(userDataDir, 'uploads'));
+  fs.mkdirSync(path.join(userDataDir, 'data'), { recursive: true });
 
   const userEnvPath = path.join(userDataDir, '.env');
-  const bundledEnvPath = path.join(backendDir, '.env');
-  const bundledEnv = loadEnvFile(bundledEnvPath);
-  if (!fs.existsSync(userEnvPath) && fs.existsSync(bundledEnvPath)) {
-    fs.copyFileSync(bundledEnvPath, userEnvPath);
-  }
-
+  ensureUserEnv(userEnvPath);
   const envVars = loadEnvFile(userEnvPath);
-  if (!envVars.XYZ_VOLUME_ID && bundledEnv.XYZ_VOLUME_ID) {
-    envVars.XYZ_VOLUME_ID = bundledEnv.XYZ_VOLUME_ID;
-  }
   const detectedMount = findPairedPendriveMount(envVars.XYZ_VOLUME_ID);
   if (detectedMount) {
     envVars.PENDRIVE_MOUNT_DIR = detectedMount;
@@ -171,7 +173,16 @@ function startServers() {
     windowsHide: true,
   });
 
-  backendProc.stderr.on('data', (d) => process.stderr.write(`[backend] ${d}`));
+  const keepLog = (d) => { backendLog = (backendLog + d).slice(-4000); };
+  backendProc.stdout.on('data', keepLog);
+  backendProc.stderr.on('data', (d) => { keepLog(d); process.stderr.write(`[backend] ${d}`); });
+  backendProc.on('exit', (code) => {
+    if (isQuitting || code === 0) return;
+    // Surface the reason, e.g. a ledger that still needs converting to paise.
+    const reason = backendLog.match(/(Ledger .+|New ledger .+|Error: .+)/)?.[0] ?? backendLog.slice(-800);
+    dialog.showErrorBox('Radhika Jewellers ERP could not open the ledger', reason.trim());
+    app.quit();
+  });
   frontendProc.stderr.on('data', (d) => process.stderr.write(`[frontend] ${d}`));
 }
 

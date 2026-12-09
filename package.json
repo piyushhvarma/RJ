@@ -46,12 +46,11 @@
         "to": "app-bundle/backend",
         "filter": [
           "dist/**/*",
-          "prisma/**/*",
+          "prisma/schema.prisma",
+          "prisma/init.sql",
+          "scripts/migrate-money-to-paise.py",
           "node_modules/**/*",
-          "package.json",
-          "data/**/*",
-          "uploads/**/*",
-          ".env"
+          "package.json"
         ]
       },
       {

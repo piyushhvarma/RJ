@@ -131,6 +131,11 @@ export class PaymentsService {
         });
       }
 
+      if (principalComponent > 0) {
+        // Keep the loan's principal current, as top-ups and renewals already do: reports read it.
+        await tx.loan.update({ where: { id: loan.id }, data: { principalAmount: newPrincipal } });
+      }
+
       await this.audit.log(
         {
           entityType: 'Payment',

@@ -39,7 +39,7 @@ import { SignaturePad } from "@/components/shared/SignaturePad";
 import { BiometricScannerModal } from "@/components/shared/BiometricScannerModal";
 import { getActiveBook } from "@/lib/auth/session";
 
-import { getCustomers } from "@/lib/api/customers";
+import { getCustomer, getCustomers } from "@/lib/api/customers";
 import {
   counterOriginateLoan,
   getNextLoanSerial,
@@ -643,6 +643,17 @@ export default function CounterOriginationPage() {
     setDirectoryQuery("");
     showToast(`Loaded ${c.fullName}`, "info", "Customer Selected");
   };
+
+  // "Create Loan" on a customer's page links here with ?customerId=: load that customer
+  // instead of an empty form, which invited a duplicate customer.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("customerId");
+    if (!id) return;
+    getCustomer(id)
+      .then(handleSelectCustomer)
+      .catch(() => showToast("Could not load that customer. Search for them by name.", "error", "Customer"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Direct Entry Clear
   const handleClearToDirectEntry = () => {

@@ -7,6 +7,7 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
+    "prebuild": "npm run prisma:init-sql",
     "build": "nest build",
     "deploy": "nest deploy",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
@@ -23,6 +24,8 @@
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
+    "prisma:init-sql": "prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script --output prisma/init.sql",
+    "migrate:money-to-paise": "python scripts/migrate-money-to-paise.py",
     "seed": "tsx prisma/seed.ts",
     "migrate:wipe-legacy": "tsx scripts/wipe-migrated-data.ts",
     "migrate:legacy-jsoft": "tsx scripts/migrate-legacy-jsoft.ts"

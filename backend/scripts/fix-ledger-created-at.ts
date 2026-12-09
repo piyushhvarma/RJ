@@ -1,6 +1,8 @@
 import { PrismaClient } from '@prisma/client';
+import { moneyExtension } from '../src/prisma/money.js';
 
-const prisma = new PrismaClient();
+// Money columns hold paise; this layer converts to and from rupees (see src/prisma/money.ts).
+const prisma = new PrismaClient().$extends(moneyExtension) as unknown as PrismaClient;
 
 async function main() {
   console.log('--- Starting LedgerEntry createdAt Data Correction ---');

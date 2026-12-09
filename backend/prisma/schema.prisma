@@ -241,6 +241,7 @@ model CustomerDocument {
   verifiedAt         DateTime?
   createdAt          DateTime           @default(now())
 
+  @@index([customerId])
   @@map("customer_documents")
 }
 
@@ -301,11 +302,11 @@ model Loan {
   schemeId           String?
   scheme             LoanScheme? @relation(fields: [schemeId], references: [id])
   status             LoanStatus @default(DRAFT)
-  principalAmount    Float?
+  principalAmount    Int? // paise (₹1 = 100). See src/prisma/money.ts
   interestRate       Float? // snapshot at disbursement, independent of scheme changing later
   interestType       InterestType?
-  processingCharges  Float?     @default(0)
-  otherCharges       Float?     @default(0)
+  processingCharges  Int?       @default(0) // paise
+  otherCharges       Int?       @default(0) // paise
   sanctionedDate     DateTime?
   maturityDate       DateTime?
   holdReason         HoldReason?
@@ -325,6 +326,7 @@ model Loan {
   bioVerifications BiometricVerificationLog[]
 
   @@index([status])
+  @@index([customerId])
   @@map("loans")
 }
 
@@ -346,7 +348,7 @@ model JewelleryItem {
   purityKarat           String // "22K" etc.
   fineness              Int? // e.g. 916
   valuationRate         Float // rate per gram used
-  valuation              Float
+  valuation              Int // paise
   hallmarkDetails       String?
   identifyingMarks      String?
   condition             String?
@@ -359,6 +361,7 @@ model JewelleryItem {
 
   photos JewelleryPhoto[]
 
+  @@index([loanId])
   @@map("jewellery_items")
 }
 
@@ -371,6 +374,7 @@ model JewelleryPhoto {
   capturedById    String
   capturedAt      DateTime      @default(now())
 
+  @@index([jewelleryItemId])
   @@map("jewellery_photos")
 }
 
@@ -389,6 +393,7 @@ model Appraisal {
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
 
+  @@index([loanId])
   @@map("appraisals")
 }
 
@@ -401,13 +406,13 @@ model Payment {
   paymentCode        String          @unique // PAY-2026-001927
   loanId             String
   loan               Loan            @relation(fields: [loanId], references: [id])
-  amount             Float
+  amount             Int // paise
   paymentDate        DateTime        @default(now())
   mode               PaymentMode
-  principalComponent Float           @default(0)
-  interestComponent  Float           @default(0)
-  penaltyComponent   Float           @default(0)
-  otherCharges       Float           @default(0)
+  principalComponent Int             @default(0) // paise
+  interestComponent  Int             @default(0) // paise
+  penaltyComponent   Int             @default(0) // paise
+  otherCharges       Int             @default(0) // paise
   cashierId          String
   receiptNumber      String          @unique
   transactionRef     String?
@@ -415,6 +420,7 @@ model Payment {
   lifecycle          RecordLifecycle @default(ACTIVE) // reversal/void goes through this, never a delete (§60)
   createdAt          DateTime        @default(now())
 
+  @@index([loanId])
   @@map("payments")
 }
 
@@ -425,8 +431,8 @@ model LedgerEntry {
   loanId         String
   loan           Loan            @relation(fields: [loanId], references: [id])
   type           LedgerEntryType
-  amount         Float
-  balanceAfter   Float
+  amount         Int // paise
+  balanceAfter   Int // paise
   reason         String?
   relatedPaymentId String?
   createdById    String
@@ -490,6 +496,7 @@ model PacketMovement {
   returned         Boolean          @default(false)
   timestamp        DateTime         @default(now())
 
+  @@index([packetId])
   @@map("packet_movements")
 }
 
@@ -511,6 +518,7 @@ model Document {
 
   versions DocumentVersion[]
 
+  @@index([loanId])
   @@map("documents")
 }
 

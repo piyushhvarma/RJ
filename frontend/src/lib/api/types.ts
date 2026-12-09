@@ -237,7 +237,7 @@ export interface AuditLogEntry {
   userId: string;
   user?: {
     id: string;
-    fullName: string;
+    name: string;
     role: string;
     email?: string;
   };

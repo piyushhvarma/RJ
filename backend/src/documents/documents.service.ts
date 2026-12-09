@@ -6,6 +6,27 @@ import { PdfGeneratorService } from './pdf-generator.service.js';
 import { AuthenticatedUser } from '../common/decorators/current-user.decorator.js';
 import { DocumentType, DocumentStatus } from '@prisma/client';
 import crypto from 'crypto';
+import sharp from 'sharp';
+
+/**
+ * Photos are stored as WebP, which PDFKit cannot draw, so receipts showed an empty photo box.
+ * Re-encode any WebP image on the records going into a PDF as JPEG.
+ */
+async function pdfSafeImages(value: unknown, depth = 0): Promise<void> {
+  if (!value || typeof value !== 'object' || depth > 4) return;
+  for (const [key, v] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof v === 'string' && v.startsWith('data:image/webp')) {
+      try {
+        const jpeg = await sharp(Buffer.from(v.slice(v.indexOf(',') + 1), 'base64')).jpeg({ quality: 85 }).toBuffer();
+        (value as Record<string, unknown>)[key] = `data:image/jpeg;base64,${jpeg.toString('base64')}`;
+      } catch {
+        // Leave an unreadable image as it is; the PDF shows the empty photo box.
+      }
+    } else if (v && typeof v === 'object' && !(v instanceof Date)) {
+      await pdfSafeImages(v, depth + 1);
+    }
+  }
+}
 
 @Injectable()
 export class DocumentsService {
@@ -102,6 +123,7 @@ export class DocumentsService {
       orderBy: { timestamp: 'desc' },
     });
     const renewalNew = (latestRenewal?.newValue ?? {}) as Record<string, any>;
+    await pdfSafeImages([loan]);
     const buffer = await this.pdfGenerator.generatePledgeAgreement(loan, {
       isRenewed: Boolean(latestRenewal),
       customerPhotoUrl: renewalNew.customerPhotoUrl ?? loan.customer?.photoUrl ?? null,
@@ -129,6 +151,7 @@ export class DocumentsService {
    */
   async getJewelleryAnnexurePdf(loanId: string, user?: AuthenticatedUser): Promise<{ buffer: Buffer; filename: string }> {
     const loan = await this.getLoanFullDetails(loanId);
+    await pdfSafeImages([loan]);
     const buffer = await this.pdfGenerator.generateJewelleryAnnexure(loan);
 
     if (user) {
@@ -168,6 +191,7 @@ export class DocumentsService {
     });
     if (!payment) throw new NotFoundException(`Payment ${paymentId} not found`);
 
+    await pdfSafeImages([payment]);
     const buffer = await this.pdfGenerator.generatePaymentReceipt(payment);
 
     if (user) {
@@ -190,6 +214,7 @@ export class DocumentsService {
    */
   async getClosureReceiptPdf(loanId: string, user?: AuthenticatedUser): Promise<{ buffer: Buffer; filename: string }> {
     const loan = await this.getLoanFullDetails(loanId);
+    await pdfSafeImages([loan]);
     const buffer = await this.pdfGenerator.generateClosureReceipt(loan);
 
     if (user) {
@@ -299,6 +324,7 @@ export class DocumentsService {
   ): Promise<{ buffer: Buffer; filename: string }> {
     const { loan, renewalData, inferredMode } = await this.resolveRenewalContext(loanId, entryId);
 
+    await pdfSafeImages([loan, renewalData]);
     const buffer = await this.pdfGenerator.generateRenewalReceipt(loan, renewalData);
 
     const docPrefix =
@@ -328,6 +354,7 @@ export class DocumentsService {
     entryId?: string,
   ): Promise<{ buffer: Buffer; filename: string }> {
     const { loan, renewalData } = await this.resolveRenewalContext(loanId, entryId);
+    await pdfSafeImages([loan, renewalData]);
     const buffer = await this.pdfGenerator.generateRenewalReleaseBill(loan, renewalData);
 
     if (user) {
